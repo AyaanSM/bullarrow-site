@@ -1,0 +1,388 @@
+name: Publish the whole site at Cloudflare
+
+# Every page of both countries as finished files, with worker.js for what changes during the day and for signing in.
+# One computer would take most of an hour, so a dozen share the pages out, and the last job puts them together again.
+# It takes the secrets named below, from Settings > Secrets and variables > Actions. docs/cloudflare-setup.md explains them.
+on:
+  workflow_dispatch:
+    inputs:
+      only_try:
+        description: Make every page but publish nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env: # who the page names as the source of US prices. See terms_view.py
+  PRICES_FROM: ${{ vars.PRICES_FROM }}
+  HISTORY_FROM: ${{ vars.HISTORY_FROM }}
+
+concurrency:
+  group: cloudflare${{ inputs.only_try && '-try' || '' }} # a try never takes the place of a real one in the line
+  cancel-in-progress: false
+
+jobs:
+  settings:
+    if: github.event_name == 'workflow_dispatch' || vars.SITE_ADDRESS != '' # by itself only once the site is there
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CONTACT: ${{ vars.CONTACT }} # the address on the Privacy page that visitors can write to
+    outputs:
+      accounts: ${{ steps.check.outputs.accounts }}
+      data: ${{ steps.data.outputs.set }} # one name for all parts, so that a newer set can't come in between
+    steps:
+      - name: Are the settings there?
+        id: check
+        env:
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+          AUTH0_DELETE_CLIENT_ID: ${{ secrets.AUTH0_DELETE_CLIENT_ID }}
+          AUTH0_DELETE_CLIENT_SECRET: ${{ secrets.AUTH0_DELETE_CLIENT_SECRET }}
+          CLOCK_KEY: ${{ secrets.CLOCK_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+        run: | # before the pages are built, which takes a while
+          wrong=0
+          for name in SITE_ADDRESS CONTACT CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then echo "::error::$name is missing"; wrong=1; fi
+          done
+          missing=()
+          for name in AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_CLIENT_SECRET AUTH0_DELETE_CLIENT_ID AUTH0_DELETE_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          case ${#missing[@]} in
+            0) echo "accounts=--accounts" >> "$GITHUB_OUTPUT" ;;
+            5) echo "::notice::Without the AUTH0 keys the site is published without sign-in" ;;
+            *) echo "::error::Sign-in also needs ${missing[*]}"; wrong=1 ;;
+          esac
+          case "$SITE_ADDRESS" in "" | https://*[!/]) ;; *) echo "::error::SITE_ADDRESS has to start with https:// and end without a slash"; wrong=1 ;; esac
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            answer=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")
+            if [ "$answer" != 200 ]; then echo "::error::Cloudflare refuses the key or the account number ($answer)"; wrong=1; fi
+          fi
+          # Tried for real, as starting the clock once more does no harm. Only a warning, as the site works without it
+          if [ -z "$CLOCK_KEY" ]; then
+            echo "::notice::CLOCK_KEY is missing, so prices can start late"
+          else
+            answer=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOCK_KEY" -d '{"ref": "main"}' "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/market-clock.yml/dispatches" || true)
+            case $answer in
+              2??) echo "::notice::CLOCK_KEY works" ;;
+              *) echo "::warning::GitHub refuses CLOCK_KEY ($answer). It has expired or lacks Actions: Read and write. Prices can start late without a new one" ;;
+            esac
+          fi
+          # The data service at /data stays shut without a key, see docs/data-service.md
+          if [ -n "$DATA_KEY" ] && [ ${#DATA_KEY} -lt 24 ]; then echo "::warning::DATA_KEY has fewer than 24 letters, so the data service stays shut"; fi
+          # The admins' page needs these, and the rest of the site doesn't, so only warnings. Never with an address
+          if [ -z "$ADMIN_EMAILS" ]; then
+            echo "::notice::ADMIN_EMAILS is missing, so nobody can open the admins' page"
+          else
+            echo "::notice::ADMIN_EMAILS names $(grep -oE '[^[:space:],;]+@[^[:space:],;]+' <<< "$ADMIN_EMAILS" | wc -l) admins"
+            may=$(jq -n '{grant_type: "client_credentials", client_id: env.AUTH0_DELETE_CLIENT_ID, client_secret: env.AUTH0_DELETE_CLIENT_SECRET, audience: "https://\(env.AUTH0_DOMAIN)/api/v2/"}' | curl -s -m 20 -H 'content-type: application/json' -d @- "https://$AUTH0_DOMAIN/oauth/token" | jq -r '.scope // empty' || true)
+            for scope in read:users update:users delete:users; do
+              case " $may " in *" $scope "*) ;; *) echo "::warning::Auth0's application Delete accounts lacks $scope, which the admins' page needs" ;; esac
+            done
+          fi
+          exit $wrong
+      - uses: actions/checkout@v7
+        if: vars.PRIVATE_FILES != ''
+      - name: Try the private storage
+        if: vars.PRIVATE_FILES != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 market_files.py check
+          PRIVATE_FILES=bullarrow-backups python3 market_files.py check # for backups.js and copy-code.yml. A binding needs its bucket
+      - name: Which figures are the newest?
+        id: data
+        if: vars.SITE_DATA != '' # set where data/ isn't part of the repository. See site_data.py
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          name=$(python3 site_data.py newest)
+          echo "set=$name" >> "$GITHUB_OUTPUT"
+
+  pages: # all but the stocks and the firms. What it leaves in live.json is what the other parts have to know
+    needs: settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        country: [us, in]
+    env:
+      CONTACT: ${{ vars.CONTACT }}
+      SITE_DATA: ${{ needs.settings.outputs.data }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring "$SITE_DATA"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/offherd-browser-python
+          key: ${{ hashFiles('fast_site/browser_python.py', 'fast_site/python_memory.mjs') }}
+      - name: Bring the risk reports of Warning Signs, which the public repository doesn't have
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
+        continue-on-error: true # without them the page answers with a company's warnings only
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python market_files.py get records/company-risk/ .cache/company-risk
+          cp "$(ls .cache/company-risk/*.json | tail -1)" .cache/company_risk.json
+      - name: Bring the ratings of New Share Risk
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
+        continue-on-error: true # without them the page only says where it is
+        timeout-minutes: 3
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py get records/new-shares/ .cache/new-shares && test -s .cache/new-shares/new-shares.json.gz
+      - name: Bring the search of Company Worries and the past quarters of investors, which it doesn't have either
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
+        continue-on-error: true
+        timeout-minutes: 8 # a download once stood still for good
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for part in company-worries investor-past; do
+            python market_files.py get records/$part/ .cache/$part && tar -C .cache/$part -xzf "$(ls .cache/$part/*.tar.gz | tail -1)" || true
+          done
+      - env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python fast_site/build.py --out site --country ${{ matrix.country }} --stocks all --host cloudflare ${{ needs.settings.outputs.accounts }} --countries us,in --part pages
+      - run: |
+          tar -cf known.tar $(find site -maxdepth 2 -name live.json)
+          tar -cf - site | zstd -T0 -3 -o part.tar.zst
+      - if: vars.PRIVATE_FILES != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py put known.tar --as builds/${{ github.run_id }}/known-${{ matrix.country }}.tar
+      - if: vars.PRIVATE_FILES != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py put part.tar.zst --as builds/${{ github.run_id }}/part-${{ matrix.country }}-pages.tar.zst
+      # Without the private storage they are attached to this run, where anybody with an account at GitHub can download them
+      - uses: actions/upload-artifact@v7
+        if: vars.PRIVATE_FILES == ''
+        with:
+          name: known-${{ matrix.country }}
+          path: known.tar
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: vars.PRIVATE_FILES == ''
+        with:
+          name: part-${{ matrix.country }}-pages
+          path: part.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  stocks:
+    needs: [settings, pages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        country: [us]
+        part: [firms, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        include:
+          - { country: in, part: 1/3 }
+          - { country: in, part: 2/3 }
+          - { country: in, part: 3/3 }
+    env:
+      CONTACT: ${{ vars.CONTACT }}
+      SITE_DATA: ${{ needs.settings.outputs.data }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring "$SITE_DATA"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v8
+        if: vars.PRIVATE_FILES == ''
+        with:
+          name: known-${{ matrix.country }}
+      - name: Bring the years of insiders' trades, the SEC's letters, new risks, when debt comes due, sales by product and the risk groups of One-Page Reports
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us' && matrix.part != 'firms'
+        continue-on-error: true
+        timeout-minutes: 8 # a download once stood still for good
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python market_files.py get records/insider-years/ .cache/insider-years
+          python market_files.py get records/sec-letters-by-company/ .cache/sec-letters-by-company
+          python market_files.py get records/company-worries-short/ .cache/company-worries || true
+          python market_files.py get records/debt-due/ .cache/debt-due
+          python market_files.py get records/sales-over-time/ .cache/sales-over-time
+          python market_files.py get records/company-risk/ .cache/company-risk
+          cp "$(ls .cache/company-risk/*.json | tail -1)" .cache/company_risk.json
+      - name: Bring the past quarters of investors
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us' && matrix.part == 'firms'
+        continue-on-error: true
+        timeout-minutes: 8 # a download once stood still for good
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py get records/investor-past/ .cache/investor-past && tar -C .cache/investor-past -xzf "$(ls .cache/investor-past/*.tar.gz | tail -1)"
+      - env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$PRIVATE_FILES" ]; then python market_files.py get "builds/$GITHUB_RUN_ID/known-${{ matrix.country }}" . && mv known-*.tar known.tar; fi
+          tar -xf known.tar
+          python fast_site/build.py --out site --country ${{ matrix.country }} --part ${{ matrix.part }}
+          tar -cf - site | zstd -T0 -3 -o part.tar.zst
+          echo "NAME=part-${{ matrix.country }}-$(echo ${{ matrix.part }} | tr / -)" >> "$GITHUB_ENV"
+      - if: vars.PRIVATE_FILES != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py put part.tar.zst --as builds/${{ github.run_id }}/${{ env.NAME }}.tar.zst
+      - uses: actions/upload-artifact@v7
+        if: vars.PRIVATE_FILES == ''
+        with:
+          name: ${{ env.NAME }}
+          path: part.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: [settings, pages, stocks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write # to have Home drawn again
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: vars.PRIVATE_FILES == ''
+        with:
+          pattern: part-*
+          path: parts
+      - name: Put the parts together
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$PRIVATE_FILES" ]; then python3 market_files.py get "builds/$GITHUB_RUN_ID/part-" parts; fi
+          for part in $(find parts -name '*.tar.zst'); do tar --zstd -xf "$part"; done
+          rm -r parts
+          for folder in site site/in; do # a stock without a page would be a dead end, so better the site of yesterday
+            wanted=$(jq '.stocks | length' $folder/live.json) made=$(find $folder/stock -name '*.html' | wc -l)
+            echo "$folder has the pages of $made of $wanted stocks"
+            if [ $((made * 100)) -lt $((wanted * 98)) ]; then echo "::error::Too few pages in $folder"; exit 1; fi
+          done
+      - name: Can every script be read?
+        run: | # one word too many in page.js once stopped every button of the site
+          bad=0
+          for script in site/assets/*.js; do
+            cp "$script" "$RUNNER_TEMP/one.mjs"
+            node --check "$RUNNER_TEMP/one.mjs" || { echo "::error::$script can't be read"; bad=1; }
+          done
+          exit $bad
+      - name: Do the buttons work?
+        timeout-minutes: 5
+        run: |
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/browser" playwright@1.63.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME="$(command -v google-chrome)" node tests/press_buttons.mjs site
+      - name: List the pages for search engines
+        run: python3 fast_site/sitemap.py site
+      - name: Publish
+        if: ${{ !inputs.only_try }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+          AUTH0_DELETE_CLIENT_ID: ${{ secrets.AUTH0_DELETE_CLIENT_ID }}
+          AUTH0_DELETE_CLIENT_SECRET: ${{ secrets.AUTH0_DELETE_CLIENT_SECRET }}
+          CLOCK_KEY: ${{ secrets.CLOCK_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          SEND_EMAILS: ${{ vars.SEND_EMAILS }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          POSTAL_ADDRESS: ${{ secrets.POSTAL_ADDRESS }}
+        run: |
+          if [ -n "$PRIVATE_FILES" ]; then # worker.js then reads the live files there, and backups.js keeps the private records in a bucket of their own
+            sed -i "s|^  \"observability\":|  \"r2_buckets\": [{ \"binding\": \"FILES\", \"bucket_name\": \"$PRIVATE_FILES\" }, { \"binding\": \"BACKUPS\", \"bucket_name\": \"bullarrow-backups\" }],\n  \"vars\": { \"PUBLIC_FILES\": \"$PUBLIC_FILES\", \"REPOSITORY\": \"$GITHUB_REPOSITORY\" },\n&|" fast_site/wrangler.jsonc
+          fi
+          if [ "$SEND_EMAILS" != no ]; then # alerts.js then offers and sends emails
+            sed -i 's|^  "observability":|  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["news@bullarrow.com"] }],\n&|' fast_site/wrangler.jsonc
+          fi
+          jq -n 'env | with_entries(select(((.key | startswith("AUTH0_")) or .key == "CLOCK_KEY" or .key == "DATA_KEY" or .key == "POSTAL_ADDRESS" or .key == "ADMIN_EMAILS") and .value != ""))' > "$RUNNER_TEMP/keys.json"
+          npx --yes wrangler@4.177.0 deploy --config fast_site/wrangler.jsonc --secrets-file "$RUNNER_TEMP/keys.json" --var "BUILD:$(python3 fast_site/left_out.py site)" # the overview at /admin shows it
+          rm "$RUNNER_TEMP/keys.json"
+      - name: Draw Home again, with the stories published since its pages were built
+        if: ${{ !inputs.only_try }}
+        continue-on-error: true # the site is online already. While the market is open its own job does this
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cloudflare-live.yml --repo "$GITHUB_REPOSITORY" --ref main -f country=us -f once=true
+      - name: Remove the parts from the private storage
+        if: always() && vars.PRIVATE_FILES != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 market_files.py remove "builds/$GITHUB_RUN_ID/"

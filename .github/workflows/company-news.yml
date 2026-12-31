@@ -1,0 +1,76 @@
+name: Update company news
+run-name: Update company news${{ inputs.only_try && ' (try)' || '' }}
+
+# The news reporter: one job looks for new filings, headlines and official reports every minute, day and night (fetch_feed.py).
+# GitHub stops a job after six hours, so it starts the next one before that. A new one is also started every hour and by
+# market_jobs.py where none is there. It waits in line, and GitHub cancels the older ones in line, which is expected.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Read the articles again from this many days back, at most 30. Needed once after publishers are added.
+        required: false
+      only_try:
+        description: One look, shown in the log. Publishes nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write # to start the next one, and the jobs that GitHub forgot
+
+concurrency:
+  group: company-news${{ inputs.only_try && '-try' || '' }}
+  cancel-in-progress: ${{ inputs.days != '' && inputs.days != null }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+  PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+  PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Take one look
+        if: inputs.only_try
+        run: python fetch_feed.py --out "$RUNNER_TEMP/feed"
+      # A release file is replaced in place, so the repository doesn't grow and the app isn't restarted.
+      - name: Read older articles again
+        if: inputs.days && !inputs.only_try
+        env:
+          DAYS: ${{ inputs.days }}
+        run: python fetch_news.py --days "$DAYS" && python market_files.py put data/company_news.json.gz
+      - name: Look for news until GitHub's limit
+        if: ${{ !inputs.only_try }}
+        env: # it also starts what GitHub forgot
+          DATA_REPOSITORY: ${{ vars.DATA_REPOSITORY }}
+          CLOCK_KEY: ${{ secrets.CLOCK_KEY }}
+        run: |
+          started=$(date +%s)
+          for again in 1 2 3; do
+            python fetch_feed.py --watch --started "$started" && exit 0
+            echo "::warning::The reporter stopped, and starts again"
+            sleep 30
+          done
+          exit 1
+      - name: Start the next one
+        if: success() && !inputs.only_try
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/company-news.yml/dispatches" -f ref=main

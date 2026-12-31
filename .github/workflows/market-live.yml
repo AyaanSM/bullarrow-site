@@ -1,0 +1,52 @@
+name: Follow the market
+
+# One job watches the market and publishes a snapshot every minute. GitHub starts scheduled jobs late and stops
+# them after six hours, so a new one is started every hour. While one is watching, the newest of the others
+# waits in line and takes over when it ends. GitHub cancels the older ones in line, which is expected.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write # to start the next one
+
+concurrency:
+  group: market-live
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The app reads the snapshot from a release, so hundreds of updates a day don't fill the repository's history.
+      - name: Watch until the close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PRICES_FROM: ${{ vars.PRICES_FROM }}
+          TWELVE_CREDITS: ${{ vars.TWELVE_CREDITS }}
+          TWELVE_STREAM: ${{ vars.TWELVE_STREAM }}
+          TWELVE_DATA_KEY: ${{ secrets.TWELVE_DATA_KEY }}
+        run: python fetch_market.py --watch || { echo "::warning::It stopped, and starts again"; sleep 5; python fetch_market.py --watch; }
+      - name: Start a successor, where this one ends at GitHub's limit and the market is still open
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python market_jobs.py --leaving ${{ github.run_id }}

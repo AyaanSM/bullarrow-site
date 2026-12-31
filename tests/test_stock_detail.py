@@ -1,0 +1,141 @@
+"""Checks the stock page math and the yearly figures behind its charts. No network needed."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import statements
+import point_in_time as pit
+import screener_engine as engine
+
+
+@pytest.fixture
+def stocks():
+    random = np.random.default_rng(0)
+    frame = pd.DataFrame(
+        random.uniform(0.1, 3, (40, 9)),
+        columns=["marketCap", "forwardPE", "pegRatio", "priceToBook", "debtToEquity", "returnOnEquity",
+                 "operatingMargins", "revenueGrowth", "beta"],
+    )
+    frame["freeCashflow"] = random.uniform(-1, 1, 40)
+    frame["ticker"] = [f"T{n}" for n in range(40)]
+    frame["sector"] = ["Energy", "Financials"] * 20
+    frame.loc[0, ["pegRatio", "beta"]] = np.nan
+    frame.loc[1, ["forwardPE", "debtToEquity"]] = -5
+    return frame
+
+
+def test_filter_checks_agree_with_the_filter(stocks):
+    rules = {"max_pe": 2, "max_de": 2, "min_roe": 0.5, "min_rev_growth": None, "require_positive_fcf": True}
+    checks = engine.check_hard_filters(stocks, **rules)
+    assert "min_rev_growth" not in checks
+    kept = engine.apply_hard_filters(stocks, **rules)
+    assert list(kept.index) == list(checks.index[checks.all(axis=1)])
+    everything_off = dict.fromkeys(engine.FILTERS)
+    assert len(engine.apply_hard_filters(stocks, **everything_off)) == len(stocks)
+
+
+
+
+
+def yearly_history(facts):
+    # Statements are kept in millions of dollars.
+    periods = statements.build(facts.assign(val=facts["val"] * 1e6), "2026-12-24")
+    return periods[periods["kind"].eq(statements.YEAR)]
+
+
+def filed(*rows):
+    out = pd.DataFrame(rows, columns=pit.COLUMNS)
+    for col in ("start", "end", "filed"):
+        out[col] = pd.to_datetime(out[col])
+    return out
+
+
+def test_history_uses_fiscal_years_not_rolling_twelve_months():
+    facts = filed(
+        ("Revenues", "2023-01-01", "2023-12-31", "2024-02-10", 100.0),
+        ("Revenues", "2024-01-01", "2024-12-31", "2025-02-10", 110.0),
+        ("Revenues", "2024-01-01", "2024-12-31", "2026-02-10", 108.0),  # restated a year later
+        ("Revenues", "2025-01-01", "2025-12-31", "2026-02-10", 120.0),
+        ("Revenues", "2023-01-01", "2023-09-30", "2023-11-01", 70.0),
+        ("Revenues", "2024-01-01", "2024-09-30", "2024-11-01", 80.0),
+        ("Revenues", "2025-01-01", "2025-09-30", "2025-11-01", 90.0),
+        ("Revenues", "2025-07-01", "2026-06-30", "2026-08-01", 125.0),  # a utility's rolling year
+        ("SalesRevenueNet", "2025-01-01", "2025-12-31", "2026-02-10", 30.0),  # one business line
+    )
+    history = yearly_history(facts)
+    assert history["periodEnd"].tolist() == ["2023-12-31", "2024-12-31", "2025-12-31"]
+    assert history["revenue"].tolist() == [100, 108, 120]
+    assert history["netIncome"].isna().all()
+
+
+def test_history_is_empty_for_a_company_that_stopped_filing():
+    facts = filed(("Revenues", "2020-01-01", "2020-12-31", "2021-02-10", 100.0))
+    assert yearly_history(facts).empty
+
+
+def years_of(tag, values, first=2022):
+    return [
+        (tag, f"{first + n}-01-01", f"{first + n}-12-31", f"{first + n + 1}-02-10", value)
+        for n, value in enumerate(values) if value is not None
+    ]
+
+
+def test_quarter_labeled_as_a_full_year_is_ignored():
+    facts = filed(
+        *years_of("Revenues", [100.0, 110.0, 120.0, 130.0]),
+        ("Revenues", "2025-01-01", "2025-12-31", "2026-04-23", 30.0),
+    )
+    assert yearly_history(facts)["revenue"].tolist() == [100, 110, 120, 130]
+
+
+CONTRACTS = "RevenueFromContractWithCustomerExcludingAssessedTax"
+
+
+def revenue_of(*rows):
+    history = yearly_history(filed(*rows, *years_of("NetIncomeLoss", [1.0] * 4)))
+    return history["revenue"].tolist()
+
+
+def test_revenue_never_switches_to_a_partial_tag():
+    total, partial = years_of("Revenues", [100.0, 110.0]), years_of(CONTRACTS, [20.0, 22.0, 24.0, 26.0])
+    assert revenue_of(*total, *partial) == pytest.approx([100, 110, np.nan, np.nan], nan_ok=True)
+
+
+def test_revenue_ignores_one_odd_figure_under_another_tag():
+    units_mistake = years_of("Revenues", [9000.0], first=2023)
+    assert revenue_of(*years_of(CONTRACTS, [1.0, 2.0, 3.0, 4.0]), *units_mistake) == [1, 2, 3, 4]
+
+
+def test_revenue_does_not_mix_sales_before_and_after_taxes():
+    with_tax = years_of("RevenueFromContractWithCustomerIncludingAssessedTax", [250.0, 260.0])
+    assert revenue_of(*with_tax, *years_of(CONTRACTS, [100.0, 110.0, 120.0, 130.0])) == [100, 110, 120, 130]
+
+
+def test_revenue_gaps_are_filled_by_a_tag_that_agrees():
+    old, new = years_of("SalesRevenueNet", [100.0, 110.0]), years_of(CONTRACTS, [111.0, 120.0, 130.0], first=2023)
+    assert revenue_of(*old, *new) == [100, 111, 120, 130]
+
+
+def test_bank_revenue_is_the_sum_of_its_two_parts():
+    facts = filed(
+        *years_of("InterestIncomeExpenseNet", [70.0, 75.0, 80.0, 85.0]),
+        *years_of("NoninterestIncome", [30.0, 30.0, 30.0, 30.0]),
+        *years_of("Revenues", [150.0, 160.0]),
+    )
+    assert yearly_history(facts)["revenue"].tolist() == [100, 105, 110, 115]
+
+
+def test_revenue_is_blank_when_rent_is_larger_than_the_total():
+    rent = years_of("OperatingLeaseLeaseIncome", [90.0, 95.0, 100.0, 105.0])
+    assert np.isnan(revenue_of(*years_of(CONTRACTS, [5.0, 5.0, 5.0, 5.0]), *rent)).all()
+
+
+def test_revenue_ignores_a_stated_total_of_zero():
+    assert revenue_of(
+        *years_of("Revenues", [0.0] * 4), *years_of(CONTRACTS, [40.0, 41.0, 42.0, 43.0])
+    ) == [40, 41, 42, 43]

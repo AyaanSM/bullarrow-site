@@ -1,0 +1,30 @@
+.streamlit/secrets.toml
+.cache/
+__pycache__/
+data/intraday_history.parquet
+data/price_history.parquet
+data/payout_history.parquet
+data/intraday_bars.parquet
+data/*_more*.parquet
+data/*_history_in.parquet
+
+# Option data that may not be shown yet
+data/option_held.json.gz
+
+# What fast_site/ builds
+/site/
+/live/
+
+# Lists that only the private storage has
+data/warning_events.csv.gz
+data/warning_companies.csv.gz
+
+# Companies' figures over the years, which only the private storage has
+data/filed_history.parquet
+
+# Written by site_data.py
+data/.set.json
+
+# The figures come from the private storage and never belong here (site_data.py)
+/data/
+/docs/
