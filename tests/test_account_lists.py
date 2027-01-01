@@ -171,6 +171,7 @@ NKE, KO = ["NKE", 10], ["KO", 3]
         "others": ["/account", 0, 401], "first": ["NKE-income-statement-years.xlsx", "Downloaded. You can download 4 more tables this month."],
         "again": ["NKE-income-statement-years.xlsx", "Downloaded. You can download 4 more tables this month."], "quarters": ["NKE-income-statement-quarters.xlsx", "Downloaded. You can download 3 more tables this month."],
         "more": [[200, "2"], [200, "1"], [200, "0"], [429, None], [200, "0"]], "wrong": [404, 404, 404, 403, 403]}),
+    ("ownFiles", {"seen": [[401, None], [200, 4], [200, 3], [200, 3], [200, 2], [200, 1], [200, 0], [429, None], [200, 0]], "rows": 1}),
     ("withoutAnAccount", {"asked": [], "kept": [NKE]}),
 ])
 def test_lists_follow_the_account(address, case, expected):

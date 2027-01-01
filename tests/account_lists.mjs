@@ -210,6 +210,18 @@ const cases = {
         const wrong = [(await ask("KO?table=constructor"))[0], (await ask("XYZ?table=ratios"))[0], (await ask("KO.bin?table=ratios"))[0], (await ask("KO", { method: "GET" }))[0], (await ask("KO.bin", { method: "GET" }))[0]];
         return { others, first, again, quarters, more, wrong };
     },
+    // Share Dilution Risk makes its files itself and only has them counted, with the same five a month
+    async ownFiles() {
+        const me = await device(), { page } = me, take = (name) => page.evaluate((to) => fetch(to, { method: "POST" }).then(async (answer) => [answer.status, (await answer.json()).left ?? null]), `/tables/${name}`), seen = [];
+        await me.go("/stock/KO");
+        seen.push(await take("ONDS?table=share-dilution-risk"));
+        await me.signIn("ben", "/stock/KO");
+        for (const name of ["ONDS?table=share-dilution-risk", "INO_ONDS?table=share-dilution-risk-compare", "ONDS?table=share-dilution-risk", "A?table=share-dilution-risk", "B?table=share-dilution-risk", "C?table=share-dilution-risk", "D?table=share-dilution-risk", "ONDS?table=share-dilution-risk"]) seen.push(await take(name));
+        await me.go("/account");
+        const open = page.locator('a[href*="share-dilution-risk?company=ONDS"]');
+        await open.first().waitFor();
+        return { seen, rows: await open.count() };
+    },
     // Emails about one's own stocks: only the owner sees the offer for now, and it stays while the page is drawn again
     async emails() {
         const me = await device({ watchlist: ["AAPL"] }), box = me.page.locator("#emails");

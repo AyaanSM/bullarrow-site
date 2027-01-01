@@ -4,6 +4,9 @@ run-name: Follow the day on the fast site (${{ inputs.once && 'news' || inputs.c
 # Draws Home, the market pages and every price again after each new snapshot of market-live.yml and india-live.yml, for
 # worker.js to show (see fast_site/live.py). As there, a new job gets in line every hour and takes over when the one before it ends.
 on:
+  schedule: # UTC. New York is 4 hours behind in summer and 5 in winter. India is 5:30 ahead all year.
+    - cron: "14 12-20 * * 1-5"
+    - cron: "22 3-10 * * 1-5"
   workflow_dispatch:
     inputs:
       country:

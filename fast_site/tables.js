@@ -10,6 +10,7 @@
 import { member } from "./sign_in.js";
 
 export const A_MONTH = 5;
+const OWN = ["share-dilution-risk", "share-dilution-risk-compare"]; // files that the page itself makes, see visitor_tools/dilution.js. Here they are only counted
 
 const no = (error, status) => new Response(JSON.stringify({ error, most: A_MONTH }), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -32,6 +33,16 @@ export async function tables(request, env, url) {
     if (request.method !== "POST" || request.headers.get("origin") !== url.origin) return no("not allowed", 403); // nor is a pack ever given out whole
     const user = await member(request, env);
     if (!user) return no("signed out", 401);
+    const own = OWN.find((one) => one === url.searchParams.get("table") && !folder);
+    if (own) {
+        try {
+            const left = await user.store.take(user.since, new Date().toISOString().slice(0, 7), `/${name}/${own}`, A_MONTH);
+            return left === null ? no("signed out", 401) : left < 0 ? no("no more this month", 429) : new Response(JSON.stringify({ left, most: A_MONTH }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+        } catch (error) {
+            console.error(`Tables: ${error.message}`);
+            return no("try again", 503);
+        }
+    }
     const found = await env.ASSETS.fetch(new URL(`${folder}/tables/${name}.bin`, url));
     if (found.status !== 200) return no("no such company", 404);
     const pack = await found.arrayBuffer(), length = new DataView(pack).getUint32(0, true), about = JSON.parse(new TextDecoder().decode(new Uint8Array(pack, 4, length)));

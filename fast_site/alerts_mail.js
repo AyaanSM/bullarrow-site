@@ -36,10 +36,10 @@ export function subjectOf(found) {
     return first(name, lines[0]) + (others.length === 0 ? "" : others.length === 1 ? `, and news from ${others[0][1]}` : `, and news from ${others.length} more`);
 }
 
-/** {subject, text, html}. stop is the address that ends the emails, and note a line above everything, such as that it is an example. */
-export function mailOf(all, { stop, postal = "", note = "" }) {
+/** {subject, text, html}. stop is the address that ends the emails, and note a line above everything, such as why it came. example says that these aren't the reader's own stocks. */
+export function mailOf(all, { stop, postal = "", note = "", example = false }) {
     const found = sorted(all), shown = found.slice(0, MOST), left = found.length - shown.length;
-    const title = `${found.length} of Your Stocks Had News`.replace(/^1 of Your Stocks/, "One of Your Stocks");
+    const title = example ? `Example: News From ${found.length === 1 ? "One Company" : `${found.length} Companies`}` : `${found.length} of Your Stocks Had News`.replace(/^1 of Your Stocks/, "One of Your Stocks");
     const since = note ? "Times are Eastern." : "Since your last email. Times are Eastern.";
     const change = `${SITE}/account#emails`, small = "What happened to other companies doesn't tell what these will do. For information only, not investment advice.";
     const link = (to, text, style = `color:${INK};text-decoration:underline`) => `<a href="${escaped(to)}" style="${style}">${escaped(text)}</a>`;
@@ -73,7 +73,7 @@ ${left ? `<p style="border-top:1px solid ${LINE};margin:0;padding:16px 0">${left
         ...(left ? [`${left} more of your stocks had news.`, ""] : []),
         `Open My Stocks: ${SITE}/watchlist`, "", "You turned on these emails at bullarrow.com.", `Stop Emails: ${stop}`, `Change What You Get: ${change}`, "", small, `BullArrow${postal ? `, ${postal}` : ""}`,
     ].join("\n");
-    return { subject: subjectOf(found), text, html };
+    return { subject: `${example ? "Example: " : ""}${subjectOf(found)}`, text, html };
 }
 
 /** The email that asks somebody with a password whether the address is theirs. */

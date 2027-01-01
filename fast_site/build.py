@@ -50,6 +50,7 @@ import charts_view  # noqa: E402
 import coming  # noqa: E402
 import countries  # noqa: E402
 import country_choice  # noqa: E402
+import dilution_view  # noqa: E402
 import home_stories  # noqa: E402
 import investor_list  # noqa: E402
 import company_page  # noqa: E402
@@ -58,7 +59,6 @@ import company_worries_view  # noqa: E402
 import company_signs_view  # noqa: E402
 import private_loans_view  # noqa: E402
 import boss_years_view  # noqa: E402
-import new_shares_view  # noqa: E402
 import engine  # noqa: E402
 import own_prices  # noqa: E402
 import firms  # noqa: E402
@@ -170,16 +170,16 @@ company_signs_view.SAVE = lambda found: named_by_content("industries.json", page
 
 
 def save_new_shares():
-    """The ratings behind New Share Risk, as files that visitor_tools/new_shares.js asks for. Gives the address of their folder, as above."""
-    texts = {name: page_writer.as_json(content).encode() for name, content in new_shares_view.files(new_shares_view.load()).items()}
+    """The ratings behind Share Dilution Risk, as files that visitor_tools/dilution.js asks for. Gives the address of their folder, as above."""
+    texts = {name: page_writer.as_json(content).encode() for name, content in dilution_view.files(dilution_view.load()).items()}
     folder = f"newshares/{hashlib.md5(b''.join(texts.values())).hexdigest()[:8]}"
     for name, text in texts.items():
         save(f"{folder}/{name}", text)
-    print(f"New Share Risk: {len(texts):,} files", flush=True)
+    print(f"Share Dilution Risk: {len(texts):,} files", flush=True)
     return f"{Site.base}/{folder}"
 
 
-new_shares_view.SAVE = save_new_shares
+dilution_view.SAVE = save_new_shares
 
 
 def save_boss_years(goals):
@@ -355,7 +355,7 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "new-share-risk", "private-loans", "boss-pay") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -591,7 +591,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "new_shares", "private_loans", "industries", "boss_years")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -933,6 +933,8 @@ def build(asked, started):
              **{f"strategies/kind-options/strategy-{key}": f"{options}?{options_view.PARAM}={key}" for key in option_strategies.STRATEGIES}}
     for name, to in moved.items():
         save(f"{name}.html", MOVED.replace("{to}", to).replace("{usual}", ""))
+    if Site.country is countries.US:  # its name until January 1, 2027
+        save("new-share-risk.html", MOVED.replace("{to}", f"{Site.base}/share-dilution-risk").replace("{usual}", ""))
     if Site.country.filings:  # pages of their own until December 30, 2026. What else a link brings, such as utm_source, follows the row
         for name, row in (("filings", "announcements"), ("owners", "insiders")):
             to = f"{Site.base}/markets?{urlencode(pulse_view.address(row))}"

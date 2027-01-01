@@ -57,7 +57,7 @@ INSIGHTS = "Insights"  # our own research, which will be for paying members. It 
 FRONT = Item(INSIGHTS, "lightbulb", "Insights", about="What our own research found")  # its front page, see insights_view.py
 GROWING = "Our deeper research. It will be part of Pro later, and we will tell you before that changes."  # a promise to visitors, see GROWS in blocks.py
 QUESTIONS = {  # what the pages of Insights answer, in its menu and on its front page. A page that stands nowhere here joins the last one
-    "Is a Company in Trouble?": ("Company Fears", "New Share Risk"),
+    "Is a Company in Trouble?": ("Company Fears", "Share Dilution Risk"),
     "Is It Worth the Price?": ("Realistic Growth", "What Bosses Are Paid For"),
     "Where Is the Money Going?": ("Companies Being Bought", "Private Loans", "Industry Sales"),
 }
@@ -65,7 +65,7 @@ MENU = {  # everything else, by group
     INSIGHTS: [
         Item("Company Fears", "description", "Company Fears", about="What companies warn the SEC about"),
         Item("Industry Sales", "factory", "Industry Sales", about="Which industries grow or shrink"),
-        Item("New Share Risk", "call_split", "New Share Risk", about="Who may soon sell many new shares"),
+        Item("Share Dilution Risk", "call_split", "Share Dilution Risk", about="Who may soon add many new shares"),
         Item("Companies Being Bought", "handshake", "Companies Being Bought", about="Open offers, and what holders get"),
         Item("Private Market", "assured_workload", "Private Loans", about="Loans, private equity and startups"),
         Item("Fund Reports", "grading", "Fund Reports", about="What a fund owns, costs and returned"),
@@ -153,7 +153,7 @@ def other_names():
             ("tool", "Earnings Calendar"): "Calendar, Results Calendar, Company Results, Upcoming Earnings, Earnings This Week, Earnings Today", ("tool", "Economic Reports"): "Economic Calendar, Inflation, CPI, Jobs Report, Unemployment, GDP, Fed Meeting",
             ("tool", "Dividends and Splits"): "Dividend Calendar, Stock Splits, Ex Dividend Date", ("tool", "New Listings"): "IPO, IPOs, IPO Calendar, New Companies", ("tool", "Biggest Gainers"): "Gainers, Top Gainers, Big Movers, Movers, Stocks Up Today", ("tool", "Biggest Losers"): "Losers, Top Losers, Stocks Down Today",
             ("tool", "Market Health"): "Fear and Greed, Market Mood, Market Breadth", ("tool", "Stories"): "News, Articles, Research", ("screen", "classic-value"): "Cheap Stocks, Undervalued Stocks, Value Stocks, PE Ratio, P/E Ratio, Low PE", ("screen", "covered-dividends"): "Dividend Stocks, Best Dividend Stocks", ("screen", "fast-growers"): "Growth Stocks",
-            ("tool", "Portfolio"): "My Stocks, Holdings", ("tool", "Create Your Own"): "Build Your Own, Own Rules", ("tool", "Watchlist"): "My Stocks, Followed Stocks", ("tool", "Markets"): "Market Dashboard", ("tool", "Top Investors"): "Smart Investors, Smart Money", ("tool", "On the Most Lists"): "Scan Match", ("tool", "Risk Monitor"): "Warning Signs, What Happens Next, Bankruptcy, Recession, Market Crash", ("tool", "Company Fears"): "Company Worries, Risk Factors", ("tool", "Private Loans"): "Private Credit, BDC, Direct Lending, Business Development Companies, Loan Marks", ("tool", "Fund Reports"): "Mutual Funds, ETFs, Fund Fees, Expense Ratio, Fund Holdings, Cheaper Funds, Fund Grades", ("tool", "New Share Risk"): "Dilution, Share Offerings, Warrants, Reverse Splits, Cash Runway", ("tool", "Companies Being Bought"): "Takeovers, Mergers, Acquisitions, Buyouts, Merger Arbitrage", ("tool", "Company Announcements"): "Results and Filings, SEC Filings", ("tool", "Insider Trades"): "Owners, Insider Buying"}
+            ("tool", "Portfolio"): "My Stocks, Holdings", ("tool", "Create Your Own"): "Build Your Own, Own Rules", ("tool", "Watchlist"): "My Stocks, Followed Stocks", ("tool", "Markets"): "Market Dashboard", ("tool", "Top Investors"): "Smart Investors, Smart Money", ("tool", "On the Most Lists"): "Scan Match", ("tool", "Risk Monitor"): "Warning Signs, What Happens Next, Bankruptcy, Recession, Market Crash", ("tool", "Company Fears"): "Company Worries, Risk Factors", ("tool", "Private Loans"): "Private Credit, BDC, Direct Lending, Business Development Companies, Loan Marks", ("tool", "Fund Reports"): "Mutual Funds, ETFs, Fund Fees, Expense Ratio, Fund Holdings, Cheaper Funds, Fund Grades", ("tool", "Share Dilution Risk"): "New Share Risk, New Shares, Dilution, Share Offerings, Warrants, Reverse Splits, Cash Runway", ("tool", "Companies Being Bought"): "Takeovers, Mergers, Acquisitions, Buyouts, Merger Arbitrage", ("tool", "Company Announcements"): "Results and Filings, SEC Filings", ("tool", "Insider Trades"): "Owners, Insider Buying"}
 
 
 def search_options(companies):

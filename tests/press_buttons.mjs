@@ -217,25 +217,24 @@ const CHECKS = {
         await page.goBack();
         await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
     },
-    "/new-share-risk": async (page) => {
-        if (!(await page.locator('[data-part="offherd_new_shares"]').count())) return; // built without the private ratings
-        await page.locator(".ns-first .ns-case, .ns-row[data-company]").first().waitFor(); // the riskiest companies come first
-        await page.locator('.ns-tabs [data-tab="one"]').click();
-        await page.locator(".ns-ask input").fill("Apple");
+    "/share-dilution-risk": async (page) => {
+        if (!(await page.locator('[data-part="offherd_dilution"]').count())) return; // built without the private ratings
+        await page.locator(".dr .list tr[data-t]").first().waitFor();
+        await page.locator(".dr #q").fill("Apple");
         await page.keyboard.press("Enter");
-        await page.locator(".ns-name", { hasText: "AAPL" }).waitFor();
+        await page.locator(".dr .hd p", { hasText: "AAPL" }).waitFor();
         await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
-        await page.locator(".ns-name", { hasText: "AAPL" }).waitFor();
-        await page.locator('.ns-tabs [data-tab="record"]').click();
-        await page.locator(".ns-record .nr-bars").waitFor();
-        await page.locator('.ns-tabs [data-tab="list"]').click();
-        await page.reload({ waitUntil: "load" }); // the part that is open stands in the address too
-        const other = page.locator(".ns-row[data-company]").first(), ticker = await other.getAttribute("data-company");
-        await other.click();
-        await page.locator(".ns-name", { hasText: ticker }).waitFor();
-        await page.locator('.ns-tabs [data-tab="list"]').click();
-        await page.locator('.ns-pills [data-kind="high"]').click();
-        await page.locator('.ns-pills [data-kind="high"][aria-pressed="true"]').waitFor();
+        await page.locator(".dr .hd p", { hasText: "AAPL" }).waitFor();
+        if (page.viewportSize().width >= 900 && (await page.locator(".dr .rt").evaluate((column) => column.clientHeight > innerHeight))) throw new Error("the columns of a company don't scroll");
+        if (page.viewportSize().width < 900) await page.locator(".dr [data-back]").click();
+        await page.locator('.dr [data-g="2"]').click();
+        await page.locator('.dr [data-g="2"][aria-pressed="true"]').waitFor();
+        await page.locator('.dr nav [data-v="cmp"]').click();
+        await page.locator(".dr #cq").fill("TSLA");
+        await page.keyboard.press("Enter");
+        await page.locator(".dr .cmp th", { hasText: "TSLA" }).waitFor();
+        await page.locator('.dr nav [data-v="rec"]').click();
+        await page.locator(".dr .rec svg.cal").waitFor();
     },
     "/insights": async (page) => {
         const cards = await page.locator("a.is-card").count();

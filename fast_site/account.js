@@ -167,6 +167,11 @@ const NAMES = { "profit-loss": "Profit and Loss", quarters: "Quarterly Results" 
 function tableRow(key, called) {
     const [, folder, ticker, table] = key.match(/^((?:\/in)?)\/([^/]+)\/(.+)$/) ?? [], [, name, every] = table?.match(/^(.+?)(?:-(year|quarter))?$/) ?? [];
     if (!ticker) return null;
+    if (table.startsWith("share-dilution-risk")) { // the tool makes these files itself, so it is opened again
+        const some = ticker.split("_"), one = some.length === 1;
+        return make("li", { className: "ac-line" }, make("div", { className: "with" }, logo(some[0]), make("div", {}, make("b", { textContent: one ? called(ticker) : some.join(", ") }), make("small", { textContent: one ? "Share Dilution Risk" : "Share Dilution Risk, Compared" }))),
+            make("a", { className: "button ac-small", href: `${root}/share-dilution-risk?company=${encodeURIComponent(some[0])}`, textContent: "Open" }));
+    }
     const title = NAMES[name] ?? name.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
     return make("li", { className: "ac-line" }, make("div", { className: "with" }, logo(ticker), make("div", {}, make("b", { textContent: called(ticker) }), make("small", { textContent: title + (every ? `, ${every === "year" ? "Yearly" : "Quarterly"}` : "") }))),
         make("button", { type: "button", className: "button ac-small", textContent: "Download Again", data: { of: ticker, table, from: root + folder } })); // site.js hears it
@@ -276,6 +281,8 @@ const KEPT = [ // [what it is, the names in the browser, how many there are in w
     ["Strategies You Follow", /^strategies$/, () => many(size(kept("strategies")), "strategy", "strategies")],
     ["Your Own Views on Stocks", /^stock-views$/, () => many(size(kept("stock-views")), "company", "companies")],
     ["Recent Searches", /^searches(-in)?$/, (found) => many(found.reduce((sum, name) => sum + size(kept(name)), 0), "search", "searches")],
+    ["Your List in Share Dilution Risk", /^dilution-list$/, () => many(size(kept("dilution-list")), "company", "companies")],
+    ["Saved Searches in Share Dilution Risk", /^dilution-views$/, () => many(size(kept("dilution-views")), "search", "searches")],
     ["Charts and Columns", /^(chart|stock-chart|look|ratios|watch-columns)$/, () => "Drawings, settings, columns"],
     ["Your Last Visits", /^(stocks-seen|warnings-seen|.+-visit)$/, () => "Used to show what is new"],
 ];

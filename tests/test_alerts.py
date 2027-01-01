@@ -77,8 +77,9 @@ import { mailOf } from "%s";
 const line = (kind, title, more = "") => ["id", kind, "Dec 1, 2026", title, more, "https://www.sec.gov/a?b=1&c=2"];
 const all = [["MRVL", "Marvell", [line("results", "$1.11 a share, above the $1.10 expected.")]], ["F", "Ford <Motor>", [line("warning", "Job Cuts or Closures", "Of 376 cases, 4 went bankrupt.")]], ["KO", "Coke", [line("results", "")]]];
 const three = mailOf(all, { stop: "https://bullarrow.com/emails/stop?key=k" }), two = mailOf(all.slice(0, 2), { stop: "s" }), one = mailOf(all.slice(2), { stop: "s", postal: "PO Box 1" });
+const sample = mailOf(all.slice(2), { stop: "s", example: true });
 const many = mailOf(Array.from({ length: 15 }, (_, n) => [`A${n}`, `A${n}`, [line("results", "")]]), { stop: "s" });
-console.log(JSON.stringify({ subjects: [three, two, one].map((mail) => mail.subject), html: three.html, text: three.text, one: one.html.includes("One of Your Stocks Had News") && one.text.includes("BullArrow, PO Box 1"), many: many.html.match(/3 more of your stocks/) !== null }));
+console.log(JSON.stringify({ subjects: [three, two, one].map((mail) => mail.subject), html: three.html, text: three.text, one: one.html.includes("One of Your Stocks Had News") && one.text.includes("BullArrow, PO Box 1"), sample: [sample.subject, sample.html.includes("Example: News From One Company"), sample.html.includes("Your Stocks Had")], many: many.html.match(/3 more of your stocks/) !== null }));
 """
 
 
@@ -94,6 +95,7 @@ def test_the_email_in_words(tmp_path):
     assert "Ford <Motor>" not in found["html"] and "b=1&#38;c=2" in found["html"] and "undefined" not in found["html"] + found["text"]
     assert found["html"].index("Ford") < found["html"].index("Coke") < found["html"].index("Marvell")
     assert "Results are out" in found["text"] and "- Results: $1.11 a share" in found["text"] and found["one"] and found["many"]
+    assert found["sample"] == ["Example: Coke reported results", True, False]
 
 
 @in_browsers

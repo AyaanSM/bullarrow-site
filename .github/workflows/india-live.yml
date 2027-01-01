@@ -2,6 +2,8 @@ name: Follow India's market
 
 # As market-live.yml does for the USA: every hour a new job gets in line and takes over when the one before it ends.
 on:
+  schedule: # UTC. India is 5:30 ahead all year, trades from 3:45 to 10:00 UTC, and Yahoo is 15 minutes late.
+    - cron: "19 3-9 * * 1-5"
   workflow_dispatch:
 
 permissions:

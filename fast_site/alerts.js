@@ -61,7 +61,7 @@ export async function alerts(request, env, url) {
     if (!what || !env.ALERTS) return null;
     if (what === "example") {
         const found = await isOpen(request, env) ? await storeOf(env).example() : null;
-        return found?.length ? shown(mailOf(found, { stop: `${SITE}/account#emails`, postal: env.POSTAL_ADDRESS, note: "An example. Yours only has the stocks on your lists." }).html) : old();
+        return found?.length ? shown(mailOf(found, { stop: `${SITE}/account#emails`, postal: env.POSTAL_ADDRESS, note: "An example. Yours only has the stocks on your lists.", example: true }).html) : old();
     }
     if (!/^[0-9a-f]{64}$/.test(key)) return old();
     const pressed = request.method === "POST"; // from any program, as the key is only in that person's own email

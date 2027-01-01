@@ -23,7 +23,7 @@ def test_every_page_has_a_finding():
 
 def test_the_figures_are_those_of_the_pages():
     found = insights.everything()
-    shares = found["New Share Risk"]
+    shares = found["Share Dilution Risk"]
     assert shares.rows[-1].value in shares.title and shares.rows[-1].tone == "down"
     industry = found["Industry Sales"]
     assert industry.rows[-1].value in industry.title and industry.rows[0].value in industry.text and industry.rows[0].value in industry.line
@@ -44,7 +44,7 @@ def test_a_finding_that_fails_leaves_the_others(monkeypatch):
     monkeypatch.setitem(insights.FINDERS, "Industry Sales", lambda: 1 / 0)
     found = insights.everything()
     insights._all.cache_clear()
-    assert "Industry Sales" not in found and "New Share Risk" in found
+    assert "Industry Sales" not in found and "Share Dilution Risk" in found
 
 
 def test_words_are_escaped_and_a_bar_never_passes_its_end():

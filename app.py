@@ -28,6 +28,7 @@ import company_worries_view
 import countries
 import company_signs_view
 import country_choice
+import dilution_view
 import fund_reports_view
 import growth_view
 import indian_market_view
@@ -37,7 +38,6 @@ import market_names
 import look
 import memory
 import moved_view
-import new_shares_view
 import options_view
 import pulse_view
 import screener_engine
@@ -299,8 +299,8 @@ def private_loans_page():
     private_loans_view.draw_page(COLORS)
 
 
-def new_shares_page():
-    new_shares_view.draw_page(COLORS)
+def dilution_page():
+    dilution_view.draw_page(COLORS)
 
 
 def boss_pay_page():
@@ -394,7 +394,7 @@ PAGES = {
     "What Happens Next": st.Page(what_next_page, title="Risk Monitor", url_path="what-happens-next"),
     "Insights": st.Page(insights_page, title=insights_view.TITLE, url_path="insights"),
     "Company Fears": st.Page(worries_page, title="Company Fears", url_path="company-worries"),
-    "New Share Risk": st.Page(new_shares_page, title="New Share Risk", url_path="new-share-risk"),
+    "Share Dilution Risk": st.Page(dilution_page, title="Share Dilution Risk", url_path="share-dilution-risk"),
     "What Bosses Are Paid For": st.Page(boss_pay_page, title=boss_pay_view.TITLE, url_path="boss-pay"),
     "Companies Being Bought": st.Page(takeovers_page, title="Companies Being Bought", url_path="takeovers"),
     "Private Loans": st.Page(private_loans_page, title="Private Loans", url_path="private-loans"),

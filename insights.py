@@ -22,7 +22,6 @@ import growth_price
 import growth_view
 import home_stories
 import new_shares
-import new_shares_view
 import takeovers
 import takeovers_view
 import tool_data as data
@@ -156,7 +155,7 @@ def funds():
         (Row("Kept up", str(kept), kept), Row("Fell behind", str(behind), behind), Row("Closed or merged", str(gone), gone)), "Of 100 funds, after five years that began in 2018 to 2020", most=100)
 
 
-FINDERS = {"Company Fears": fears, "New Share Risk": shares, "Realistic Growth": growth, "What Bosses Are Paid For": bosses, "Companies Being Bought": offers, "Private Loans": private, "Industry Sales": industries, "Fund Reports": funds}
+FINDERS = {"Company Fears": fears, "Share Dilution Risk": shares, "Realistic Growth": growth, "What Bosses Are Paid For": bosses, "Companies Being Bought": offers, "Private Loans": private, "Industry Sales": industries, "Fund Reports": funds}
 
 
 @functools.lru_cache(maxsize=1)

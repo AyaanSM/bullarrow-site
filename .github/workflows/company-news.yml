@@ -5,6 +5,8 @@ run-name: Update company news${{ inputs.only_try && ' (try)' || '' }}
 # GitHub stops a job after six hours, so it starts the next one before that. A new one is also started every hour and by
 # market_jobs.py where none is there. It waits in line, and GitHub cancels the older ones in line, which is expected.
 on:
+  schedule:
+    - cron: "10 * * * *"
   workflow_dispatch:
     inputs:
       days:

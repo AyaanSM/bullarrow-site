@@ -4,6 +4,11 @@ name: Publish the whole site at Cloudflare
 # One computer would take most of an hour, so a dozen share the pages out, and the last job puts them together again.
 # It takes the secrets named below, from Settings > Secrets and variables > Actions. docs/cloudflare-setup.md explains them.
 on:
+  schedule:
+    - cron: "45 22 * * 1-5" # after "Update price bars" has the day's closing prices
+  workflow_run: # once more with the day's filings, so that a warning reaches the people who own the stock the same evening
+    workflows: ["Update market pulse"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       only_try:
@@ -151,7 +156,7 @@ jobs:
         run: |
           python market_files.py get records/company-risk/ .cache/company-risk
           cp "$(ls .cache/company-risk/*.json | tail -1)" .cache/company_risk.json
-      - name: Bring the ratings of New Share Risk
+      - name: Bring the ratings of Share Dilution Risk
         if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
         continue-on-error: true # without them the page only says where it is
         timeout-minutes: 3

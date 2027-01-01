@@ -37,7 +37,7 @@ US = {
     "boss-pay": ("CEO pay and shareholder returns at 2,900 US companies", "Five years of a chief executive's pay beside what $100 in the shares became, sales and profit, for almost every US company, and the goals behind bonuses at well-known ones. From each company's letter to shareholders at the SEC."),
     "takeovers": ("Companies being bought: open takeover offers and today's gap", "US companies with a takeover offer: what holders get for each share, how far the price is from it, and what comes next, with a link to each SEC filing."),
     "private-loans": ("Private market today: private loans, private equity and startups", "Which private loans lose value, how fast private equity grows, and who raises money, next to the Fed's interest rate. Look up a fund or a loan. From reports to the SEC."),
-    "new-share-risk": ("Stock dilution risk: which companies may sell new shares, and how often", "Check any US stock for the risk of many new shares: its cash, past sales, filings to sell and warrants from the SEC, and what happened to companies with the same rating since 2017."),
+    "share-dilution-risk": ("Share dilution risk of every US stock: cash runway, offerings and warrants", "A tool for the risk of new shares at 2,400 US companies: cash left, past sales, plans to sell and warrants from SEC filings, a what-if, and how often our ratings were right since 2017."),
     "company-worries": ("Search company risk factors: who names tariffs, AI or any word", "What US companies fear, from the risks in their yearly reports to the SEC: who names tariffs, Iran or AI, what each company added this year, and its own words."),
 }
 BOTH = {

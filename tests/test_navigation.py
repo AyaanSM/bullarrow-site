@@ -110,7 +110,7 @@ def test_the_order_of_the_menu(monkeypatch):  # the owner's, December 31, 2026
 
 def test_insights_holds_our_own_research_and_more_only_extras():  # the owner's, December 31, 2026
     names = {title: [item.name for item in items] for title, items in top_bar.MENU.items()}
-    {"Companies Being Bought", "New Share Risk", "Private Market", "What Bosses Are Paid For", "Is This Growth Realistic?"} < set(names[top_bar.INSIGHTS])
+    {"Companies Being Bought", "Share Dilution Risk", "Private Market", "What Bosses Are Paid For", "Is This Growth Realistic?"} < set(names[top_bar.INSIGHTS])
     assert names["Tools"] == ["Charts", "Compare", "Calculators"]  # Funds left on January 1, 2027, the owner's wish
     assert all(item.page in country_choice.US_PAGES for item in top_bar.MENU[top_bar.INSIGHTS])  # India has none, so no Insights
 

@@ -101,10 +101,10 @@ export class Alerts extends DurableObject {
         }).filter(([, , lines]) => lines.length);
     }
 
-    async #send(member, found, note) {
+    async #send(member, found, note, example = false) {
         const stop = `${SITE}/emails/stop?key=${member.key}`;
         await this.env.EMAIL.send({
-            from: FROM, to: member.email, ...mailOf(found, { stop, postal: this.env.POSTAL_ADDRESS, note }),
+            from: FROM, to: member.email, ...mailOf(found, { stop, postal: this.env.POSTAL_ADDRESS, note, example }),
             headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
         });
         this.#count();
@@ -156,7 +156,7 @@ export class Alerts extends DurableObject {
         const news = await this.#look(this.now()), found = await this.#newsOf(member, news, () => true) ?? [], shown = found.length ? found : this.#exampleIn(news);
         if (!shown.length) return "no news";
         try {
-            await this.#send(member, shown, found.length ? "You asked for this one. It has the past ten days." : "An example, as your stocks had no news in the past ten days.");
+            await this.#send(member, shown, found.length ? "You asked for this one. It has the past ten days." : "An example, as your stocks had no news in the past ten days.", !found.length);
             return found.length ? "sent" : "example";
         } catch (error) {
             console.error(`Emails: ${error.code ?? error.message}`);
