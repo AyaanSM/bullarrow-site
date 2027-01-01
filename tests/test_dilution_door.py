@@ -1,0 +1,30 @@
+"""The server's side of Share Dilution Risk, fast_site/dilution.js: what visitors and members get, and that no file leaves whole."""
+
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_what_the_server_answers():
+    done = subprocess.run(["node", "tests/dilution_door.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and "all good" in done.stdout, done.stdout + done.stderr
+
+
+def test_nothing_goes_around_the_server():
+    settings = re.sub(r"^\s*//.*$|(?<=[,{\[]) //.*$", "", (ROOT / "fast_site/wrangler.jsonc").read_text(), flags=re.M)
+    assert '"/newshares/*"' in settings
+    worker = (ROOT / "fast_site/worker.js").read_text()
+    assert worker.index("await dilution(") < worker.index("await env.ASSETS.fetch(request)")
+
+
+def test_python_and_the_server_agree_on_the_drawer():
+    import dilution_view
+    script = (ROOT / "fast_site/dilution.js").read_text()
+    assert f"const DRAWERS = {dilution_view.DRAWERS};" in script and "* 31 + " in script and "% 65536" in script
+
+
+def test_the_tool_has_no_rules_of_the_rating():
+    tool = (ROOT / "visitor_tools/dilution.js").read_text()
+    assert "list.json" not in tool and "year.json" not in tool and "forEach((c) => {\n        c.m0" not in tool

@@ -1,0 +1,443 @@
+"""Turns one company's statements into the tables, growth rates and remarks on its page.
+
+Pure logic: no Streamlit, no network, no file access. The input is one company's rows from statements.build().
+
+How the income statement is laid out, so that every column adds up:
+    Sales - Expenses = EBITDA
+    EBITDA + Other Income - Interest - Depreciation = Profit before tax
+US companies report operating income after depreciation, so depreciation is added back to get Operating
+Profit and taken out of Expenses. Other Income is whatever is left between the reported lines.
+"""
+
+from typing import NamedTuple
+
+import numpy as np
+import pandas as pd
+
+import countries
+from statements import LATEST, QUARTER, YEAR
+
+MONEY, PERCENT, PER_SHARE, DAYS, SHARES, TIMES = "money", "percent", "per share", "days", "shares", "times"
+REPORT_LAG = 45  # days from a period's end until most companies have reported it
+MOST_PE = 200  # a multiple above this only says that profit was close to zero
+FEW_YEARS = 3
+EQUITY_RETURN = "Return on Equity"
+NEAR_A_YEAR = 25  # days that two fiscal years' ends can be off from a year apart
+
+
+class Row(NamedTuple):
+    label: str
+    values: list
+    unit: str = MONEY
+    strong: bool = False
+    parts: tuple = ()  # rows shown when this one is opened
+    about: str = ""
+    group: str = ""  # rows can be shown one group at a time
+
+
+class Table(NamedTuple):
+    columns: list  # period ends, plus "TTM"
+    rows: list
+    notes: list
+
+
+def _known(values):
+    return bool(np.isfinite(np.asarray(values, dtype=float)).any())
+
+
+def _rows(*rows):
+    """Rows and parts that have at least one figure."""
+    return [
+        row._replace(values=[float(v) for v in row.values], parts=tuple(_rows(*row.parts)))
+        for row in rows if row is not None and _known(row.values)
+    ]
+
+
+def _over(top, bottom):
+    bottom = pd.Series(bottom).astype(float)
+    return pd.Series(top).astype(float) / bottom.where(bottom > 0)
+
+
+def return_on_equity(frame, equity=None):
+    """Profit over the average of the owners' money at the start and the end of the year, as Yahoo Finance measures it, so
+    that every ROE on a stock's page can be compared. Where the start isn't known, the end stands in alone."""
+    equity = (frame["equity"] if equity is None else equity).astype(float)
+    ends = pd.to_datetime(frame["periodEnd"])
+    known = pd.Series(equity.to_numpy(), index=ends)
+    known = known[~known.index.duplicated(keep="last")].dropna().sort_index()
+    before = pd.Series(np.nan, index=frame.index)
+    if len(known):
+        at = known.index.get_indexer(ends - pd.DateOffset(years=1), method="nearest", tolerance=pd.Timedelta(days=NEAR_A_YEAR))
+        before = pd.Series(np.where(at >= 0, known.to_numpy()[at], np.nan), index=frame.index)
+    return _over(frame["netIncome"], ((equity + before.where(before > 0)) / 2).fillna(equity).where(equity > 0))
+
+
+def _growth(values, back=1):
+    """Change from the period before. Blank from or to a loss, where a rate has no meaning."""
+    before = values.shift(back)
+    return (values / before - 1).where((before > 0) & (values > 0))
+
+
+def _usually(values):
+    """Whether a company reports an item at all, judged by its latest periods."""
+    return bool(values.tail(4).notna().mean() >= 0.5)
+
+
+def pick(periods, kind):
+    return periods[periods["kind"].eq(kind)].reset_index(drop=True)
+
+
+def _columns(frame):
+    return ["TTM" if kind == LATEST else end for kind, end in zip(frame["kind"], frame["periodEnd"])]
+
+
+# ---------------------------------------------------------------- the four statements
+
+
+def earnings(frame):
+    """The lines between sales and profit, one row per period, on the basis explained above."""
+    out = pd.DataFrame(index=frame.index)
+    interest = frame["interest"]
+    if len(frame) and frame["isBank"].tail(4).any():
+        out["sales"] = frame["revenue"] + interest.fillna(0)
+        out["interest"] = interest
+        out["operating"] = frame["pretax"]
+        out["expenses"] = frame["revenue"] - frame["pretax"]
+        out["ebit"], out["ebitda"] = np.nan, np.nan
+        out["depreciation"], out["other"] = np.nan, np.nan
+        return out, "bank", False
+    has_operating, has_depreciation = _usually(frame["operatingIncome"]), _usually(frame["depreciation"])
+    ebit = frame["operatingIncome"] if has_operating else frame["pretax"] + interest.fillna(0)
+    out["sales"], out["interest"], out["ebit"] = frame["revenue"], interest, ebit
+    out["depreciation"] = frame["depreciation"] if has_depreciation else np.nan
+    out["operating"] = ebit + out["depreciation"] if has_depreciation else ebit
+    out["ebitda"] = out["operating"] if has_depreciation else np.nan
+    out["expenses"] = out["sales"] - out["operating"]
+    out["other"] = frame["pretax"] - ebit + interest.fillna(0) if has_operating else np.nan
+    return out, "operating" if has_operating else "pretax", has_depreciation
+
+
+def _is_yearly(frame):
+    return bool(len(frame) and frame["kind"].isin([YEAR, LATEST]).all())
+
+
+def income_table(frame):
+    lines, basis, has_depreciation = earnings(frame)
+    sales, operating, pretax, profit = lines["sales"], lines["operating"], frame["pretax"], frame["netIncome"]
+    yearly = _is_yearly(frame)
+    growth = _growth(sales, 1 if yearly else 4)
+    profit_growth = _growth(profit, 1 if yearly else 4)
+    if yearly and frame["kind"].iloc[-1] == LATEST:
+        growth.iloc[-1] = profit_growth.iloc[-1] = np.nan  # twelve months overlap the last full year
+    tax = (frame["tax"] / pretax).where(pretax > 0)
+    costs = lines["expenses"]
+    named = [("Cost of Sales", frame["costOfSales"]), ("Research and Development", frame["research"]),
+             ("Selling and Administration", frame["selling"])]
+    named = [(name, values) for name, values in named if _usually(values)]
+    rest = costs - sum((values.fillna(0) for _, values in named), pd.Series(0.0, index=frame.index))
+    parts = [Row(name, values) for name, values in named]
+    if parts:
+        parts.append(Row("Everything Else, Less Depreciation", rest, about="What is left. Negative when the lines above include depreciation, which has its own row"))
+    between = pretax - frame["tax"] - profit
+    payout = (frame["dividends"] / profit).where(profit > 0)
+    by = "Growth %" if yearly else "Growth on a Year Earlier %"
+    if basis == "bank":
+        rows = _rows(
+            Row("Interest and Fees Earned", sales, parts=(Row(by, growth, PERCENT),), about="Before the interest it pays. A bank's own revenue is this less the next row"),
+            Row("Interest", lines["interest"], about="Paid on deposits and debt"),
+            Row("Expenses", costs, about="Running costs and money set aside for bad loans"),
+            Row("Profit Before Tax", pretax, strong=True),
+            Row("Margin %", _over(pretax, sales), PERCENT),
+            Row("Tax %", tax, PERCENT),
+            Row("Net Profit", profit, strong=True, parts=(Row(by, profit_growth, PERCENT),)),
+            Row("EPS in $", frame["eps"], PER_SHARE),
+            Row("Dividend Payout %", payout, PERCENT) if yearly else None,
+        )
+        return Table(_columns(frame), rows, [])
+    profit_name = "EBITDA" if has_depreciation else "Operating Profit"  # the figure that companies call operating income is after depreciation
+    rows = _rows(
+        Row("Sales", sales, parts=(Row(by, growth, PERCENT),)),
+        Row("Expenses", costs, parts=tuple(parts)),
+        Row(profit_name, operating, strong=True, about="Profit before interest, tax and depreciation" if has_depreciation else ""),
+        Row(f"{'EBITDA' if has_depreciation else 'Operating'} Margin %", _over(operating, sales), PERCENT, about=f"{profit_name} as a share of sales"),
+        Row("Other Income", lines["other"], about="Gains, interest earned and one-offs outside the main business"),
+        Row("Interest", lines["interest"]),
+        Row("Depreciation", lines["depreciation"]),
+        Row("Profit Before Tax", pretax, strong=True),
+        Row("Tax %", tax, PERCENT),
+        Row("Net Profit", profit, strong=True, parts=(
+            Row(by, profit_growth, PERCENT),
+            Row("Minority Share and Other Items", -between.where(between.abs() > 0.05), about="Between profit after tax and what belongs to shareholders"),
+        )),
+        Row("EPS in $", frame["eps"], PER_SHARE),
+        Row("Dividend Payout %", payout, PERCENT) if yearly else None,
+    )
+    notes = []
+    if basis == "pretax":
+        notes.append(f"This company doesn't report operating income, so {profit_name} includes other income.")
+    elif not _usually(frame["interest"]):
+        notes.append("Interest isn't reported on its own, so Other Income is net of it.")
+    if not has_depreciation:
+        notes.append("Depreciation isn't reported on its own, so it is part of Expenses.")
+    return Table(_columns(frame), rows, notes)
+
+
+def balance_table(periods):
+    """Fiscal years, then the latest quarter if it is newer."""
+    frame = pd.concat([pick(periods, YEAR), pick(periods, QUARTER).tail(1)], ignore_index=True)
+    frame = frame[frame["assets"].notna()].drop_duplicates("periodEnd").reset_index(drop=True)
+    if frame.empty:
+        return Table([], [], [])
+    zero = lambda name: frame[name].fillna(0)  # noqa: E731
+    equity, assets, debt = frame["equity"], frame["assets"], frame["debt"]
+    # Parts larger than the whole were filed in the wrong units.
+    equity = equity.where(equity <= assets * 1.001)
+    debt = debt.where(~(debt > (assets - equity) * 1.001))
+    has_debt = _usually(debt)
+    other_liabilities = assets - equity - debt.fillna(0)
+    paid = frame["paidIn"]
+
+    building = frame["construction"].where(frame["construction"] <= frame["property"])
+    building = building if _usually(building) else building * np.nan
+    plant = frame["property"] - building.fillna(0)
+    fixed = zero("property") - building.fillna(0) + zero("goodwill") + zero("intangibles") + zero("leased")
+    fixed = fixed.where(fixed + building.fillna(0) <= assets, 0)
+    invested = zero("shortInvestments") + zero("longInvestments")
+    invested = invested.where(invested > 0, frame["allInvestments"])
+    other = assets - fixed - building.fillna(0) - invested.fillna(0)
+    invested = invested.where(other >= 0)  # two tags can cover the same holdings, and then the parts don't fit
+    other = assets - fixed - building.fillna(0) - invested.fillna(0)
+    listed = zero("cash") + zero("receivables") + zero("inventory") + zero("loans")
+    owed = zero("payables") + zero("deposits") + zero("minority")
+    rows = _rows(
+        Row("Equity Capital", paid, about="Paid in by shareholders when the company issued shares"),
+        Row("Reserves" if _known(paid) else "Equity", equity - paid if _known(paid) else equity,
+            about="Profits kept, less buybacks. Negative when more was paid out than earned"),
+        Row("Borrowings", debt, about="Short-term and long-term debt, without operating leases"),
+        Row("Other Liabilities", other_liabilities, parts=(
+            Row("Unpaid Bills", frame["payables"]), Row("Customer Deposits", frame["deposits"]),
+            Row("Minority Interest", frame["minority"]),
+            Row("Everything Else", (other_liabilities - owed).where(other_liabilities - owed >= 0)),
+        )),
+        Row("Total Liabilities", assets, strong=True, about="Equity included, so it equals Total Assets"),
+        Row("Fixed Assets", fixed.where(fixed > 0), parts=(
+            Row("Property and Equipment", plant), Row("Goodwill", frame["goodwill"]),
+            Row("Patents, Brands and Similar", frame["intangibles"]), Row("Leased Property", frame["leased"]),
+        )),
+        Row("CWIP", building, about="Capital work in progress: plants and buildings not finished yet"),
+        Row("Investments", invested, about="Securities and stakes in other companies"),
+        Row("Other Assets", other, parts=(
+            Row("Cash", frame["cash"]), Row("Unpaid by Customers", frame["receivables"]),
+            Row("Inventory", frame["inventory"]), Row("Loans", frame["loans"]),
+            Row("Everything Else", (other - listed).where(other - listed >= 0)),
+        )),
+        Row("Total Assets", assets, strong=True),
+    )
+    notes = [] if has_debt else ["Debt can't be read from the filings, so Other Liabilities includes any."]
+    return Table(_columns(frame), rows, notes)
+
+
+def cash_table(frame, sector):
+    lines, basis, _ = earnings(frame)
+    operating, investing, financing = frame["operatingCash"], frame["investingCash"], frame["financingCash"]
+    spending = frame["capitalSpending"]
+    # Customer deposits run through a bank's cash flow, so it says nothing about its earnings.
+    financial = sector == "Financials" or basis == "bank"
+    zero = lambda name: frame[name].fillna(0)  # noqa: E731
+    rows = _rows(
+        Row("Cash from Operating Activity", operating, parts=(
+            Row("Net Profit", frame["netIncome"]), Row("Depreciation", frame["depreciation"]), Row("Pay in Shares", frame["stockPay"]),
+            Row("Working Capital and Other", operating - zero("netIncome") - zero("depreciation") - zero("stockPay")),
+        )),
+        Row("Cash from Investing Activity", investing, parts=(
+            Row("Buildings and Equipment", -spending), Row("Companies Bought", -frame["acquisitions"]),
+            Row("Investments and Other", investing + zero("capitalSpending") + zero("acquisitions")),
+        )),
+        Row("Cash from Financing Activity", financing, parts=(
+            Row("Dividends Paid", -frame["dividends"]), Row("Shares Bought Back", -frame["buybacks"]),
+            Row("Debt and Other", financing + zero("dividends") + zero("buybacks")),
+        )),
+        Row("Net Cash Flow", operating + investing + financing, strong=True, about="Before the effect of exchange rates"),
+        None if financial else Row("Free Cash Flow", operating - spending, strong=True, about="Operating cash less buildings and equipment"),
+        None if financial else Row("CFO/OP %", _over(operating, lines["operating"]), PERCENT, about="Share of the operating profit that arrived as cash"),
+    )
+    notes = ["Free cash flow is left out, because customer money distorts it for financial companies."] if financial else []
+    return Table(_columns(frame), rows, notes)
+
+
+def share_table(periods):
+    frame = pick(periods, YEAR)
+    rows = _rows(
+        Row("Shares, Millions", frame["shares"], SHARES, strong=True, about="How many shares the company is divided into, averaged over the year"),
+        Row("Change %", frame["shares"].pct_change(fill_method=None), PERCENT),
+        Row("Spent on Buybacks", frame["buybacks"]),
+        Row("Paid as Dividends", frame["dividends"]),
+    )
+    return Table(_columns(frame), rows, [])
+
+
+# ---------------------------------------------------------------- growth boxes
+
+
+def compound(values, years):
+    """Growth per year over the last so many years, or NaN unless both ends are positive."""
+    if len(values) <= years or not (values.iloc[-1] > 0 and values.iloc[-1 - years] > 0):
+        return np.nan
+    return (values.iloc[-1] / values.iloc[-1 - years]) ** (1 / years) - 1
+
+
+def _latest_growth(periods, column):
+    """The last four quarters against the four before, or the last fiscal year against the one before if there are too few quarters."""
+    quarters = pick(periods, QUARTER)[column]
+    if len(quarters) < 8 or quarters.tail(8).isna().any():
+        return compound(pick(periods, YEAR)[column], 1)
+    now, before = quarters.tail(4).sum(), quarters.tail(8).head(4).sum()
+    return now / before - 1 if now > 0 and before > 0 else np.nan
+
+
+def growth_boxes(periods):
+    """{name: [(span, rate)]}: how fast sales and profit grew per year, and the average return on equity."""
+    years = pick(periods, YEAR)
+    roe = return_on_equity(years)
+
+    def average(count):
+        return roe.tail(count).mean() if len(roe) >= count and roe.tail(count).notna().all() else np.nan
+
+    spans = (3, 5, 10)
+    return {
+        "Sales Growth": [("Latest", _latest_growth(periods, "revenue")), *((f"{n}Y", compound(years["revenue"], n)) for n in spans)],
+        "Profit Growth": [("Latest", _latest_growth(periods, "netIncome")), *((f"{n}Y", compound(years["netIncome"], n)) for n in spans)],
+        EQUITY_RETURN: [("Latest", average(1)), *((f"{n}Y", average(n)) for n in spans)],
+    }
+
+
+# ---------------------------------------------------------------- pros and cons
+
+
+def pros_and_cons(periods, row):
+    """Two lists of plain sentences from fixed rules. row is the stock's line in the scan table.
+
+    The limits are common rules of thumb. They haven't been tested for predicting returns.
+    """
+    years = pick(periods, YEAR)
+    good, bad = [], []
+    if years.empty:
+        return good, bad
+    lines, basis, _ = earnings(years)
+    last = years.iloc[-1]
+    financial = row["sector"] == "Financials" or basis == "bank"
+    profit, sales, shares, debt = years["netIncome"], years["revenue"], years["shares"], years["debt"]
+
+    # A loss comes first. The latest twelve months can tell another story than the last fiscal year.
+    latest = pick(periods, LATEST)["netIncome"]
+    lately = latest.iloc[-1] if len(latest) else np.nan
+    if lately < 0:
+        bad.append(f"Lost {countries.money(-lately * 1e6, countries.of(row.name))} over the last twelve months{', after a profit in its last fiscal year' if profit.iloc[-1] > 0 else ''}.")
+    elif profit.iloc[-1] < 0:
+        bad.append(f"Made a loss in its last fiscal year{', but a profit over the last twelve months' if lately > 0 else ''}.")
+
+    # What it owes today, from the newest balance sheet. A year-end figure can be long out of date.
+    sheets = periods[periods["equity"].notna()].sort_values("periodEnd", kind="stable")
+    now = sheets.iloc[-1] if len(sheets) else last
+    if now["equity"] <= 0:
+        bad.append("The company owes more than it owns, so equity is negative.")
+    elif not financial and np.isfinite(now["debt"]):
+        if now["debt"] < 0.1 * now["equity"]:
+            good.append("Almost free of debt.")
+        elif now["debt"] > 2 * now["equity"]:
+            bad.append(f"Borrowings are {now['debt'] / now['equity']:.1f} times equity.")
+    if not financial and len(debt) > 3 and debt.iloc[-4] > 0 and np.isfinite(last["debt"]) and debt.iloc[-4] > 0.1 * last["equity"]:
+        change = last["debt"] / debt.iloc[-4] - 1
+        if change < -0.25:
+            good.append(f"Cut its debt by {-change:.0%} in its last three fiscal years.")
+        elif change > 0.5:
+            bad.append(f"Debt is up {change:.0%} in its last three fiscal years.")
+
+    rate = compound(profit, 5)
+    if rate >= 0.15:
+        good.append(f"Profit grew {rate:.0%} a year over its last 5 fiscal years.")
+    elif rate <= -0.005:
+        bad.append(f"Profit shrank {-rate:.0%} a year over its last 5 fiscal years.")
+    rate = compound(sales, 5)
+    if rate >= 0.15:
+        good.append(f"Sales grew {rate:.0%} a year over its last 5 fiscal years.")
+    elif rate < 0.05:
+        bad.append(f"Sales {'hardly changed' if abs(rate) < 0.005 else f'shrank {-rate:.0%} a year' if rate < 0 else f'grew only {rate:.0%} a year'} over its last 5 fiscal years.")
+
+    roe = return_on_equity(years).tail(FEW_YEARS)
+    if len(roe) == FEW_YEARS and roe.notna().all():
+        if roe.min() >= 0.15 and roe.max() <= 1:  # above 100% there is next to no equity left, which is not a strength
+            good.append(f"Good return on equity: {roe.mean():.0%} on average over its last 3 fiscal years.")
+        elif 0 <= roe.mean() < 0.08:
+            bad.append(f"Low return on equity: {roe.mean():.0%} on average over its last 3 fiscal years.")
+
+    if not financial:
+        free = (years["operatingCash"] - years["capitalSpending"]).tail(10)
+        if len(free) >= 5 and free.notna().all():
+            if (free > 0).all():
+                good.append(f"Free cash flow was positive in each of the last {len(free)} years.")
+            elif (free.tail(3) < 0).all():
+                bad.append("Free cash flow was negative in each of the last 3 years.")
+        cover = lines["ebit"].iloc[-1] / last["interest"] if last["interest"] > 0 else np.nan
+        if cover < 3 and profit.iloc[-1] >= 0:
+            bad.append(f"Operating income covers its interest only {max(cover, 0):.1f} times.")
+        other = lines["other"].iloc[-1] / last["pretax"] if last["pretax"] > 0 else np.nan
+        if other > 0.3:
+            bad.append(f"{min(other, 1):.0%} of last year's pretax profit came from outside its main business.")
+        debtors = (_over(years["receivables"], sales) * 365).tail(4)
+        if len(debtors) == 4 and debtors.iloc[-1] - debtors.iloc[0] > 20:
+            bad.append(f"Customers take longer to pay: debtor days went from {debtors.iloc[0]:.0f} to {debtors.iloc[-1]:.0f} in three years.")
+
+    # A jump within a year is a listing, a merger or a split, and says nothing about buybacks or dilution.
+    steady = (shares / shares.shift()).tail(5).dropna().between(0.6, 2).all()
+    if steady and len(shares) > 5 and shares.iloc[-1] < 0.9 * shares.iloc[-6]:
+        good.append(f"Has {1 - shares.iloc[-1] / shares.iloc[-6]:.0%} fewer shares than 5 years ago, so each share owns more.")
+    elif steady and len(shares) > 3 and shares.iloc[-1] > 1.15 * shares.iloc[-4]:
+        bad.append(f"Has {shares.iloc[-1] / shares.iloc[-4] - 1:.0%} more shares than 3 years ago, which dilutes owners.")
+    payout = (years["dividends"] / profit).where(profit > 0).tail(FEW_YEARS)
+    if row["dividendYield"] >= 0.02 and len(payout) == FEW_YEARS and payout.notna().all():
+        if payout.max() <= 0.75:
+            good.append(f"Pays a {row['dividendYield']:.1%} dividend from {payout.mean():.0%} of its profit.")
+        elif payout.iloc[-1] > 1:
+            bad.append("Paid more in dividends last year than it earned.")
+    if row["priceToBook"] > 8:
+        bad.append(f"The stock trades at {row['priceToBook']:.1f} times book value.")
+    return good, bad
+
+
+# ---------------------------------------------------------------- valuation over time
+
+
+def valuation_history(periods, closes):
+    """Month-end P/E, price to book, market cap to sales and EV/EBITDA.
+
+    Each month uses the twelve months that had been reported by then, taken as 45 days after a period ends.
+    Before the quarters on file begin, that is the last full year. closes must leave dividends out.
+    """
+    years, quarters = pick(periods, YEAR), pick(periods, QUARTER)
+    known = []
+    for frame, count in ((years, 1), (quarters, 4)):
+        lines = earnings(frame)[0]
+        total = pd.DataFrame({"eps": frame["eps"], "sales": lines["sales"], "ebitda": lines["ebitda"]}).rolling(count).sum()
+        total["shares"], total["end"] = frame["shares"], pd.to_datetime(frame["periodEnd"])
+        known.append(total.dropna(subset=["eps"], how="all"))
+    known = pd.concat(known).sort_values("end", kind="stable").drop_duplicates("end")
+    sheets = pd.concat([years, quarters.tail(1)]).dropna(subset=["assets"])
+    sheets = pd.DataFrame({
+        "end": pd.to_datetime(sheets["periodEnd"]), "equity": sheets["equity"],
+        "netDebt": sheets["debt"] - sheets["cash"].fillna(0) - sheets["shortInvestments"].fillna(0) - sheets["longInvestments"].fillna(0),
+    }).drop_duplicates("end").sort_values("end")
+    out = pd.DataFrame({"date": closes.dropna().index, "close": closes.dropna().to_numpy()})
+    if known.empty or out.empty:
+        return pd.DataFrame(columns=["pe", "pb", "ps", "evEbitda"], index=pd.DatetimeIndex([]))
+    for table in (known, sheets):
+        table = table.assign(date=(table["end"] + pd.Timedelta(days=REPORT_LAG)).astype(out["date"].dtype)).drop(columns="end")
+        out = pd.merge_asof(out, table, on="date", tolerance=pd.Timedelta(days=500))
+    value = out["close"] * out["shares"]
+    result = pd.DataFrame({
+        "pe": _over(out["close"], out["eps"]), "pb": _over(value, out["equity"]), "ps": _over(value, out["sales"]),
+        "evEbitda": _over(value + out["netDebt"], out["ebitda"]),
+    })
+    result["pe"] = result["pe"].where(result["pe"] <= MOST_PE)
+    result["evEbitda"] = result["evEbitda"].where(result["evEbitda"].between(0, MOST_PE))
+    return result.set_axis(pd.DatetimeIndex(out["date"]))

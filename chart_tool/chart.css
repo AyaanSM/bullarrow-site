@@ -1,0 +1,350 @@
+/* The chart tool. Its colors come from look.py through chart.js. */
+.tool {position: relative; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); outline: none; font-family: Inter, sans-serif; font-size: var(--text);}
+.tool.full {position: fixed; inset: 0; z-index: 1000000;}
+.tool [hidden] {display: none !important;}
+.tool button {display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2.2rem; height: 2.2rem; padding: 0 .5rem; border: 0; border-radius: 8px;
+  background: none; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; flex: none;}
+.tool button:hover:not(:disabled) {background: var(--panel);}
+.tool button.on {background: var(--tint); color: var(--accent);}
+.tool button:disabled {opacity: .35; cursor: default;}
+.tool :is(button, input):focus-visible {outline: 2px solid var(--accent); outline-offset: -1px;}
+.tool .icon {display: inline-flex;}
+.tool hr {border: 0; margin: 0; background: var(--line); flex: none;}
+.tool input {box-sizing: border-box; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; padding: .45rem .6rem;}
+
+.bar {display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .7rem; padding: 0 0 .6rem; border-bottom: 1px solid var(--line);}
+.turn {display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding-bottom: .6rem;}
+.turn p {display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 .6rem; min-width: 0; margin: 0; text-align: center;}
+.turn b {font-size: var(--block-title); font-weight: 600;}
+.turn span {color: var(--muted);}
+.tool .turn button {width: 2.6rem; height: 2.6rem; padding: 0; border: 1px solid var(--edge);}
+.group {display: flex; align-items: center; gap: .1rem;}
+.group.end {margin-left: auto;}
+.tool .symbol {border: 1px solid var(--edge); font-weight: 600; padding: 0 .9rem 0 .6rem;}
+.tool b.symbol {border: 0; padding: 0 .4rem 0 0;}
+.tool button.symbol {padding: 0 .4rem 0 .7rem; min-width: 0; max-width: 100%;}
+.symbol .words {overflow: hidden; text-overflow: ellipsis;}
+.tool .tools {display: none;}
+.flat .tools {display: inline-flex;}
+.flat:not(.open) .rail, .narrow:not(.open) .bar > .group {display: none;}
+.tool .tools[aria-expanded=true] {background: var(--tint); color: var(--accent);}
+
+.middle {display: flex; min-height: 0; flex: 1;}
+.rail {display: flex; flex-direction: column; gap: .1rem; padding: .5rem .4rem .5rem 0; border-right: 1px solid var(--line);}
+.tool .rail button {width: 2.1rem; min-width: 2.1rem; height: 2.1rem; padding: 0;}
+.rail hr {height: 1px; margin: .35rem .2rem;}
+.stage {position: relative; flex: 1; min-width: 0;}
+.canvas {width: 100%; height: calc(var(--height, 600px) + var(--extra, 0px));}
+.canvas, .canvas * {touch-action: pan-y !important; overscroll-behavior: auto !important;} /* the library sets its own on its parts */
+.full .canvas {height: 100%;}
+.wait {position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-weight: 600; background: color-mix(in srgb, var(--surface) 75%, transparent);}
+.waiting .wait {display: flex;}
+
+.footer {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; padding-top: .5rem; border-top: 1px solid var(--line);}
+.full :is(.turn, .bar, .footer) {padding: .5rem .8rem;}
+.full .rail {padding-left: .4rem;}
+.fresh {color: var(--muted); font-size: var(--small);}
+
+.menu {position: absolute; z-index: 5; box-sizing: border-box; width: 23rem; max-width: calc(100% - 16px); max-height: min(31rem, 75vh); overflow-y: auto; padding: .7rem; border: 1px solid var(--edge); border-radius: 12px;
+  background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .18);}
+.menu h3 {margin: .3rem .4rem .4rem; font-size: var(--small); font-weight: 600; color: var(--muted);}
+.menu h3:not(:first-child) {margin-top: 1rem;}
+.menu p {margin: .4rem; color: var(--muted); line-height: 1.45;}
+.menu input[type=search] {width: 100%; margin-bottom: .4rem; font-size: var(--text);}
+.tool .choice {display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; height: auto; padding: .5rem .6rem; white-space: normal; text-align: left;}
+.choice b {font-weight: 500;}
+.choice small {color: var(--muted); font-size: var(--small); font-weight: 400; line-height: 1.4;}
+.tool .choice.row {flex-direction: row; align-items: baseline; justify-content: flex-start; gap: .6rem;}
+.choice.row b {min-width: 3.6rem;}
+.active {display: flex; align-items: center; gap: .3rem .6rem; flex-wrap: wrap; padding: .35rem .2rem .35rem .6rem; border-radius: 8px; background: var(--panel); margin-bottom: .3rem;}
+.active b {font-weight: 500; flex: 1 1 6rem;}
+.many .fields {flex: 1 0 100%; padding-bottom: .2rem;}
+.fields {display: flex; gap: .5rem; flex-wrap: wrap;}
+.fields label {display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: var(--small);}
+.fields input {width: 4.3rem; padding: .25rem .4rem;}
+.tabs {display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .4rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line);}
+.tool .tabs button {border: 1px solid var(--edge); border-radius: 999px; padding: 0 .8rem;}
+.tool .tabs button.on {border-color: var(--accent);}
+.tool .choice.on {background: var(--tint); color: var(--accent);}
+.chips {display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .6rem;}
+.chip {display: inline-flex; align-items: center; gap: .4rem; padding-left: .7rem; border: 1px solid var(--edge); border-radius: 999px;}
+.chip i {width: .7rem; height: .7rem; border-radius: 50%; background: var(--swatch);}
+
+.style-bar {position: absolute; top: 2.6rem; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: .15rem; padding: .25rem .4rem; border: 1px solid var(--edge); border-radius: 10px;
+  background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .14);}
+.style-bar hr {width: 1px; height: 1.3rem; margin: 0 .3rem;}
+.tool .swatch {min-width: 1.8rem; width: 1.8rem; height: 1.8rem; padding: 0;}
+.swatch::before {content: ""; width: 1rem; height: 1rem; border-radius: 50%; background: var(--swatch);}
+.tool .width {min-width: 1.9rem; height: 1.8rem; padding: 0;}
+.width i {width: 1.1rem; background: currentColor; border-radius: 2px;}
+.note {position: absolute; z-index: 4; width: 250px;}
+
+/* The Fundamental side */
+.modes {display: inline-flex; box-sizing: border-box; padding: 3px; gap: 2px; border-radius: 10px; background: var(--panel);}
+.tool .modes button {height: 1.95rem; padding: 0 .8rem; border-radius: 8px;}
+.tool .modes button.on {background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .16);}
+.figures {display: none;}
+.business .figures {display: block; padding-top: .6rem;}
+.business .figures.words {padding-top: .3rem;}
+.figures .tabs {border: 0; padding: 0; margin: 0 0 .5rem;}
+.chosen {display: flex; flex-wrap: wrap; align-items: stretch; gap: .4rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line);}
+.figure {position: relative; display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: .5rem; padding: .35rem 2.1rem .35rem .7rem; border: 1px solid var(--line); border-radius: 10px; flex: none;}
+.figure span {grid-column: 1 / -1; display: inline-flex; align-items: center; gap: .4rem; font-size: var(--table);}
+.figure i {width: .7rem; height: .7rem; border-radius: 2px; background: var(--swatch);}
+.figure i.dots {border-radius: 50%;}
+.figure i.line {height: .2rem;}
+.figure b {font-weight: 600;}
+.figure small {color: var(--muted); font-size: var(--small);}
+.tool .figure button {position: absolute; top: .1rem; right: .1rem; min-width: 1.9rem; height: 1.9rem; padding: 0; color: var(--muted);}
+.figure button svg {width: 15px; height: 15px;}
+.tool .add {height: auto; min-height: 2.4rem; border: 1px dashed var(--edge); color: var(--accent); padding: 0 .9rem 0 .6rem;}
+.keys {display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: var(--small); margin: .3rem 0;}
+.keys span {display: inline-flex; align-items: center; gap: .4rem;}
+.keys i {width: 1rem; height: .25rem; border-radius: 2px; background: var(--swatch);}
+.keys b {font-weight: 600;}
+.figures p {margin: .4rem 0 0; line-height: 1.5;}
+.figures .source {color: var(--muted); font-size: var(--small);}
+.full .figures.words {display: none !important;}
+.full .figures {padding: .6rem .8rem 0;}
+.business .indicators {display: none !important;}
+
+/* A phone: the title, the ranges and one button for the rest. Buttons are big enough for a finger. */
+.narrow .bar {gap: .3rem; padding-bottom: .4rem;}
+.tool.narrow :is(.bar, .rail, .footer, .menu, .style-bar) button:not(.swatch, .width, .choice) {min-width: 2.6rem; height: 2.6rem;}
+.narrow .symbol {margin-right: auto; flex: 0 1 auto;}
+.narrow .bar .group .icon + .words {display: none;}
+.narrow .group {max-width: 100%; overflow-x: auto; scrollbar-width: none;}
+.narrow .rail {scrollbar-width: none;}
+.narrow .footer > .group {width: 100%;}
+.tool.narrow .footer button {flex: 1 0 auto; min-width: 2.7rem; padding: 0 .3rem;}
+.narrow .tabs {flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}
+.narrow .menu {left: 0 !important; width: 100%; max-width: 100%; max-height: min(28rem, 65vh);}
+.tool.narrow .choice {min-height: 2.8rem; justify-content: center;}
+.tool.narrow .choice.row {align-items: center;}
+.narrow .style-bar {top: auto; bottom: 2.2rem;}
+.narrow .active .fields input {width: 3.4rem; font-size: var(--text);}
+.flat .middle {flex-direction: column;}
+.flat .rail {flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: .35rem 0; border-right: 0; border-bottom: 1px solid var(--line);}
+.flat .rail hr {width: 1px; height: auto; margin: .3rem .2rem;}
+.narrow .canvas {height: calc(min(var(--height, 600px) * .62, 62vh) + var(--extra, 0px));}
+.flat.full .stage {flex: 1; min-height: 0;}
+.narrow.full .canvas {height: 100%;}
+.narrow .modes {order: 1; flex: 1 0 100%;}
+.tool.narrow .modes button {flex: 1; height: 2.4rem;}
+.narrow .bar > .group {order: 2;}
+.business.narrow .bar > .periods {display: flex; order: 0;}
+.business.narrow .symbol {margin-right: 0;}
+.business.narrow .tools {margin-left: auto;}
+.business.narrow .tools .words {display: none;}
+.tool.business.narrow .periods button {padding: 0 .6rem;}
+.narrow .chosen .add {order: -1; padding: 0 .7rem 0 .4rem;}
+.narrow .chosen {flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;}
+.tool.narrow .figure button {min-width: 2rem; height: 2rem;}
+
+/* A chart to look at, without the bar of tools: how far back, the values of the day that is read, and the chart */
+.simple > .bar {display: none;}
+.simple .footer {border-top: 0; padding: 0;}
+.simple .keys {align-items: center; gap: .2rem 1.4rem; margin: .5rem 0 .3rem; font-size: var(--text); font-variant-numeric: tabular-nums;} .simple .keys .when {min-width: 6.6rem;} .simple .keys span i {align-self: center;}
+.simple .canvas {-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; outline: none;} .simple .canvas:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px;}
+.simple .day {position: absolute; z-index: 2; top: 0; width: 1px; background: var(--ink); pointer-events: none;} .simple .day[hidden] {display: none;}
+.day i {position: absolute; left: -4.5px; box-sizing: border-box; width: 10px; height: 10px; margin-top: -5px; border: 1.5px solid var(--surface); border-radius: 50%;}
+.simple.narrow .keys {display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .1rem .8rem; font-size: var(--small);} .simple.narrow .keys .when {grid-column: 1 / -1;}
+.simple.narrow .keys span {display: grid; grid-template-columns: auto 1fr; gap: 0 .35rem;} .simple.narrow .keys span b {grid-column: 1 / -1; font-size: var(--text);} .simple.narrow .keys i {width: .8rem;}
+.simple.narrow .canvas {height: calc(var(--height, 600px) * .8);}
+
+/* The Charts page, see desk.js: the chart with everything around it, in a white block of its own */
+.desk {border-radius: 16px;}
+.desk .head {display: flex; align-items: center; gap: .85rem; padding: 1rem 1.25rem .7rem;}
+.desk .logo {flex: none; box-sizing: border-box; object-fit: cover; background: #fff; border: 1px solid var(--line);}
+.desk .story {margin: 0; padding: .1rem 1.25rem .8rem; font-size: var(--page-title); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance;} .desk .story[hidden], .opened.low .story, .full.low .story {display: none;} .desk.narrow .story {padding: .1rem .9rem .7rem;}
+.desk .head .logo {width: 44px; height: 44px; border-radius: 10px;}
+.desk .who {display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 50%; flex: 0 0 auto;}
+.tool.desk .symbol {height: auto; min-height: 1.9rem; min-width: 0; max-width: calc(100% + .4rem); margin: 0 0 0 -.4rem; padding: 0 .3rem 0 .4rem; border: 0; font-size: var(--block-title); font-weight: 600; line-height: 1.25;}
+.desk .symbol .words {white-space: nowrap;}
+.desk .code {color: var(--muted); font-size: var(--small); font-weight: 500;}
+.desk .now {margin-left: 1.4rem; padding-left: 1.6rem; border-left: 1px solid var(--line); display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .8rem; font-variant-numeric: tabular-nums;}
+.desk .price {font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.2;}
+.desk .now p {margin: 0; display: flex; gap: .5rem; font-weight: 500;}
+.desk .when {color: var(--muted); font-weight: 400;}
+.desk .up {color: var(--up);} .desk .down {color: var(--down);}
+.desk .bar {padding: 0 1.25rem; gap: .2rem 1rem; min-height: 2.9rem;}
+.desk .modes {background: none; padding: 0; gap: 1.2rem; border-radius: 0; align-self: stretch;}
+.tool.desk .modes button {height: auto; min-height: 2.9rem; min-width: 0; padding: 0; border-radius: 0; box-shadow: none; background: none; color: var(--muted); border-bottom: 2px solid transparent;}
+.tool.desk .modes button.on {color: var(--ink); border-color: var(--accent); background: none; box-shadow: none;}
+.desk .group + .group:not(.end) {padding-left: .9rem; border-left: 1px solid var(--line);}
+.desk .modes + .group {padding-left: .9rem; border-left: 1px solid var(--line);}
+.gain {display: none;} .desk .about {margin-left: auto;} .desk:not(.narrow) .footer > .group {margin-left: -.55rem;}
+.mark-key {display: flex; gap: .9rem; color: var(--muted); font-size: var(--small);} .mark-key[hidden] {display: none;}
+.mark-key > span {display: flex; align-items: center; gap: .35rem;}
+.mark-key i {box-sizing: border-box; width: 17px; height: 17px; border: 1.2px solid var(--muted); border-radius: 50%; font-size: 11px; font-style: normal; font-weight: 600; line-height: 15px; text-align: center; color: var(--ink);}
+.gain {flex: none; white-space: nowrap;}
+.mark-key i.moves {border-color: var(--ink); background: var(--ink); color: var(--surface);} .desk.narrow .mark-key {flex-wrap: wrap; justify-content: flex-end; gap: .3rem .7rem;}
+.mark-key i.results {background: var(--muted); color: var(--surface);}
+.desk .rail {padding: .5rem .5rem; gap: .25rem;}
+.tool.desk .rail button {width: 2.4rem; min-width: 2.4rem; height: 2.4rem;}
+.desk .periods.each::before {content: "Each Candle"; align-self: center; margin-right: .4rem; color: var(--muted); font-size: var(--small);} .desk.narrow .periods.each::before {display: none;}
+.desk .kinds {position: relative;}
+.desk .kinds::after {content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: var(--muted); border-bottom-color: var(--muted);}
+.desk .canvas {scroll-margin: calc(var(--bar-full, 8rem) + .5rem) 0 1rem; height: calc(max(380px, min(100dvh - 21.5rem, 860px)) + var(--extra, 0px));}
+.desk .group.cut {mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent);}
+@media (max-height: 860px) {.desk:not(.narrow, .full) .canvas {height: calc(max(400px, 100dvh - 17rem) + var(--extra, 0px));}}
+.desk .canvas.pointing {cursor: pointer;}
+.desk .footer {padding: .5rem 1.25rem;}
+.desk .footer .group {gap: .15rem;}
+.desk .foot {display: none;}
+.desk .keys {padding: 0 1.25rem;}
+.desk .figures {padding-left: 1.25rem; padding-right: 1.25rem;}
+.desk .figures.words {padding-top: .9rem; padding-bottom: 1rem; border-top: 1px solid var(--line);}
+.desk .menu .found .line {padding-left: .6rem; padding-right: .6rem;} .desk .menu .found .line + .line {border-top: 0;}
+.sums {display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums;}
+.sums:empty {display: none;}
+.sums > div {padding: .8rem 1.25rem .95rem; min-width: 0;}
+.sums > div + div {border-left: 1px solid var(--line);}
+.sums dt {color: var(--muted); font-size: var(--small);}
+.sums dd {margin: .1rem 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem;}
+.sums b {font-size: var(--block-title); font-weight: 600;}
+.sums dd span {color: var(--muted); font-size: var(--small);}
+.hint {position: absolute; z-index: 3; top: .6rem; left: 0; right: 0; width: fit-content; margin: 0 auto; display: flex; align-items: center; gap: .3rem; max-width: calc(100% - 1rem); box-sizing: border-box; padding: .2rem .3rem .2rem .9rem; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: var(--text); line-height: 1.35;}
+.tool .hint button {color: var(--surface); text-decoration: underline; text-underline-offset: 3px;}
+.tool .hint button:hover {background: none;}
+.tip {position: absolute; z-index: 4; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(17rem, calc(100% - 12px)); padding: .6rem .8rem; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); font-size: var(--text); line-height: 1.4;}
+.tip > b, .tip > span {display: block;}
+.tip b {font-weight: 600;} .tip > span {color: var(--muted); font-size: var(--small);}
+.tip p {margin: .3rem 0 0;}
+
+/* The list beside the chart, on a wide screen */
+.side {display: none;}
+.beside .side {position: relative; display: flex; flex-direction: column; flex: none; width: clamp(16.25rem, 18vw, 17.5rem); border-left: 1px solid var(--line);}
+.side-head {padding: .4rem .5rem; border-bottom: 1px solid var(--line);}
+.tool .side-head button {width: 100%; justify-content: space-between; font-weight: 600; padding: 0 .5rem;}
+.side .lines {position: absolute; inset: 3.05rem 0 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; padding-bottom: 1.5rem; mask-image: linear-gradient(#000 calc(100% - 3.2rem), transparent);}
+.tool .line:not(i) {display: flex; justify-content: flex-start; align-items: center; gap: .65rem; box-sizing: border-box; width: 100%; height: auto; min-height: 3.35rem; padding: .35rem .8rem; border-radius: 0; text-align: left; font-variant-numeric: tabular-nums;}
+.tool .line + .line {border-top: 1px solid var(--line);}
+.tool .line.on {background: var(--tint); color: var(--ink);}
+.line .logo {width: 28px; height: 28px; border-radius: 6px;}
+.line .what {display: flex; flex-direction: column; min-width: 0; flex: 1;}
+.line b {font-weight: 600; line-height: 1.3;} .line .worth b {font-weight: 500;}
+.line .what :is(b, small) {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;} .side .line .what {min-width: min-content;} .side .line .what small {width: 0; min-width: 100%;}
+.line small {color: var(--muted); font-size: var(--small); font-weight: 400; line-height: 1.35;}
+.line small.up {color: var(--up);} .line small.down {color: var(--down);}
+.line .worth {display: flex; flex-direction: column; align-items: flex-end; flex: none;}
+
+/* Menus with names */
+.acts {display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;}
+.tool .choice.act {flex-direction: row; align-items: center; justify-content: flex-start; gap: .7rem;}
+.acts .choice.act {border: 1px solid var(--line); padding: .45rem .7rem;}
+.act b {overflow: hidden; text-overflow: ellipsis;}
+
+/* The same on a phone: the chart from edge to edge, and the tools with their names below it */
+.desk.narrow .head {gap: .7rem; padding: .75rem .9rem .5rem;}
+.desk.narrow .head .logo {width: 38px; height: 38px; border-radius: 9px;}
+.desk.narrow .who {flex: 1 1 0; max-width: none;}
+.tool.desk.narrow .symbol {font-size: var(--text); height: auto; min-height: 1.9rem; justify-content: flex-start; text-align: left;}
+.tool.desk.narrow .symbol:not(.long) {display: block; line-height: 1.2; width: calc(100% + .4rem); padding-right: 1.7rem;}
+.desk.narrow .symbol:not(.long) .words {display: inline; white-space: normal;} .desk.narrow .symbol:not(.long) .icon {display: inline-flex; margin: 0 -1.5rem 0 .2rem; vertical-align: -.3rem;}
+.desk.narrow .symbol.long .words {white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2;}
+.desk.narrow .now {margin: 0; padding: 0; border: 0; flex-direction: column; align-items: flex-end; flex: none;}
+.desk.narrow .price {letter-spacing: -.03em;}
+.desk.narrow .now p {font-size: var(--small); gap: .4rem;}
+.desk.narrow .bar {padding: 0 .9rem; min-height: 0; flex-wrap: nowrap;}
+.desk.narrow .modes {flex: none; order: 0; gap: .9rem;}
+.tool.desk.narrow .bar > .periods button {padding: 0 .45rem; min-width: 0;}
+.tool.desk.narrow .modes button {flex: none; height: 2.75rem; min-height: 0;}
+.desk.narrow .modes + .group {border: 0;}
+.business.desk.narrow .bar > .periods {margin-left: auto; padding: 0; order: 1;}
+.desk.narrow .rail {display: none;}
+.desk.narrow .canvas {height: calc(clamp(300px, 100dvh - 27.2rem - var(--bottom-bar, 0px), 520px) + var(--extra, 0px));}
+.desk.narrow .keys {padding: .55rem .9rem 0; margin: 0; justify-content: flex-start; gap: .2rem .7rem;} .desk.narrow .keys span {gap: .3rem;} .desk.narrow .keys i {width: .7rem;}
+.desk.narrow .footer {padding: .1rem 0 .25rem; gap: 0; border-top: 0;} .desk.narrow .footer > .group {box-sizing: border-box; padding: .25rem .3rem 0; border-top: 1px solid var(--line);} .desk.narrow .about {box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; order: -1; width: 100%; margin: 0; padding: .1rem .9rem .5rem;}
+.tool.desk.narrow .footer button {flex: 1 1 0; min-width: 2.4rem; padding: 0; height: 2.75rem;}
+.desk.narrow .fresh {display: none;}
+.desk.narrow .gain {display: flex; gap: .4rem; align-items: baseline; color: var(--muted); font-size: var(--small);} .gain b {font-size: var(--text); font-weight: 600; font-variant-numeric: tabular-nums;}
+@media (hover: none) {.tool.desk button:not(.on):hover {background: none;}}
+.desk.narrow .foot {display: flex; border-top: 1px solid var(--line); padding: .25rem .3rem;}
+.tool.desk.narrow .foot button {flex: 1 1 0; flex-direction: column; gap: .15rem; height: 3.5rem; min-width: 0; padding: 0; font-size: var(--small);}
+.tool.desk.narrow .foot button .icon + .words {display: block;}
+.desk.narrow .sums {grid-template-columns: repeat(3, auto);} .desk.narrow .sums > div:first-child {display: none;} .desk.narrow .sums > div:nth-child(2) {border-left: 0;}
+.desk.narrow .sums > div {padding: .65rem .5rem .7rem .8rem;} .desk.narrow .sums > div:nth-child(2) {padding-left: .9rem;} .desk.narrow .sums dd {display: block;} .desk.narrow .sums b {display: block; font-size: var(--text);}
+.desk.narrow .figures {padding-left: .9rem; padding-right: .9rem;}
+.desk.narrow .tabs.still {flex-wrap: nowrap;} .tool.desk.narrow .tabs.still button {flex: 1; min-width: 0; padding: 0;}
+.desk.narrow .menu {position: fixed; z-index: 1000001; inset: auto 0 0 0 !important; width: 100%; max-width: none; max-height: min(76dvh, 40rem); padding: .9rem .8rem calc(1rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .38);}
+.desk.narrow .menu .line {padding-left: .4rem; padding-right: .4rem;}
+@media (max-width: 380px) {.tool.desk.narrow .symbol:not(.long) {padding-right: 1rem; margin-right: -.6rem;} .desk.narrow .head {gap: .5rem;} .desk.narrow .head .logo {width: 32px; height: 32px;} .desk.narrow .now p {gap: .25rem;}}
+.desk.full .sums {display: none;}
+.desk.full .canvas {height: 100%;}
+.desk .fresh:empty {display: none;}
+.desk .said {margin: 0 0 0 auto; max-width: 33rem; padding-left: 1.6rem; color: var(--muted); font-size: var(--text); line-height: 1.45; text-wrap: pretty;} .said strong {color: var(--ink); font-weight: 600;} .said[hidden] {display: none;}
+.beside .now {flex-direction: column; gap: 0;}
+@media (max-width: 1400px) {.desk .periods.each::before {display: none;}} /* no room, and Day, Week and Month say it too */
+
+/* A chart that starts out simple, and the whole tool that its square button opens over the page */
+.grow > .bar, .grow .rail {display: none;}
+.grow .footer {border-top: 0; padding-top: .3rem;}
+.grow .footer > button {order: 2; border: 1px solid var(--edge); padding: 0 .8rem;}
+.grow .fresh {order: 1; margin-left: auto;}
+.tool.grow.narrow .footer {flex-wrap: wrap; gap: .3rem;}
+.grow.narrow .footer > .group {flex: 1 1 0; width: auto; min-width: 0; gap: 0;}
+.tool.grow.narrow .footer .group button {flex: 1 1 0; min-width: 2.2rem; height: 2.75rem; padding: 0;}
+.tool.grow.narrow .footer > button {order: 1; flex: 1 0 100%; height: 2.75rem; margin-top: .3rem;}
+.grow.narrow .fresh {order: 2; width: 100%; margin: 0;}
+/* With the name and the price on top, on Markets. The page's block has the space around it, and the tools wait in the full screen */
+.desk.grow .foot, .desk.grow.narrow .sums {display: none;}
+.tool.desk.grow .canvas {height: calc(var(--height, 330px) - 40px);}
+.tool.desk.grow.narrow .canvas {height: 250px;}
+.tool.desk.grow .head {padding: .35rem .5rem .5rem;} .tool.desk.grow .footer {padding: .35rem .4rem;}
+.desk.grow .sums > div {padding: .5rem .9rem .2rem;}
+.tool.desk.grow.narrow .footer > .group {padding: 0; border-top: 0;} .tool.desk.grow.narrow .footer .group button {min-width: 0;}
+/* Below a list of stocks its arrows stand beside the name, which says which stock it is, and a list beside the chart needs none */
+.desk > .turn b, .beside > .turn {display: none;}
+.desk:not(.narrow) > .turn {position: absolute; z-index: 1; top: 1.1rem; right: 1.25rem; width: auto; padding: 0; border: 0; gap: .6rem;} .desk:not(.narrow) > .turn p {width: auto; margin: 0;} .desk:not(.narrow) > .turn ~ .head {padding-right: 13rem;} .desk:not(.narrow) > .turn ~ .head .now p {flex-wrap: wrap;}
+.opened:not(.narrow) > .turn {right: 4.5rem;} .desk.narrow > .turn {padding: .3rem .5rem 0; border: 0;}
+.narrow > .turn ~ .head .price {font-size: var(--block-title);} .narrow > .turn ~ .head .now p {gap: .25rem;} .narrow > .turn ~ .head .when {display: none;}
+.desk.narrow .footer:has(.square) > .group {flex: 1 1 0; width: auto; min-width: 0;}
+.tool.desk.narrow .footer > .square {flex: none; border-top: 1px solid var(--line); border-radius: 0; width: 2.75rem; min-width: 2.75rem; height: 2.75rem; padding: 0;}
+.over {visibility: visible; position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; touch-action: none; background: none;}
+.over .canvas, .over .canvas * {touch-action: none !important;} /* there is no page to scroll */
+.tool.opened {border-radius: 0;}
+.tool.opened .shut {width: 2.75rem; height: 2.75rem; padding: 0; margin-left: auto; border: 1px solid var(--edge); border-radius: 50%;}
+.opened .said:not([hidden]) + .shut {margin-left: 0;}
+.opened.narrow .canvas {height: 100%;}
+.opened.narrow .foot {padding-bottom: calc(.25rem + env(safe-area-inset-bottom));}
+@media (hover: none) {.tool.grow button:not(.on):hover {background: none;}}
+/* On a phone held sideways the tools stand beside the name, and the chart gets the rest */
+.opened.low .bar, .opened.low .about {display: none;}
+.opened.low .head {padding: .3rem .9rem;} .opened.low .head .logo {display: none;}
+.opened.low .who {flex: none; max-width: 30%;} .opened.low .now {flex-direction: row; margin-left: 1rem;} .opened.low .price {font-size: var(--block-title);}
+.opened.low .foot {position: absolute; top: .3rem; right: 4.2rem; border: 0; padding: 0;}
+.tool.opened.low .foot button {flex: none; width: 2.75rem; height: 2.75rem;} .tool.opened.low .foot button .icon + .words {display: none;}
+.opened.low .keys {padding-top: 0;} .opened.low .footer {padding: 0;}
+
+/* Days on which the stock moved a lot: a number on the chart, and below it what happened. See moves.js */
+.move-marks {position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 0; pointer-events: none;}
+.tool button.move {position: absolute; top: 0; left: 0; min-width: 0; width: 24px; height: 24px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--ink); color: var(--surface); font-size: var(--small); font-weight: 600; line-height: 1; pointer-events: auto;}
+.tool button.move:hover {background: var(--ink);}
+.tool button.move.empty:not(.on) {border-style: dashed; background: var(--surface); color: var(--ink);}
+.tool button.move.on {box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);}
+.move::after {content: ""; position: absolute; inset: -6px;} /* room for a finger */
+.move-line {position: absolute; top: 0; left: 0; width: 0; border-left: 1px dashed var(--muted);}
+.move-card {margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); line-height: 1.5;}
+.move-card :is(h3, h4, p, dl, dd) {margin: 0;}
+.move-card :is(h3, h4) {font-size: var(--block-title); font-weight: 600; line-height: 1.4; text-wrap: pretty;}
+.move-card h4 {margin: .4rem 0 .2rem;}
+.move-card p {max-width: 56rem; text-wrap: pretty;}
+.move-head {display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .5rem;}
+.move-steps {display: flex; align-items: center; gap: .5rem; flex: none; color: var(--muted);}
+.tool .move-steps button {width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); color: var(--ink);}
+.move-day {display: flex; flex-wrap: wrap; gap: 0 .8rem;}
+.move-day b {font-weight: 600;} .move-day .up {color: var(--up);} .move-day .down {color: var(--down);}
+.move-card .quiet, .move-card dt, .move-card h3 + p {color: var(--muted);}
+.move-source {display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .9rem; margin-top: .5rem !important;}
+.move-source a {color: var(--ink); font-weight: 500; text-underline-offset: 3px;}
+.move-source span, .move-note {color: var(--muted); font-size: var(--small);}
+.move-card dl {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 2rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--line);}
+.move-note {margin-top: .9rem !important;}
+.tool .move-year {padding: 0; height: 2.75rem; text-decoration: underline; text-underline-offset: 3px;}
+.narrow .move-card dl {grid-template-columns: minmax(0, 1fr);}
+/* Over the whole tool the card is a sheet at the foot of the price */
+.sheet .move-card {position: absolute; z-index: 5; right: .6rem; bottom: .6rem; box-sizing: border-box; width: min(27rem, calc(100% - 1.2rem)); max-height: calc(100% - 1.2rem); overflow: auto; margin: 0; padding: .7rem .9rem .8rem; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .14);}
+.sheet .move-card dl {grid-template-columns: minmax(0, 1fr);}
+.sheet.narrow .move-card {max-height: 58%;} .sheet .move-head {margin-bottom: .2rem;}
+.tool .move-head > button {flex: none; width: 2.75rem; min-width: 2.75rem; height: 2.75rem; padding: 0;}

@@ -1,0 +1,51 @@
+name: Publish a story
+
+# Puts one story of the news reporter on Home, where it is kept for good. Started once the owner has said yes to it.
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: The story as JSON, see publish_story.py
+        required: true
+      only_try:
+        description: Check it and publish nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-story # one after the other, as each adds to the same file
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+      PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check and publish
+        env:
+          STORY: ${{ inputs.story }}
+        run: |
+          printf '%s' "$STORY" > "$RUNNER_TEMP/story.json"
+          python publish_story.py "$RUNNER_TEMP/story.json" ${{ inputs.only_try && '--try' || '' }}
