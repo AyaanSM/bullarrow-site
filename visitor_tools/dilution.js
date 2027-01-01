@@ -651,10 +651,11 @@ async function tool(D, host, root, tabs) {
         who === 1 ? [Q("hold", "Holders may sell"), f.startsWith("424") ? "424B" : f.slice(0, 3)] : f.startsWith("S-3") ? [Q("s3", "Plan to sell"), "S-3"] : f.startsWith("S-1") ? [Q("s1", "Sale registered"), "S-1"] : f.startsWith("424") ? [Q("b424", "Terms of a sale"), "424B"] : [Q("private", "Private sale"), "8-K"];
     const NEW = (c) => {
         const u = new Set();
-        return [...c.si, ...c.sl.filter((x) => x[1][0] === "S" && x[0] > (c.q0 || c.end)).map((x) => [x[0], x[3], x[4] && c.d[x[3]] ? `<b>${esc(c.d[x[3]])}</b>` : x[2] ? `<b>Filed a plan to sell up to ${usd(x[2])}</b>` : "<b>Filed a plan to sell shares</b>"])]
-            .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+        return [...c.si, ...c.sd.filter((x) => x[8] === "sale" && !x[9] && x[0] > (c.q0 || c.end)).map((x) => [x[0], x[1], "terms of a sale", x[4]]), ...c.sl.filter((x) => x[1][0] === "S" && x[0] > (c.q0 || c.end)).map((x) => [x[0], x[3], x[4] && c.d[x[3]] ? `<b>${esc(c.d[x[3]])}</b>` : x[2] ? `<b>Filed a plan to sell up to ${usd(x[2])}</b>` : "<b>Filed a plan to sell shares</b>"])]
+            .map((x) => [x[0], x[1], x[2], c.sd.find((z) => z[1] === x[1])?.[4] || 0])
+            .sort((a, b) => (a[0] === b[0] ? b[3] - a[3] : a[0] < b[0] ? 1 : -1))
             .map((x) => {
-                const s = /^</.test(x[2]) ? null : x[2] === "agreement" && c.d[x[1]] ? null : c.sd.find((z) => z[8] === "sale" && Math.abs(days(z[0], x[0])) <= 7);
+                const s = /^</.test(x[2]) ? null : x[2] === "agreement" && c.d[x[1]] ? null : c.sd.find((z) => z[8] === "sale" && z[1] === x[1]) || c.sd.find((z) => z[8] === "sale" && Math.abs(days(z[0], x[0])) <= 7);
                 return s ? [s[0], s[1], "terms of a sale"] : x;
             })
             .filter((x) => !u.has(x[1]) && u.add(x[1]));
@@ -757,7 +758,7 @@ async function tool(D, host, root, tabs) {
         ];
         $(".mid").innerHTML =
             `<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt pr" data-print title="Print this company, or save it as a PDF">Print</button></div></div>
- <div class="ver"><span class="big c${l}">${pct(c.p)}<small>${NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "If you own it: after 25% more shares your part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span><span>${moved(c) ? `<em class="nw">${pct(c.pr0)} ${c.wi[0] || c.wi[1] || c.wi[4] ? "at its last report, before what came since" : c.bo ? `if its ${c.bo} sale${c.bo === 1 ? "" : "s"} of bonds counted like shares` : "before its merger of shares"}</em>` : ""}Average ${pct(av)}${c.dp == null ? "" : ` · 3 months ago ${pct(c.p - c.dp)}${Math.round(c.dp * 100) ? ` (now ${c.dp > 0 ? "+" : "−"}${Math.abs(Math.round(c.dp * 100))} points)` : ""}${whyd(c) ? ", " + whyd(c) : ""}`} · Riskier than ${Math.min(99, Math.round((better / C.length) * 100))}% of companies${c.l === 3 ? ((z) => ` · Very High was right in ${Math.round(z[4] * 100)} of 100 at companies of this size${z[5] < 100 ? `, but only ${z[5]} were rated so` : ""}`)(D.test.size[c.a < 5e7 ? 0 : c.a < 2.5e8 ? 1 : c.a < 1e9 ? 2 : 3]) : ""}</span></span></div>
+ <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "If you own it: after 25% more shares your part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span><span>${moved(c) ? `<em class="nw">${pct(c.pr0)} ${c.wi[0] || c.wi[1] || c.wi[4] ? "at its last report, before what came since" : c.bo ? `if its ${c.bo} sale${c.bo === 1 ? "" : "s"} of bonds counted like shares` : "before its merger of shares"}</em>` : ""}Average ${pct(av)}${c.dp == null ? "" : ` · 3 months ago ${pct(c.p - c.dp)}${Math.round(c.dp * 100) ? ` (now ${c.dp > 0 ? "+" : "−"}${Math.abs(Math.round(c.dp * 100))} points)` : ""}${whyd(c) ? ", " + whyd(c) : ""}`} · Riskier than ${Math.min(99, Math.round((better / C.length) * 100))}% of companies${c.l === 3 ? ((z) => ` · Very High was right in ${Math.round(z[4] * 100)} of 100 at companies of this size${z[5] < 100 ? `, but only ${z[5]} were rated so` : ""}`)(D.test.size[c.a < 5e7 ? 0 : c.a < 2.5e8 ? 1 : c.a < 1e9 ? 2 : 3]) : ""}</span></span></div>
  ${c.mg ? `<div class="warn mg"><b>It finished a merger on ${when(c.mg[0])}</b><span>Someone else controls the company now. Its figures and the ${pct(c.p)} on this page are those of the company before the merger, until its next quarterly report. <a target="_blank" rel="noopener" href="${link(c, c.mg[1])}">Read It ↗</a></span></div>` : ""}${sum(c)}${c.nt ? `<p class="sum">${esc(c.nt)}</p>` : ""}${
      NEW(c).length || c.sp.length || c.uq > 1e6
          ? `<div class="warn"><b>${Q("later", "Latest Financing and Filings")}</b>${c.sp.map((x) => `<span>${when(x[0])}: ${x[1] < 1 ? `${sig(1 / x[1])} shares merged into 1` : `1 share split into ${sig(x[1])}`}. Now about ${big(c.now)} shares.</span>`).join("")}${NEW(
@@ -819,9 +820,14 @@ async function tool(D, host, root, tabs) {
         const a = Object.keys(WAYS).filter((k) => f[k]);
         return `<p class="nt" style="color:var(--ink)"><b>${usd(c.rf)}</b> ${c.rx ? `from all financing ${from}, loans too, less what it paid back. ${a.length ? "Only part of it has a usual name" : "Its sales have no usual name"} in the data of its report` : `${from}, by its cash flow statement: ${a.map((k) => `${WAYS[k]} ${usd(f[k])}`).join(", ")}`}.${since ? ` Since then <b>${usd(since)}</b>.` : ""}${c.rq ? " But its share count hardly rose. It can be a sale of shares in a part of the company, shares bought back, or a wrong entry, so we don't count it." : ""}</p>`;
     };
+    // what was sold of the newest plan, where the report only names what is left of it: [dollars, the plan]
+    const spentOf = (c) => {
+        const plan = c.at && c.sl.find((x) => x[1][0] === "4" && x[5] === "bit by bit");
+        return plan && plan[2] && plan[0] <= c.end && plan[2] - c.at[0] > 0.01 * plan[2] ? [plan[2] - c.at[0], plan[2]] : null;
+    };
     const drip = (c) =>
         c.dr || c.lf
-            ? `<p class="nt" style="color:var(--ink)"><b>${Q("room", "At the market")}</b>: ${c.dr ? `${big(c.dr[0] * c.kk)} shares for <b>${usd(c.dr[1])}</b> in ${c.dr[2] === 12 ? "the year" : `${{ 3: "three", 6: "six", 9: "nine" }[c.dr[2]]} months`} to ${when(c.end)}, about $${(c.dr[1] / c.dr[0] / c.kk).toFixed(2)} each${c.rs?.[0]?.shares > 1.3 * c.dr[1] ? ", under one of its plans" : ""}` : "no sale named in its newest report"}.${c.lf ? ` It can still sell about <b>${usd(c.lf)}</b>.` : ""}${c.dr ? ` <a target="_blank" rel="noopener" href="${src(c)}" title="${esc(c.qd || "")}">Report ↗</a>` : ""}</p>`
+            ? `<p class="nt" style="color:var(--ink)"><b>${Q("room", "At the market")}</b>: ${c.dr ? `${big(c.dr[0] * c.kk)} shares for <b>${usd(c.dr[1])}</b> in ${c.dr[2] === 12 ? "the year" : `${{ 3: "three", 6: "six", 9: "nine" }[c.dr[2]]} months`} to ${when(c.end)}, about $${(c.dr[1] / c.dr[0] / c.kk).toFixed(2)} each${c.rs?.[0]?.shares > 1.3 * c.dr[1] ? ", under one of its plans" : ""}` : spentOf(c) ? `about <b>${usd(spentOf(c)[0])}</b> of its ${usd(spentOf(c)[1])} plan is used, by what its newest report says is left` : "no sale named in its newest report"}.${c.lf ? ` It can still sell about <b>${usd(c.lf)}</b>.` : ""}${c.dr ? ` <a target="_blank" rel="noopener" href="${src(c)}" title="${esc(c.qd || "")}">Report ↗</a>` : ""}</p>`
             : "";
     const quiet = (c) => {
         const x = c.sd.find((x) => x[10] && days(x[0], MADE) < x[10]);
@@ -848,14 +854,14 @@ async function tool(D, host, root, tabs) {
                 ...late.filter((x) => ["notes", "preferred"].includes(x[8]) && x[2]).map((x) => [x[8], `${x[8] === "notes" ? "Notes" : "Preferred stock"} of ${when(x[0])}`, x[2], null, null, x[0], x[4], x[1]]),
             ].filter((x) => !own.some((y) => y[5] > c.end && y[0] === x[0] && Math.abs(y[2] / x[2] - 1) < 0.01)),
             all = [...own, ...newer].sort((a, b) => b[2] - a[2]),
-            sum = (k) => own.filter((x) => x[0] === k).reduce((a, x) => a + x[2], 0),
+            sum = (k) => own.filter((x) => x[0] === k && !(x[5] > c.end)).reduce((a, x) => a + x[2], 0),
             rest = Object.entries(tot)
                 .map(([k, v]) => [k, v * c.kk - sum(k), sum(k)])
                 .filter(([k, v, had]) => v > 0.002 * c.cnt && !(had && v < 0.05 * had))
                 .sort((a, b) => b[1] - a[1]),
             kinds = Object.entries(c.pm?.[0] || {}).filter(([k, v]) => v && !tot[{ others: "other" }[k] || k] && !(k === "convertible" && (tot.notes || tot.preferred)) && !own.some((x) => x[0] === k || (k === "convertible" && ["notes", "preferred"].includes(x[0]))));
         const room = () => (c.ml || 0) - [...all.map((x) => x[2]), ...rest.map((x) => x[1])].reduce((a, x) => a + x, 0);
-        const fresh = (c.wi?.[4] || 0) - newer.filter((x) => x[0] === "warrants").reduce((a, x) => a + x[2], 0);
+        const fresh = (c.wi?.[4] || 0) - [...newer, ...own.filter((x) => x[5] > c.end)].filter((x) => x[0] === "warrants").reduce((a, x) => a + x[2], 0);
         if (fresh > 0.05 * (c.wi?.[4] || 0)) rest.push(["warrants", fresh, 0, "from a filing after the report"]);
         if (c.di) rest.push(["diluted", c.di, 0, "options, awards or notes, by its result per share"]);
         kinds.forEach(([k, v]) => room() > 0.9 * v * c.kk && rest.push([{ others: "other" }[k] || k, v * c.kk, 0]));
@@ -1147,7 +1153,7 @@ async function tool(D, host, root, tabs) {
     const watched = () => (mine.length ? mine : ours()).filter((t) => by[t]),
         filed = (c) => {
             const u = new Set();
-            return [...c.si.map((x) => [x[0], x[1], x[2]]), ...c.sl.map((x) => [x[0], x[3], ""])].filter((x) => days(x[0], MADE) <= FEED && !u.has(x[1]) && u.add(x[1]))
+            return [...(c.mg ? [[c.mg[0], c.mg[1], "merger"]] : []), ...c.si.map((x) => [x[0], x[1], x[2]]), ...c.sl.map((x) => [x[0], x[3], ""])].filter((x) => days(x[0], MADE) <= FEED && !u.has(x[1]) && u.add(x[1]))
                 .filter((x, i, all) => !(/^8-K/.test(c.sl.find((y) => y[3] === x[1])?.[1] || "") && all.some((y) => y !== x && c.sd.some((z) => z[1] === y[1]) && days(y[0], x[0]) >= 0 && days(y[0], x[0]) <= 7 && !c.sd.some((z) => z[1] === x[1])))); // the same sale told twice
         },
         badge = () => {
@@ -1163,7 +1169,7 @@ async function tool(D, host, root, tabs) {
         if (before != null && before !== c.l) a.push(["Rating", `${NAMES[before]}, ${pct(c.pb)}`, `${NAMES[c.l]}, ${pct(c.p)}`, c.l > before, "in 3 months"]);
         else if (c.dp != null && Math.abs(c.dp) >= 0.1) a.push(["12M Risk", pct(c.pb), pct(c.p), c.dp > 0, "in 3 months"]);
         if (jump >= 1.1 && days(q[0], MADE) <= FEED) a.push(["Share count", big(o[1]), big(q[1]), true, `${gr(jump)}, report cover of ${when(q[0])}`]);
-        if (c.m != null && c.m < 6) a.push(["Cash runway", c.m0 == null ? "" : `${mon(Math.max(0, c.m0))} months at its report`, c.m <= 0 ? "Est. depleted" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`, true, "today"]);
+        if (c.m != null && c.m < 6 && (c.m0 == null || c.m0 >= 6)) a.push(["Cash runway", c.m0 == null ? "" : `${mon(Math.max(0, c.m0))} months at its report`, c.m <= 0 ? "Est. depleted" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`, true, "today"]);
         return a;
     };
     // companies that came into a saved search since the last visit, {search: [tickers]}
@@ -1210,12 +1216,12 @@ async function tool(D, host, root, tabs) {
             say = ([c, , path, kind]) => {
                 const words = c.d[path],
                     sale = c.sl.find((x) => x[3] === path);
-                return words ? esc(words) : sale ? (sale[1].startsWith("8-K") ? "Reported a private sale of shares" : sale[4] === 1 ? "Holders may resell shares" : `Filed on a sale of shares${sale[2] ? `, up to ${usd(sale[2])}` : ""}`) : kind === "agreement" ? "Signed an agreement that it had to report" : `Reported ${kind}`;
+                return kind === "merger" ? `<b>Finished a merger</b>${words ? `. ${esc(words)}` : ""}` : words ? esc(words) : sale ? (sale[1].startsWith("8-K") ? "Reported a private sale of shares" : sale[4] === 1 ? "Holders may resell shares" : `Filed on a sale of shares${sale[2] ? `, up to ${usd(sale[2])}` : ""}`) : kind === "agreement" ? "Signed an agreement that it had to report" : `Reported ${kind}`;
             };
         $(".full").innerHTML = `<div class="alr"><div class="alh"><h3>Alerts <small>what ${mine.length ? "My List" : "My Stocks"} filed on new shares in ${FEED} days</small></h3><p class="nt">${seen == null ? "From your next visit on, what is new is marked." : n ? `<b>${n} new</b> since you last looked.` : "Nothing new since you last looked."} ${own.length} ${own.length === 1 ? "company" : "companies"}, SEC filings up to ${when(NEWEST)}.</p></div>${searches()}${((w) => (w.length ? `<section><h3>What Changed in Their Figures</h3><table><thead><tr><th>Company</th><th>What</th><th>Before</th><th>Now</th><th>When</th></tr></thead><tbody>${w.map(([c, x]) => `<tr><td><button data-go="${c.t}">${who(c)}</button></td><td>${x[0]}</td><td>${x[1] || "–"}</td><td><b class="${x[3] ? "up" : "dn"}">${x[2]}</b></td><td class="mu">${x[4]}</td></tr>`).join("")}</tbody></table></section>` : ""))(own.flatMap((t) => turned(by[t]).map((x) => [by[t], x])))}<h3 style="margin-top:22px">What They Filed</h3>${
             a.length
                 ? `<table><thead><tr><th>Filed</th><th>Company</th><th>What It Says</th><th>12M Risk</th><th>Filing</th></tr></thead><tbody>${a
-                      .map((x) => `<tr${fresh(x) ? ' class="fr"' : ""}><td>${when(x[1])}${fresh(x) ? ' <span class="new">New</span>' : ""}</td><td><button data-go="${x[0].t}">${who(x[0])}</button></td><td>${say(x)}</td><td>${ch(x[0])}</td><td><a href="${SEC}${x[0].cik}/${x[2]}" target="_blank" rel="noopener">Read It ↗</a></td></tr>`)
+                      .map((x) => `<tr${fresh(x) ? ' class="fr"' : ""}><td>${when(x[1])}${fresh(x) ? ' <span class="new">New</span>' : ""}</td><td><button data-go="${x[0].t}">${who(x[0])}</button></td><td>${say(x)}</td><td>${ch(x[0])}</td><td><a href="${link(x[0], x[2])}" target="_blank" rel="noopener">Read It ↗</a></td></tr>`)
                       .join("")}</tbody></table>`
                 : `<p class="empty">None of them filed on new shares in the last ${FEED} days.</p>`
         }</div>`;
@@ -1316,7 +1322,7 @@ async function tool(D, host, root, tabs) {
                 .join("")}</svg>`;
         };
         $(".full").innerHTML =
-            `<div class="cmp" style="--n:${a.length}"><h3 style="margin-bottom:6px;flex-wrap:wrap">Compare <small>up to six. Bold: the highest risk of the row. Money raised and size aren't marked, as more isn't worse.</small><button class="bt" data-cmpcsv title="With a free account, 5 a month" style="margin-left:auto">↓ Excel</button><button class="bt" data-print>Print</button><input class="sel" id="cq" list="cl" placeholder="Add a company or ticker" style="width:230px"${a.length > 3 ? " disabled" : ""}><datalist id="cl">${C.slice(
+            `<div class="cmp" style="--n:${a.length}"><h3 style="margin-bottom:6px;flex-wrap:wrap">Compare <small>up to six. Bold: the highest risk of the row. Money raised and size aren't marked, as more isn't worse.</small><button class="bt" data-cmpcsv title="With a free account, 5 a month" style="margin-left:auto">↓ Excel</button><button class="bt" data-print>Print</button><input class="sel" id="cq" list="cl" placeholder="Add a company or ticker" style="width:230px"${a.length >= SIDE ? " disabled" : ""}><datalist id="cl">${C.slice(
                 0,
                 2443,
             )
@@ -1420,7 +1426,7 @@ async function tool(D, host, root, tabs) {
             .slice(0, 300)
             .map(
                 (y) =>
-                    `<tr><td><a target="_blank" rel="noopener" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${y[1]}&type=10-" style="display:block;max-width:210px;overflow:hidden;text-overflow:ellipsis">${esc(y[0])}</a></td><td>${dt(y[2], 1)}</td><td>${pct(y[3])}</td><td>${did(y) || y[5] === "Less" ? (y[4] < 0.7 ? gr(y[4]) + ' <span class="mu" title="Most likely a merger of shares that we missed. We still count it as wrong">?</span>' : y[4] > 1.2 && y[4] < 1.3 ? "+" + ((y[4] - 1) * 100).toFixed(1) + "%" : gr(y[4])) : `<span class="mu">${y[5] === "No later report" ? "No report" : "Not comparable"}</span>`}</td></tr>`,
+                    `<tr><td><a target="_blank" rel="noopener" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${y[1]}&type=10-" class="nm">${esc(y[0])}</a></td><td>${dt(y[2], 1)}</td><td>${pct(y[3])}</td><td>${did(y) || y[5] === "Less" ? (y[4] < 0.7 ? gr(y[4]) + ' <span class="mu" title="Most likely a merger of shares that we missed. We still count it as wrong">?</span>' : y[4] > 1.2 && y[4] < 1.3 ? "+" + ((y[4] - 1) * 100).toFixed(1) + "%" : gr(y[4])) : `<span class="mu">${y[5] === "No later report" ? "No report" : "Not comparable"}</span>`}</td></tr>`,
             )
             .join("")}</tbody></table>${a.length > 300 ? `<p class="nt" style="padding:0 14px 12px">The first 300 of ${a.length.toLocaleString("en-US")}. Search for a name to see others.</p>` : ""}`;
     }
@@ -1736,10 +1742,14 @@ async function tool(D, host, root, tabs) {
             opened = 0;
             S.phone = 0;
             app.classList.remove("one");
-            if (S.y != null && innerWidth < 900) scrollTo(0, S.y);
+            if (S.y != null && innerWidth < 900) {
+                scrollTo(0, S.y);
+                requestAnimationFrame(() => setTimeout(() => S.v === "co" && !S.phone && scrollTo(0, S.y))); // some browsers set their own place after this
+            }
         };
     const pick = (t) => {
-        const was = S.phone && S.v === "co";
+        const was = S.phone && S.v === "co",
+            y = scrollY; // before the list goes, as the page gets shorter then
         S.t = t;
         S.phone = 1;
         opened = 1;
@@ -1751,16 +1761,16 @@ async function tool(D, host, root, tabs) {
         }
         root.querySelectorAll(".list tr.me").forEach((x) => x.classList.remove("me"));
         $(`.list tr[data-t="${CSS.escape(t)}"]`)?.classList.add("me");
+        address(t); // while the list stands, so that the browser notes its place
         app.classList.add("one");
         company();
         seg();
         $(".mid").scrollTop = 0;
         $(".rt").scrollTop = 0;
         if (innerWidth < 900) {
-            if (!was) S.y = scrollY;
+            if (!was) S.y = y;
             top();
         }
-        address(t);
     };
     root.addEventListener("click", (e) => {
         if (e.target.closest(".tick")) return;
@@ -1949,6 +1959,7 @@ async function tool(D, host, root, tabs) {
             draw();
         } else if (d.rm) {
             S.cmp = S.cmp.filter((x) => x !== d.rm);
+            keepView();
             compare();
             $("#cn").textContent = S.cmp.length || "";
         } else if (d.rf) {
@@ -2014,8 +2025,9 @@ async function tool(D, host, root, tabs) {
             yr();
         } else if (i.id === "cq") {
             const t = i.value.trim().toUpperCase();
-            if (by[t] && !S.cmp.includes(t) && e.inputType !== "insertText") {
+            if (by[t] && !S.cmp.includes(t) && S.cmp.length < SIDE && e.inputType !== "insertText") {
                 S.cmp.push(t);
+                keepView();
                 compare();
                 $("#cn").textContent = S.cmp.length;
             }
@@ -2072,6 +2084,7 @@ async function tool(D, host, root, tabs) {
                 t = by[v.toUpperCase()] || C.find((c) => c.n.toLowerCase().startsWith(v.toLowerCase()));
             if (t && !S.cmp.includes(t.t) && S.cmp.length < SIDE) {
                 S.cmp.push(t.t);
+                keepView();
                 compare();
                 $("#cn").textContent = S.cmp.length;
             }

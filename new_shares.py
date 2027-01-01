@@ -175,12 +175,14 @@ class Company:
     def spent(self, day, end):
         """What went into equipment in a year, under the name with the largest sum. Where the same months of the year before are missing, the year so far stands for all of it. None when no such spending is reported."""
         found, tags = [], list(EQUIPMENT)
-        for one, other in (EQUIPMENT[:2],):  # the same sum under either name: a company changed the name, and its year needs the rows of both
-            rows, more = self.figures.get(one, []), self.figures.get(other, [])
-            if {(row[START], row[END], row[VALUE]) for row in rows if row[VALUE]} & {(row[START], row[END], row[VALUE]) for row in more}:
-                both = sorted([*rows, *more], key=lambda row: row[FILED])
+        same = lambda tag: {(row[START], row[END], row[VALUE]) for row in self.figures.get(tag, []) if row[VALUE]}
+        for main in EQUIPMENT[:2]:  # the same sum under two names: a company changed the name, and its year needs the rows of both
+            twins = [tag for tag in tags if tag != main and same(main) & same(tag)] if main in tags else []
+            if twins:
+                both = sorted((row for tag in (main, *twins) for row in self.figures[tag]), key=lambda row: row[FILED])
                 self.figures["equipment"], self.filed["equipment"] = both, [row[FILED] for row in both]
-                tags = ["equipment", *EQUIPMENT[2:]]
+                tags = ["equipment", *(tag for tag in tags if tag not in (main, *twins))]
+                break
         for tag in tags:
             whole = self.yearly((tag,), day, end)
             if whole is None and (so_far := self.so_far(tag, day, end)):
@@ -283,14 +285,16 @@ class Company:
         first, last = bisect.bisect_right(self.filings, (since, "~")), bisect.bisect_right(self.filings, (day, "~"))
         return [(filed, form, report, document) for filed, form, items, report, document in self.filings[first:last] if form.startswith(forms) and (not item or item in items.split(","))]
 
-    def more(self, day):
-        """How many shares warrants, options and convertible papers could still add, as last reported within 400 days. None if nothing was."""
+    def more(self, day, last_quarter=False):
+        """How many shares warrants, options and convertible papers could still add, as last reported within 400 days. None if nothing was. A report has them for the quarter and for the year so far: the largest counts, or with last_quarter the newest."""
         found, cover = [], self.cover(day)
         for tag in MORE:
             rows = [row for row in self.known(tag, day) if _days(row[END], day) <= 400]
             if rows:
                 newest = max(row[END] for row in rows)
-                row = max((row for row in rows if row[END] == newest), key=lambda row: row[VALUE])
+                rows = [row for row in rows if row[END] == newest]
+                latest = max((row[START] for row in rows if row[START]), default=None) if last_quarter else None
+                row = max((row for row in rows if not latest or row[START] == latest), key=lambda row: row[VALUE])
                 if 0 < row[VALUE] < 1000 and row[VALUE] % 1:  # written in millions, "18.6"
                     row = (*row[:VALUE], row[VALUE] * 1e6, *row[VALUE + 1:])
                 value = self._thousandfold(self.known(tag, day), row[VALUE], cover[0]) if cover else row[VALUE]

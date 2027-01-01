@@ -106,3 +106,17 @@ def test_a_note_mostly_turned_into_shares_counts_with_its_rest():  # Rocket Lab 
     of = {"DebtInstrument": "ConvertibleSeniorNotesDue2029"}
     rows = [fact("DebtInstrumentFaceAmount", 154_000_000, END, **of), fact("DebtInstrumentCarryingAmount", 1_310_000, END, **of), fact("DebtInstrumentConvertibleConversionPrice1", 5.13, END, **of)]
     assert [round(one[4]) for one in share_rights.notes(rows, END)] == [round(1_310_000 / 5.13)]
+
+
+def test_the_term_of_an_old_warrant_is_not_counted_from_the_end_of_the_report():
+    """Eve tagged "five years" on September 30, 2026 for warrants of May 2022. What is left of a term, such as 3.6 years, still counts."""
+    of = {"ClassOfWarrantOrRight": "Public"}
+    line = lambda years: share_rights.told(series("Public", 12_478_852, 11.5) + [fact(share_rights.TERM[0], years, END, **of)], END, 300_000_000)["lines"][0]
+    assert line("P5Y")[4] is None and line("P3Y7M")[4][:7] == "2030-05"
+    issued = series("Lender", 1_000_000, 2, when="2026-07-15") + [fact(share_rights.TERM[0], "P5Y", "2026-07-15", ClassOfWarrantOrRight="Lender")]
+    assert share_rights.told(issued, END, 300_000_000)["lines"][0][4][:7] == "2031-07"
+
+
+def test_a_warrant_that_would_run_for_decades_has_no_last_day():
+    rows = series("A", 11_326_364, 2.05, when="2026-07-03") + [fact(share_rights.TERM[0], "P24Y", "2026-07-03", ClassOfWarrantOrRight="A")]
+    assert share_rights.told(rows, END, 100_000_000)["lines"][0][4] is None

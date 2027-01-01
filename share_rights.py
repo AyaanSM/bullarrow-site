@@ -29,6 +29,7 @@ MOSTLY_TURNED = .3  # books that hold less of a note than this have only the res
 PILED = 24  # series that a company has at most, the largest
 ROUNDED = .02  # by how much a sum may be above the total that the report names
 ALMOST_FREE = .05  # dollars. Below it a warrant was paid for with the share, and is as good as a share
+FOREVER = 15  # years. Warrants that are said to run longer are a mistake in the data
 TABLE = "AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount"
 KINDS = (("warrants", r"warrant"), ("preferred", r"preferred|series [a-z]\b(?!.*(warrant|note))"), ("notes", r"convert|exchangeable|notes?(?![a-z])|debenture|debt|loan"), ("options", r"option"), ("awards", r"restricted|rsu|psu|performance|award|stock ?unit|share ?unit|espp|purchase ?plan|vest|phantom|deferred"))
 
@@ -127,12 +128,26 @@ def warrants(rows, end):
                 until = str(best) if len(lots) == 1 or whole(best) < .15 else None
             if not until and (term := group["term"].get(when) or (next(iter(group["term"].values())) if len(set(group["term"].values())) == 1 else None)) and len(lots) == 1:
                 until = str(day(when) + datetime.timedelta(days=round(365.25 * term)))
+            if until and when == end and not group["until"] and _whole(group["term"]) and abs((day(until) - _years_after(day(end), day(until).year)).days) <= 2:
+                until = None  # the term they were given for, not what is left of it: Eve's public warrants of 2022 would run until 2031
+            if until and (day(until) - day(when)).days > FOREVER * 365.25:  # 24 years in place of 24 months
+                until = None
             if until and until < end:
                 continue
             if price and price > ALMOST_FREE and "prefunded" in "".join(called).lower():  # that is what was paid for it, not what is still due
                 price = None
             out.append([called, round(count), price, until, when])
     return out
+
+
+def _whole(terms):
+    """Whether a company names whole years only, as when it gave its warrants out."""
+    return bool(terms) and all(abs(term - round(term)) < .01 for term in terms.values())
+
+
+def _years_after(one, year):
+    """The same day of another year."""
+    return one.replace(year=year, day=min(one.day, 28)) + datetime.timedelta(days=max(0, one.day - 28))
 
 
 def fits(one, other):

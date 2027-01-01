@@ -2374,3 +2374,44 @@ tr:focus-visible {
         max-width: 116px;
     }
 }
+
+/* figures of a company from before its merger */
+.ver .big.old,
+.ver .big.old small {
+    color: var(--mut);
+}
+.ver .big.old {
+    font-size: 34px;
+}
+.yr .nm {
+    display: block;
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (max-width: 899px) {
+    .yr .nm {
+        max-width: 31vw;
+    }
+    .yr td,
+    .yr th {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+    .cnt .lk,
+    .cnt .r > * {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
+    .warn a,
+    .alr td:nth-child(5) a {
+        display: inline-block;
+        padding: 12px 0 12px 8px;
+        margin: -12px 0;
+    }
+    .alr section td:nth-child(5) {
+        grid-column: 1 / -1;
+        white-space: normal;
+    }
+}

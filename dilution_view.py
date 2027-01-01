@@ -131,13 +131,41 @@ def _adjusted(rights, newer):
     return [[[kind, name, round(shares * times(seen)), price and round(price / times(seen), 4), until, seen, owed] for kind, name, shares, price, until, seen, owed in rights["lines"]], rights["totals"], int(rights["checked"])]
 
 
-def _potential(rights, more):
+def _late(rights, end, newer):
+    """The warrants of the report's own list that were given after its last day, in the shares of today. IonQ's has those of its sale two weeks later."""
+    return round(sum(shares * math.prod(ratio for when, ratio in newer if when > seen) for kind, _, shares, _, _, seen, _ in (rights or {"lines": []})["lines"] if kind == "warrants" and seen > end))
+
+
+def with_late(newest, warrants):
+    """What came after the report, with the warrants that only the report's own list names."""
+    if not newest or len(newest) < 5:
+        return newest
+    return [*newest[:4], max(newest[4], warrants), *newest[5:]]
+
+
+def _worth(worth, price, shares):
+    """The market value, worked out anew from the newest count where the site's comes from an old one. A whole number of shares in each traded one, 3 or more, is a foreign company's. None where the two can't belong together."""
+    if not worth or not price or pd.isna(worth) or pd.isna(price) or not shares:
+        return worth
+    counted = worth / price / shares
+    if counted < .9:
+        if worth > 2e9:  # the first page can count shares that the company itself holds, as PG&E's
+            return worth
+        each = 1 / counted
+        if each > 1000 or round(each) >= 3 and abs(each / round(each) - 1) < .03 and each < 21:
+            return worth
+        return price * shares if counted > .1 else None
+    return None if counted > 4 else worth
+
+
+def _potential(rights, more, end):
     """{kind: shares} that can still come, in the shares of the report, when the report's own list says more than the one sum of its data. Else None."""
     if not rights:
         return None
     kinds, lines = dict(rights["totals"]), {}
-    for kind, _, shares, *_ in rights["lines"]:
-        lines[kind] = lines.get(kind, 0) + shares
+    for kind, _, shares, _, _, seen, _ in rights["lines"]:
+        if kind != "warrants" or seen <= end:
+            lines[kind] = lines.get(kind, 0) + shares
     if more is None or "notes" in lines and kinds:
         kinds = {**lines, **kinds}
     if lines.get("warrants", 0) > 1.02 * kinds.get("warrants", 0):  # some reports leave them out of their own sum
@@ -206,6 +234,7 @@ def company(ticker, one, stock, closes, split, name, model, made):
     """(the line of a company for the list, its details) with short names, see docs/new-shares.md. stock is its line of the site's stocks."""
     if one["deals"]["count"]:
         one = with_count(one)
+    one = one | {"more": one.get("more_now") or one["more"]}  # the rating has the largest count of its report, the page that of the last quarter
     one = one | {"deals": _in_thousands(one["deals"], stock["price"])}
     deals, pro, true = one["deals"], one["pro"], lambda chance: round(new_shares.corrected(chance, model), 3)
     used, said = one["used"], deals["words"]
@@ -216,6 +245,7 @@ def company(ticker, one, stock, closes, split, name, model, made):
         worth = price * shares
     if newer and not any(closes[-2:]):  # a price from before the merger of shares can't be told from one after it
         worth = price = None
+    worth = _worth(worth, price, shares + (deals["newest"] or [0, 0])[1])
     grown, before, counts, average = pro["grown"] or one["grown"], pro["before"], one["quarters"], int(pro["grown"] is None and bool(one["grown"]))
     if pro["grown"] is None and (found := grown_by_counts(one, [day for day, _ in split])):
         grown, before, counts, average = found[0], found[1] or before, found[2], 0
@@ -240,8 +270,8 @@ def company(ticker, one, stock, closes, split, name, model, made):
         "m": round(one["cash"] / whole * 12, 1) if whole else None, "c": one["cash"], "u": used, "k": deals["equipment"], "pr": pro["profit"], "a": pro["assets"], "e": pro["equity"], "end": one["end"], "s": one["shares"], "kk": round(times, 7),
         "g": grown, "gb": before, "av": average, "mo": None if (pro["profit"] or 0) > 0 and one["more"] and one["more"] % 1000 == 0 and one["more"] > .9 * one["shares"] and not any((deals.get("rights") or {}).get(part) for part in ("lines", "totals")) else one["more"], "q0": pro["counts"][0][0] if pro["counts"] else None, "sp": newer, "rv": int(bool(one["reverse"]) or any(ratio < .7 for _, ratio in newer)), "dl": one["delist"],
         "f": [pro["takedowns"], pro["resales"], pro["s1"], pro["shelf"], pro["private"]], "sl": [[*sale, (said.get(sale[3]) or [None, None])[1]] for sale in sales], "bit": bit_by_bit, "pf": one.get("plans") or {}, "si": deals["after"], "r": deals["report"], "cik": one["cik"],
-        "sd": [[sale["day"], sale["path"], None if sale["path"] in dear else _notes_shares(sale, (said.get(sale["path"]) or [""])[0]), sale["price"], sale["money"], int(sale["net"]), sale["warrants"], int(sale["counted"]), sale["kind"], int(sale["odd"]), sale["quiet"], sale["years"], base(sale["day"])] for sale in deals["sales"]], "pn": deals["private"], "pm": _believed(_agreed(deals["promised"], deals.get("rights")), one["more"], one["shares"], (pro["profit"] or 0) > 0 or bool(worth and worth > MID)), "wt": _potential(deals.get("rights"), one["more"]), "rs": deals["raised"], "mg": one.get("merger"), "lk": one.get("locked") or 0, "di": _not_listed(one.get("diluted") or 0, deals), "dr": deals["drip"] and deals["drip"][:3],
-        "wi": deals["newest"], "un": int(deals["unclear"]), "uq": _unsure(deals, one["end"]), "as": deals["added"], "db": int(deals["doubt"]), "la": deals["lasts"] and deals["lasts"][:1], "at": deals["room"] and deals["room"][:1], "wy": deals["moved"],
+        "sd": [[sale["day"], sale["path"], None if sale["path"] in dear else _notes_shares(sale, (said.get(sale["path"]) or [""])[0]), sale["price"], sale["money"], int(sale["net"]), sale["warrants"], int(sale["counted"]), sale["kind"], int(sale["odd"]), sale["quiet"], sale["years"], base(sale["day"])] for sale in deals["sales"]], "pn": deals["private"], "pm": _believed(_agreed(deals["promised"], deals.get("rights")), one["more"], one["shares"], (pro["profit"] or 0) > 0 or bool(worth and worth > MID)), "wt": _potential(deals.get("rights"), one["more"], one["end"]), "rs": deals["raised"], "mg": one.get("merger"), "lk": one.get("locked") or 0, "di": _not_listed(one.get("diluted") or 0, deals), "dr": deals["drip"] and deals["drip"][:3],
+        "wi": with_late(deals["newest"], _late(deals.get("rights"), one["end"], newer)), "un": int(deals["unclear"]), "uq": _unsure(deals, one["end"]), "as": deals["added"], "db": int(deals["doubt"]), "la": deals["lasts"] and deals["lasts"][:1], "at": deals["room"] and deals["room"][:1], "wy": deals["moved"],
     }
     paths = {*(sale[3] for sale in sales), *(each[1] for each in deals["after"])}
     details = {
