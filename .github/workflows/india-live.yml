@@ -1,0 +1,47 @@
+name: Follow India's market
+
+# As market-live.yml does for the USA: every hour a new job gets in line and takes over when the one before it ends.
+on:
+  schedule: # UTC. India is 5:30 ahead all year, trades from 3:45 to 10:00 UTC, and Yahoo is 15 minutes late.
+    - cron: "19 3-9 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write # to start the next one
+
+concurrency:
+  group: india-live
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 site_data.py bring
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Watch until the close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python fetch_india.py watch || { echo "::warning::It stopped, and starts again"; sleep 5; python fetch_india.py watch; }
+      - name: Start a successor, where this one ends at GitHub's limit and the market is still open
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python market_jobs.py --leaving ${{ github.run_id }}

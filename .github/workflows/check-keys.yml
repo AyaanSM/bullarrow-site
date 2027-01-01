@@ -1,0 +1,69 @@
+name: Are all keys right?
+
+# Tries every setting and changes nothing that visitors see. By hand
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+      CONTACT: ${{ vars.CONTACT }}
+      PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+      PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+      SITE_DATA: ${{ vars.SITE_DATA }}
+      DATA_REPOSITORY: ${{ vars.DATA_REPOSITORY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+      AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+      AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+      AUTH0_DELETE_CLIENT_ID: ${{ secrets.AUTH0_DELETE_CLIENT_ID }}
+      AUTH0_DELETE_CLIENT_SECRET: ${{ secrets.AUTH0_DELETE_CLIENT_SECRET }}
+      ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      CLOCK_KEY: ${{ secrets.CLOCK_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Settings and keys
+        if: always()
+        run: |
+          wrong=0
+          say() { echo "::$1::$2"; if [ "$1" = error ]; then wrong=1; fi; }
+          for name in SITE_ADDRESS CONTACT PRIVATE_FILES PUBLIC_FILES SITE_DATA DATA_REPOSITORY; do echo "$name=${!name}"; done
+          for name in SITE_ADDRESS CONTACT PRIVATE_FILES PUBLIC_FILES SITE_DATA DATA_REPOSITORY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID AUTH0_DOMAIN AUTH0_CLIENT_ID AUTH0_CLIENT_SECRET AUTH0_DELETE_CLIENT_ID AUTH0_DELETE_CLIENT_SECRET ADMIN_EMAILS SEC_USER_AGENT CLOCK_KEY; do
+            if [ -z "${!name}" ]; then say error "$name is missing"; elif [[ "${!name}" =~ ^[[:space:]]|[[:space:]]$ ]]; then say error "$name has a space or a new line at an end"; fi
+          done
+          cloudflare() { curl -s -m 20 -o /tmp/answer -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/$1" || true; }
+          for path in workers/scripts workers/domains r2/buckets; do
+            code=$(cloudflare "accounts/$CLOUDFLARE_ACCOUNT_ID/$path")
+            if [ "$code" = 200 ]; then say notice "Cloudflare $path works"; else say error "Cloudflare refuses $path ($code)"; fi
+          done
+          cloudflare "zones?name=bullarrow.com" > /dev/null
+          zone=$(jq -r '.result[0].id // empty' /tmp/answer)
+          if [ -z "$zone" ]; then say warning "The Cloudflare key doesn't see bullarrow.com"; else say notice "Cloudflare routes of the domain: $(cloudflare "zones/$zone/workers/routes")"; fi
+          # A made-up code: a wrong secret is refused before the code is looked at
+          jq -n '{grant_type: "authorization_code", client_id: env.AUTH0_CLIENT_ID, client_secret: env.AUTH0_CLIENT_SECRET, code: "made-up", redirect_uri: "\(env.SITE_ADDRESS)/callback"}' > /tmp/ask
+          answer=$(curl -s -m 20 -H 'content-type: application/json' -d @/tmp/ask "https://$AUTH0_DOMAIN/oauth/token" | jq -r '.error // "no answer"' || true)
+          if [ "$answer" = invalid_grant ]; then say notice "Sign-in keys work"; else say error "Auth0 refuses the sign-in keys ($answer)"; fi
+          may=$(jq -n '{grant_type: "client_credentials", client_id: env.AUTH0_DELETE_CLIENT_ID, client_secret: env.AUTH0_DELETE_CLIENT_SECRET, audience: "https://\(env.AUTH0_DOMAIN)/api/v2/"}' | curl -s -m 20 -H 'content-type: application/json' -d @- "https://$AUTH0_DOMAIN/oauth/token" | jq -r '.scope // empty' || true)
+          for scope in read:users update:users delete:users; do
+            case " $may " in *" $scope "*) say notice "Delete accounts may $scope" ;; *) say error "Delete accounts lacks $scope" ;; esac
+          done
+          say notice "ADMIN_EMAILS names $(grep -oE '[^[:space:],;]+@[^[:space:],;]+' <<< "$ADMIN_EMAILS" | wc -l) admins"
+          # A branch that doesn't exist: with the right to start jobs GitHub says 422, without it 403 or 404, and nothing starts
+          for one in "$GITHUB_REPOSITORY" "$DATA_REPOSITORY"; do
+            code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $CLOCK_KEY" -d '{"ref": "no-such-branch"}' "https://api.github.com/repos/$one/actions/workflows/cloudflare.yml/dispatches" || true)
+            if [ "$code" = 422 ]; then say notice "CLOCK_KEY may start jobs in $one"; else say error "CLOCK_KEY may not start jobs in $one ($code)"; fi
+          done
+          exit $wrong
+      - name: Private storage
+        if: always()
+        run: |
+          python3 market_files.py check
+          python3 site_data.py newest

@@ -1,0 +1,88 @@
+name: Follow the day on the fast site
+run-name: Follow the day on the fast site (${{ inputs.once && 'news' || inputs.country || (github.event.schedule == '22 3-10 * * 1-5' && 'in') || 'us' }}) # market_jobs.py goes by it
+
+# Draws Home, the market pages and every price again after each new snapshot of market-live.yml and india-live.yml, for
+# worker.js to show (see fast_site/live.py). As there, a new job gets in line every hour and takes over when the one before it ends.
+on:
+  schedule: # UTC. New York is 4 hours behind in summer and 5 in winter. India is 5:30 ahead all year.
+    - cron: "14 12-20 * * 1-5"
+    - cron: "22 3-10 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      country:
+        description: us or in
+        default: us
+      once:
+        description: One round for new headlines, which fetch_feed.py asks for while the market is closed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write # to start the next one
+
+env:
+  COUNTRY: ${{ inputs.country || (github.event.schedule == '22 3-10 * * 1-5' && 'in') || 'us' }}
+
+concurrency:
+  group: fast-live-${{ inputs.once && 'news' || inputs.country || (github.event.schedule == '22 3-10 * * 1-5' && 'in') || 'us' }}
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    if: vars.SITE_ADDRESS != '' # such as https://bullarrow.com, once cloudflare.yml has published it
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bring the figures
+        if: vars.SITE_DATA != ''
+        env:
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          name=$(python3 site_data.py newest)
+          python3 site_data.py bring "$name"
+          echo "SITE_DATA=$name" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Draw what changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_FILES: ${{ vars.PRIVATE_FILES }}
+          PUBLIC_FILES: ${{ vars.PUBLIC_FILES }}
+          PRICES_FROM: ${{ vars.PRICES_FROM }}
+          HISTORY_FROM: ${{ vars.HISTORY_FROM }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE: ${{ vars.SITE_ADDRESS }}
+          ONCE: ${{ inputs.once && '--once' || '' }}
+        run: | # it ends with 3 when the site was published with other code since, and goes on with that code. 1 is an error or a round that hung
+          started=$(date +%s) any= again=2
+          while true; do
+            status=0
+            python fast_site/live.py --site "$SITE" --out "$RUNNER_TEMP/live" --country "$COUNTRY" --publish --started "$started" $ONCE $any || status=$?
+            if [ "$status" = 1 ] && [ -z "$ONCE" ] && [ "$again" -gt 0 ]; then
+              echo "::warning::The job that draws the pages stopped, and starts again"
+              again=$((again - 1))
+              pkill -f fast_site/live.py || true # what it left behind
+              sleep 5
+              continue
+            fi
+            if [ "$status" != 3 ]; then exit "$status"; fi
+            read -r commit SITE_DATA < <(cat "$RUNNER_TEMP/live/code"; echo) # the figures have a name of their own where data/ isn't part of the repository
+            export SITE_DATA
+            if ! { git fetch -q --depth 1 origin "$commit" && git checkout -qf --detach FETCH_HEAD && pip install -q -r requirements.txt && { [ -z "$SITE_DATA" ] || python3 site_data.py bring "$SITE_DATA"; }; }; then
+              echo "::warning::The code of the site could not be fetched, so its pages may be drawn as they were before"
+              any=--any-code
+            fi
+          done
+      - name: Start a successor, where this one ends at GitHub's limit and the market is still open
+        if: success() && !inputs.once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python market_jobs.py --leaving ${{ github.run_id }}

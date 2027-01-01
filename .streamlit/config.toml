@@ -1,0 +1,34 @@
+[server]
+enableStaticServing = true # static/ holds the text reader that runs in the visitor's browser, see picture_reader.py
+enableWebsocketCompression = true # pages arrive in a fifth of the size, which matters most on phones
+
+[global]
+disableWidgetStateDuplicationWarning = true # the rules of Strategies pass their value twice on purpose, see draw_rules in screener_view.py
+
+[browser]
+gatherUsageStats = false # one request less for every visitor, and nothing about them goes to Streamlit
+
+[client]
+toolbarMode = "minimal" # no menu on top of the app's own bar. It would offer a dark theme, which the pages don't have
+
+# Light on every device, also where the device itself is set to dark. Without a [theme.dark], Streamlit follows no device.
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 16
+baseRadius = "12px"
+buttonRadius = "12px"
+headingFontWeights = [700, 600, 600]
+headingFontSizes = ["1.75rem", "1.125rem", "1rem"]
+showWidgetBorder = true
+base = "light"
+primaryColor = "#111111"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f3f3"
+textColor = "#111111"
+borderColor = "#dedede"
+dataframeBorderColor = "#eeeeee"
+dataframeHeaderBackgroundColor = "#ffffff"
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#ffffff"

@@ -1,0 +1,110 @@
+/* One-page reports, see one_page_report.py. The sheet is 816 by 1056, a US Letter page. On a phone the same parts stand below each other (.rp-narrow). */
+.rp-box {position: fixed; inset: 0; margin: auto; border: 0; padding: 0; width: min(58rem, calc(100vw - 2rem)); height: calc(100dvh - 2rem); max-width: none; max-height: none; border-radius: 18px; background: #ffffff; color: #111111; overflow: hidden; font-family: Inter, sans-serif; outline: 0;}
+.rp-box[open] {display: flex; flex-direction: column;}
+.rp-box::backdrop {background: rgba(6, 20, 15, .6);}
+.rp-box > header {display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #dedede;}
+.rp-box > header h2 {flex: 1; min-width: 0; margin: 0; padding: 0; font-size: 18px; font-weight: 600; line-height: 1.3;}
+.rp-box button, .rp-box .rp-go {font: 500 15px/1.3 Inter, sans-serif; min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid #b3b3b3; background: #fff; color: #111111; cursor: pointer; white-space: nowrap;}
+.rp-box button.main {background: #111111; border-color: #111111; color: #fff;}
+.rp-box button:disabled {opacity: .6; cursor: default;}
+.rp-box button:focus-visible {outline: 2px solid #111111; outline-offset: 2px;}
+.rp-scroll {flex: 1; overflow: auto; overscroll-behavior: contain; padding: 20px;}
+.rp-scroll > .rp {margin: 0 auto; box-shadow: 0 2px 16px rgba(29, 41, 63, .16);}
+.rp-share {max-width: 24rem; margin: 0 auto; display: grid; gap: 10px;}
+.rp-share img {display: block; width: 100%; max-height: 50dvh; object-fit: contain;}
+.rp-share p {margin: 4px 0 0; color: #555555; font-size: 15px; line-height: 1.5;}
+.rp-away {position: fixed !important; left: -12000px; top: 0; visibility: hidden; pointer-events: none;}
+
+.rp, .rp * {box-sizing: border-box; margin: 0; padding: 0; letter-spacing: normal; font-variant-numeric: normal; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;}
+.rp {width: 816px; min-height: 1056px; padding: 26px 42px 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; color: #111111; font: 400 12.5px/1.42 Inter, sans-serif; text-align: left;}
+.rp :is(h1, h2, h3, b) {font-family: inherit; color: inherit;}
+.rp h1 {font-size: 28px; line-height: 1.15; font-weight: 700;}
+.rp h2 {font-size: 15.5px; line-height: 1.35; font-weight: 600; margin-bottom: 1px;}
+.rp h3 {font-size: 12.5px; line-height: 1.42; font-weight: 600; margin-bottom: 2px;}
+.rp p {font-size: inherit; line-height: inherit;}
+.rp b {font-weight: 600;}
+.rp-soft {color: #555555;}
+.rp-bar {display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 2px solid #111111; color: #555555;}
+.rp-logo {display: block; height: 19px;} .rp-logo svg {display: block; height: 100%; width: auto;}
+.rp-top {display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;}
+.rp-price {font-size: 26px !important; font-weight: 700; line-height: 1.2 !important; margin-top: 6px;}
+.rp-line polyline {fill: none; stroke: #111111; stroke-width: 2px;} .rp-line circle {fill: #111111;} .rp-code path {fill: #111111;}
+.rp-line {display: block; width: 313px; height: 74px;}
+.rp-right {text-align: right; padding-top: 4px;}
+.rp > section, .rp-two {border-top: 1px solid #dedede; padding-top: 10px;}
+.rp-two {display: grid; grid-template-columns: 1fr 1fr; gap: 30px;} .rp-two > * {min-width: 0;}
+.rp-bars {display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; text-align: center; font-size: 11.5px; line-height: 1.35;}
+.rp-bars div {flex: 1; min-width: 0;} .rp-bars .on {flex-grow: 1.3;} .rp-bars b, .rp-bars span {display: block; white-space: nowrap;} .rp-bars span {color: #555555; margin-top: 2px;}
+.rp-bars i {display: block; border-radius: 3px; background: #b3b3b3; margin-top: 2px;} .rp-bars .on i {background: #444444;} .rp-bars i.loss {background: #cf2b2b;}
+.rp-cards {display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-top: 8px;}
+.rp-card {background: #fff3cf; border-radius: 8px; padding: 9px 12px;} .rp-card:only-child {grid-column: 1 / -1;}
+.rp-next {background: #f2f2f2;}
+.rp-clear {margin-top: 7px !important; color: #555555;} .rp-clear b {color: #08804f;}
+.rp-rows {display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 5px 11px; align-items: center; margin: 7px 0;}
+.rp-rows > span {max-width: 215px; overflow: hidden; white-space: nowrap;} .rp-rows i {display: block; height: 9px; border-radius: 3px; background: #b3b3b3;} .rp-rows i.on {background: #444444;} .rp-rows > b {text-align: right;}
+.rp-held .rp-rows > span b {display: inline-block; min-width: 46px;}
+.rp-asks {display: grid; gap: 6px; margin-top: 7px;}
+.rp-sides {display: flex; gap: 14px; margin-top: 7px;} .rp-sides div {flex: 1; min-width: 0; border-left: 3px solid #b3b3b3; padding-left: 9px; font-size: 12px;}
+.rp-sides b {display: block; font-size: 14px; line-height: 1.35;} .rp-sides .up {border-left-color: #08804f;} .rp-sides .up b {color: #08804f;} .rp-sides .down {border-left-color: #e0a100;} .rp-sides .down b {color: #855600;}
+.rp-facts {display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px;} .rp-facts h2 {font-size: 19px; line-height: 1.2;}
+.rp-note {margin-top: -2px !important; color: #555555;}
+.rp-dots {display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px;} .rp-dots i {width: 12px; height: 12px; border-radius: 6px; background: #dedede;} .rp-dots i.on {background: #444444;}
+.rp ul.rp-look {list-style: none !important; margin-top: 3px; font-size: inherit !important;} .rp .rp-look :is(li, p, em) {font-size: inherit !important; line-height: inherit;} .rp-look li {display: grid; grid-template-columns: 130px 112px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid #e6ebe8; font-size: inherit;} .rp-look li:first-child {border-top: 0;}
+.rp-look em {font-style: normal; font-weight: 500; justify-self: start; align-self: start; white-space: nowrap; border-radius: 5px; padding: 0 7px; background: #f2f2f2;} .rp-look em.on {background: #ffe7a3;}
+.rp-dates {display: grid; grid-template-columns: 56px 1fr; gap: 4px 10px; margin-top: 6px;}
+.rp footer {margin-top: auto; border-top: 2px solid #111111; padding-top: 10px; display: flex; gap: 18px; align-items: center; font-size: 11px; color: #555555;}
+.rp footer > p:first-child {flex: 1;} .rp footer b {color: #111111;} .rp-scan {text-align: right;} .rp-code {display: block; flex: none; width: 64px; height: 64px;}
+
+/* A company with filed figures: up to 17 years on one sheet, see company_sheet.py. In white, black and grey, where only the way of a price or a figure has a color. */
+.rp-co {flex: 1; display: flex; flex-direction: column; gap: 2.5px; margin: -8px -12px -10px; color: #111111; font-size: 10.2px; line-height: 1.38;}
+.rp-co h1 {font-size: 26px; line-height: 1.1;} .rp-co h2 {font-size: 13px; line-height: 1.3; margin-bottom: 3px;} .rp-co h3 {font-size: 10.6px; line-height: 1.3; margin: 0;}
+.rp-co .rp-soft {color: #555555;} .rp-tiny {font-size: 9px !important; margin-top: 3px !important;} .rp-phone {display: none;}
+.rp-co .rp-bar {border-bottom: 1.5px solid #111111; padding-bottom: 7px; color: #555555;} .rp-co .rp-logo {height: 17px;}
+.rp-co .rp-top {align-items: center;} .rp-key {display: flex; gap: 22px;} .rp-key div {text-align: right;} .rp-key b {display: block; font-size: 17px; line-height: 1.25; font-weight: 700; white-space: nowrap;} .rp-key span {color: #555555; white-space: nowrap;}
+.rp-does {font-size: 10.6px !important;}
+.rp-ask {background: #f2f2f2; border-left: 3px solid #111111; padding: 6px 14px;} .rp-ask h2 {font-size: 15px; font-weight: 700; margin: 0 0 2px;} .rp-ask p {font-size: 11px;}
+.rp-legend {display: flex; gap: 16px; align-items: center; color: #555555; margin-bottom: 2px;} .rp-legend h2 {margin: 0 auto 0 0; color: #111111;} .rp-legend span {white-space: nowrap;}
+.rp-legend i {display: inline-block; width: 16px; height: 2px; background: #111111; vertical-align: 3px; margin-right: 5px;} .rp-legend em {display: inline-block; width: 5px; height: 9px; background: #08804f; vertical-align: -1px; margin-right: 2px;} .rp-legend em + em {background: #cf2b2b; margin-right: 5px;}
+.rp-chart {position: relative; padding-left: 126px;} .rp-chart svg {display: block; width: 100%; aspect-ratio: 630 / 93;} .rp-chart path {stroke: none; vector-effect: non-scaling-stroke;}
+.rp-chart .band {fill: #fafafa;} .rp-chart .grid {fill: none; stroke: #dedede; stroke-width: .7px;} .rp-chart .line {fill: none; stroke: #111111; stroke-width: 1.6px;} .rp-chart .up {fill: #08804f;} .rp-chart .down {fill: #cf2b2b;}
+.rp-axis {position: absolute; left: 0; top: 0; bottom: 0; width: 120px; font-size: 9px; line-height: 12px; color: #555555;} .rp-axis span {position: absolute; right: 0; margin-top: -6px;} .rp-when {display: none;}
+.rp-co table {border-collapse: separate; border-spacing: 0; width: 100%; margin: 0;} .rp-co :is(th, td) {padding: 0; border: 0; font-weight: 400; white-space: nowrap; text-align: right; vertical-align: baseline; color: inherit; background: none;} .rp-co th {text-align: left;}
+.rp-years {table-layout: fixed; font-size: 9.6px; line-height: 12.8px;} .rp-years thead th {width: 126px;} .rp-years td {padding-right: 4px !important;} .rp-years thead :is(th, td) {border-top: 1px solid #111111; border-bottom: 1px solid #111111; padding-top: 1px; padding-bottom: 1px;} .rp-years thead td {font-weight: 600;} .rp-years thead th {color: #555555;}
+.rp-years tbody tr:not(.part) :is(th, td) {border-bottom: 1px solid #ececec;} .rp-co .strong > * {font-weight: 600;} .rp-years .part th {font-weight: 600; color: #555555; padding-top: 4px;} .rp-years .ahead {background: #f2f2f2;} .rp-co td.loss {color: #cf2b2b;}
+.rp-three, .rp-last {display: flex; gap: 22px; border-top: 1px solid #dedede; padding-top: 6px;} .rp-three > * {flex: 1 1 0; min-width: 0;} .rp-three > :nth-child(2) {flex-grow: 1.62;} .rp-last > * {flex: 1 1 0; min-width: 0;}
+.rp-small {font-size: 10px; line-height: 14px;} .rp-small :is(th, td) {border-bottom: 1px solid #ececec; padding-left: 5px;} .rp-small th {padding-left: 0;} .rp-small thead :is(th, td) {color: #555555;} .rp-small .line > * {border-top: 1px solid #c8c8c8;}
+.rp-pair {display: grid; grid-template-columns: 1fr 1fr; gap: 16px;}
+.rp-sold {display: grid; grid-template-columns: max-content 1fr max-content max-content; gap: 3.4px 7px; align-items: center; margin-top: 4px;} .rp-sold span {max-width: 104px; line-height: 1.2;} .rp-sold i {display: block; height: 8px; background: #444444;} .rp-sold :is(b, em) {text-align: right; font-style: normal;} .rp-sold em {color: #555555;} .rp-sold em.up {color: #08804f;}
+.rp-co > section {border-top: 1px solid #dedede; padding-top: 6px;}
+.rp-odds {display: flex;} .rp-odds > div {flex: 1 1 0; min-width: 0; padding: 0 12px; border-left: 1px solid #dedede;} .rp-odds > div:first-child {padding-left: 0; border: 0;} .rp-odds p {line-height: 1.33;} .rp-odds .rp-count {font-size: 11px; line-height: 1.2;} .rp-count b {font-size: 21px; font-weight: 700;} .rp-only > div {display: grid; grid-template-columns: max-content 1fr; gap: 0 18px;} .rp-only .rp-count {grid-row: 1 / 4; align-self: center;}
+.rp-asked {display: grid; grid-template-columns: max-content 1fr max-content; gap: 4px 9px; align-items: center; margin: 3px 0 4px;} .rp-asked u {display: flex; height: 8px; text-decoration: none;} .rp-asked i {display: block; height: 8px; background: #c8c8c8;} .rp-asked .need {background: #111111;} .rp-asked .more {background: #777777;} .rp-asked b {text-align: right;}
+.rp-who, .rp-know {display: grid; gap: 4px;} 
+.rp-know p {border-left: 3px solid #111111; padding-left: 8px;} .rp-know .look {border-left-color: #e0a100;} .rp-know .bad {border-left-color: #cf2b2b;}
+.rp-gap {flex: 1 0 0; max-height: 18px;} .rp-co footer {margin: auto 0 0; border-top: 1.5px solid #111111; padding-top: 7px; gap: 16px; font-size: 8.8px; line-height: 1.38; color: #555555;} .rp-co footer b {color: #111111;} .rp-co .rp-code {width: 46px; height: 46px;}
+
+.rp-narrow {width: 100%; min-height: 0; padding: 18px 16px 24px; gap: 20px; font-size: 16px;}
+.rp-narrow h2 {font-size: 18px;} .rp-narrow h3 {font-size: 16px;}
+.rp-narrow .rp-bar {flex-direction: column; align-items: flex-start; gap: 6px; font-size: 15px;}
+.rp-narrow .rp-top {flex-direction: column; gap: 12px;} .rp-narrow .rp-top > div {width: 100%;} .rp-narrow .rp-line {width: 100%; height: auto;} .rp-narrow .rp-right {text-align: left; padding: 0;}
+.rp-narrow > section, .rp-narrow .rp-two {padding-top: 16px;}
+.rp-narrow :is(.rp-two, .rp-cards, .rp-facts) {grid-template-columns: minmax(0, 1fr);} .rp-narrow .rp-two {gap: 22px;} .rp-narrow .rp-cards {gap: 10px;} .rp-narrow .rp-facts {gap: 18px;}
+.rp-narrow .rp-bars {font-size: 13px; gap: 6px;} .rp-narrow .rp-rows > span {max-width: 48vw; text-overflow: ellipsis;}
+.rp-narrow .rp-sides {flex-direction: column; gap: 14px;} .rp-narrow .rp-sides div {font-size: 16px;} .rp-narrow .rp-sides b {font-size: 18px;}
+.rp-narrow .rp-look li {grid-template-columns: 1fr auto;} .rp-narrow .rp-look p {grid-column: 1 / -1;} .rp-narrow .rp-dates {grid-template-columns: 70px 1fr;}
+.rp-narrow footer {font-size: 13px;} .rp-narrow :is(.rp-scan, .rp-code) {display: none;}
+
+.rp-narrow .rp-co {margin: 0; gap: 20px; font-size: 16px; line-height: 1.45;} .rp-narrow .rp-co > * {min-width: 0;} .rp-narrow .rp-gap {display: none;} .rp-narrow .rp-co h1 {font-size: 28px;} .rp-narrow .rp-co h2 {font-size: 18px; margin-bottom: 6px;} .rp-narrow .rp-co h3 {font-size: 16px;}
+.rp-narrow .rp-key {display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px;} .rp-narrow .rp-key div {text-align: left;} .rp-narrow .rp-key b {font-size: 18px;} .rp-narrow .rp-key span {font-size: 14px; white-space: normal;} .rp-narrow .rp-does {font-size: 16px !important;}
+.rp-narrow .rp-ask {padding: 12px 14px;} .rp-narrow .rp-ask h2 {font-size: 19px; line-height: 1.35; margin-bottom: 6px;} .rp-narrow .rp-ask p {font-size: 16px;}
+.rp-narrow .rp-legend {display: block; font-size: 14px; margin-bottom: 10px;} .rp-narrow .rp-legend span {display: block; white-space: normal;} .rp-narrow .rp-legend h2 {margin-bottom: 6px;}
+.rp-narrow .rp-chart {padding: 0 0 22px 46px;} .rp-narrow .rp-chart svg {height: 210px; aspect-ratio: auto;} .rp-narrow .rp-axis {width: 40px; bottom: 22px; font-size: 13px;} .rp-narrow .rp-when {display: block; position: absolute; left: 46px; right: 0; bottom: 0; height: 20px; font-size: 13px; color: #555555;} .rp-when span {position: absolute; transform: translateX(-50%);}
+.rp-narrow .rp-swipe {overflow-x: auto; direction: rtl;} .rp-narrow .rp-years {direction: ltr; width: max-content; min-width: 100%; table-layout: auto; font-size: 13.5px; line-height: 30px;} .rp-narrow .rp-years :is(th, td) {background: #ffffff;} .rp-narrow .rp-years .ahead {background: #f2f2f2;} .rp-narrow .rp-years td {padding: 0 3px !important; min-width: calc((100vw - 32px - 148px) / 4);} .rp-narrow .rp-years th {position: sticky; left: 0; width: auto; padding-right: 0; min-width: 148px; max-width: 148px; font-size: 13px; letter-spacing: -.1px;}
+.rp-narrow .rp-phone {display: block; font-size: 14px !important; margin-top: 6px;} .rp-narrow .rp-tiny {font-size: 13.5px !important; margin-top: 6px !important;} .rp-narrow .rp-small {font-size: 15px; line-height: 30px;} .rp-narrow .rp-pair {grid-template-columns: minmax(0, 1fr); gap: 14px;}
+.rp-narrow :is(.rp-three, .rp-last, .rp-odds) {flex-direction: column; gap: 20px;} .rp-narrow :is(.rp-three, .rp-last) > * + * {border-top: 1px solid #dedede; padding-top: 16px;} .rp-narrow .rp-co > section {padding-top: 16px;} .rp-narrow .rp-odds {gap: 0;} .rp-narrow .rp-odds > div {padding: 12px 0; border: 0; border-top: 1px solid #dedede;} .rp-narrow .rp-odds > div:first-child {border-top: 0; padding-top: 0;} .rp-narrow .rp-count {font-size: 16px !important;} .rp-narrow .rp-count b {font-size: 26px;}
+.rp-narrow .rp-sold {grid-template-columns: fit-content(46vw) 1fr max-content max-content; gap: 11px 9px;} .rp-narrow .rp-sold span {max-width: none;} .rp-narrow :is(.rp-sold i, .rp-asked u, .rp-asked i) {height: 11px;} .rp-narrow .rp-asked {gap: 11px 9px; margin: 8px 0 10px;} .rp-narrow :is(.rp-who, .rp-know) {gap: 12px;} .rp-narrow .rp-co footer {font-size: 13px;}
+
+@media (max-width: 640px) {
+  .rp-box {width: 100vw; height: 100dvh; border-radius: 0;}
+  .rp-box > header {padding: calc(8px + env(safe-area-inset-top)) 12px 8px;}
+  .rp-scroll {padding: 0;} .rp-scroll > .rp {box-shadow: none;} .rp-share {padding: 20px 16px calc(24px + env(safe-area-inset-bottom));}
+}

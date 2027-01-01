@@ -1,0 +1,392 @@
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import company_page
+import filings_engine
+import statement_tables as tables
+import statements
+
+TODAY = "2026-12-24"
+QUARTER_ENDS = (("01-01", "03-31"), ("04-01", "06-30"), ("07-01", "09-30"))
+PRETAX = statements.FLOWS["pretax"][0]
+
+
+def filed(*rows):
+    facts = pd.DataFrame(rows, columns=["tag", "start", "end", "filed", "val"])
+    for column in ("start", "end", "filed"):
+        facts[column] = pd.to_datetime(facts[column])
+    return facts
+
+
+def year(tag, y, value, filed_on=None):
+    return (tag, f"{y}-01-01", f"{y}-12-31", filed_on or f"{y + 1}-02-10", value)
+
+
+def quarters(tag, y, values):
+    return [(tag, f"{y}-{a}", f"{y}-{b}", f"{y}-{int(b[:2]) + 1:02d}-05", v) for (a, b), v in zip(QUARTER_ENDS, values)]
+
+
+def nine_months(tag, y, value):
+    return (tag, f"{y}-01-01", f"{y}-09-30", f"{y}-10-05", value)
+
+
+def day(tag, date, value, filed_on):
+    return (tag, None, date, filed_on, value)
+
+
+def company(*more):
+    """Two fiscal years with quarters, in millions."""
+    rows = []
+    for y, size in ((2024, 1.0), (2025, 1.1)):
+        for tag, full, parts in (
+            ("Revenues", 1000, (200, 240, 260)), ("OperatingIncomeLoss", 200, (40, 50, 50)), ("NetIncomeLoss", 120, (20, 30, 30)),
+            ("DepreciationDepletionAndAmortization", 50, (10, 12, 13)), ("InterestExpense", 20, (5, 5, 5)), (PRETAX, 190, (38, 48, 48)),
+            ("IncomeTaxExpenseBenefit", 70, (18, 18, 18)),
+        ):
+            rows += [year(tag, y, full * size * 1e6), nine_months(tag, y, sum(parts) * size * 1e6)]
+            rows += quarters(tag, y, [part * size * 1e6 for part in parts])
+        for tag, value in (("Assets", 2000), ("StockholdersEquity", 800), ("LongTermDebtNoncurrent", 500), ("PropertyPlantAndEquipmentNet", 600),
+                           ("CashAndCashEquivalentsAtCarryingValue", 300)):
+            rows.append(day(tag, f"{y}-12-31", value * size * 1e6, f"{y + 1}-02-10"))
+    return filed(*rows, *more)
+
+
+def values(table, label):
+    return next(row.values for row in table.rows if row.label == label)
+
+
+CONTRACTS = "RevenueFromContractWithCustomerExcludingAssessedTax"
+
+
+def test_fourth_quarter_is_the_year_less_nine_months():
+    periods = statements.build(company(), TODAY)
+    quarter = tables.pick(periods, statements.QUARTER)
+    assert quarter["periodEnd"].iloc[-1] == "2025-12-31"
+    assert quarter["revenue"].tail(4).tolist() == pytest.approx([220, 264, 286, 330])
+    assert quarter["revenue"].tail(4).sum() == pytest.approx(tables.pick(periods, statements.YEAR)["revenue"].iloc[-1])
+
+
+def test_year_labeled_as_a_fourth_quarter_is_read_as_the_year():
+    mislabeled = ("Revenues", "2025-10-01", "2025-12-31", "2026-02-10", 1100e6)
+    quarter = tables.pick(statements.build(company(mislabeled), TODAY), statements.QUARTER)
+    assert quarter["revenue"].iloc[-1] == pytest.approx(330)
+
+
+OTHER, AIRCRAFT, WHOLE = "PaymentsToAcquireOtherProductiveAssets", "PaymentsForCapitalImprovements", "PaymentsToAcquireProductiveAssets"
+CASH = "NetCashProvidedByUsedInOperatingActivities"
+
+
+def spending(*more):
+    """The spending on equipment of the last fiscal year and of the twelve months to September 2026, in millions."""
+    cash = [year(CASH, 2025, 834e6), nine_months(CASH, 2025, 608e6), nine_months(CASH, 2026, 574e6)]
+    periods = statements.build(company(*cash, nine_months("Revenues", 2025, 770e6), nine_months("Revenues", 2026, 800e6), *more), TODAY)
+    assert periods.loc[periods["kind"].eq("ttm"), "operatingCash"].tolist() == [800]
+    return [periods.loc[periods["kind"].eq(kind), "capitalSpending"].iloc[-1] for kind in ("year", "ttm")]
+
+
+def test_a_part_of_the_spending_is_not_shown_as_the_total():
+    # Delta's figures, a tenth of them: from the second quarter of 2026 on it no longer gives the total.
+    part = [year(OTHER, 2025, 97.8e6), nine_months(OTHER, 2025, 68e6), nine_months(OTHER, 2026, 62.7e6)]
+    whole = [year(WHOLE, 2025, 449.9e6), nine_months(WHOLE, 2025, 359.2e6)]
+    last_year, lately = spending(*part, *whole)
+    assert last_year == pytest.approx(449.9) and np.isnan(lately)
+
+
+def test_a_line_that_was_the_total_before_still_is():
+    part = [year(OTHER, 2025, 97.8e6), nine_months(OTHER, 2025, 68e6), nine_months(OTHER, 2026, 62.7e6)]
+    assert spending(*part) == pytest.approx([97.8, 92.5])  # the only line there is
+    assert spending(*part, nine_months(WHOLE, 2025, 68e6)) == pytest.approx([97.8, 92.5])
+
+
+def test_one_of_several_large_parts_is_not_the_total():
+    part = [year(OTHER, 2025, 97.8e6), nine_months(OTHER, 2025, 68e6), nine_months(OTHER, 2026, 62.7e6)]
+    second = lambda tag, size: [year(tag, 2025, 97.8e6 * size), nine_months(tag, 2025, 68e6 * size), nine_months(tag, 2026, 62.7e6 * size)]  # noqa: E731
+    assert np.isnan(spending(*part, *second(AIRCRAFT, 0.5))).all()
+    assert np.isnan(spending(*part, *second(AIRCRAFT, 0.05))).all()  # the small line is read first, and the other is much larger
+    assert spending(*part, *second("PaymentsToAcquireOtherPropertyPlantAndEquipment", 0.05)) == pytest.approx([97.8, 92.5])
+
+
+def test_income_statement_adds_up():
+    table = tables.income_table(tables.pick(statements.build(company(), TODAY), statements.YEAR))
+    sales, costs, operating = (np.array(values(table, name)) for name in ("Sales", "Expenses", "EBITDA"))
+    other, interest, wear, pretax = (np.array(values(table, name)) for name in ("Other Income", "Interest", "Depreciation", "Profit Before Tax"))
+    assert operating[0] == pytest.approx(250)
+    assert sales - costs == pytest.approx(operating)
+    assert operating + other - interest - wear == pytest.approx(pretax)
+    parts = next(row for row in table.rows if row.label == "Sales").parts
+    assert parts[0].values[1] == pytest.approx(0.1)
+
+
+def test_balance_sheet_adds_up():
+    table = tables.balance_table(statements.build(company(), TODAY))
+    owed = sum(np.array(values(table, name)) for name in ("Equity", "Borrowings", "Other Liabilities"))
+    owned = sum(np.array(values(table, name)) for name in ("Fixed Assets", "Other Assets"))
+    assert owed == pytest.approx(values(table, "Total Liabilities"))
+    assert owned == pytest.approx(values(table, "Total Assets"))
+
+
+SHARES = "WeightedAverageNumberOfDilutedSharesOutstanding"
+
+
+def test_shares_are_put_on_todays_split_basis():
+    rows = [year(SHARES, y, n * 1e6) for y, n in ((2022, 100), (2023, 100), (2024, 100))]
+    rows += [year(SHARES, y, 400e6, "2026-02-10") for y in (2023, 2024, 2025)]  # 4:1 split, two older years restated
+    facts = filed(*rows)
+    assert [ratio for _, ratio in statements.find_splits(facts)] == [4]
+    income = [year("NetIncomeLoss", y, 800e6) for y in range(2022, 2026)]
+    periods = tables.pick(statements.build(filed(*rows, *income), TODAY), statements.YEAR)
+    assert periods["shares"].tolist() == [400] * 4
+    assert periods["eps"].tolist() == [2] * 4
+
+
+def test_two_splits_between_filings_are_not_counted_twice():
+    facts = filed(
+        year(SHARES, 2020, 100e6), year(SHARES, 2021, 100e6), year(SHARES, 2022, 100e6),
+        year(SHARES, 2021, 200e6, "2023-02-10"), year(SHARES, 2022, 200e6, "2023-02-11"), year(SHARES, 2020, 400e6, "2024-02-10"),
+        year(SHARES, 2021, 400e6, "2024-02-10"), year(SHARES, 2022, 400e6, "2024-02-10"),
+    )
+    assert np.prod([ratio for _, ratio in statements.find_splits(facts)]) == 4
+
+
+def test_quarters_restated_after_the_annual_report_are_not_another_split():
+    # Copart split 2:1 in November 2022 and in August 2023. The quarter of April 2023 was only restated in May 2024.
+    facts = filed(
+        *[(SHARES, f"{y}-08-01", f"{y + 1}-07-31", f"{y + 1}-09-27", 240e6) for y in (2020, 2021)],
+        *[(SHARES, f"{y}-08-01", f"{y + 1}-07-31", "2023-09-28", 960e6) for y in (2020, 2021)],
+        *[(SHARES, "2021-08-01", end, "2022-06-01", 240e6) for end in ("2021-10-31", "2022-01-31")],
+        *[(SHARES, "2021-08-01", end, "2022-11-18", 480e6) for end in ("2021-10-31", "2022-01-31")],
+        *[(SHARES, start, "2023-04-30", "2023-05-25", 480e6) for start in ("2022-08-01", "2023-02-01")],
+        *[(SHARES, start, "2023-04-30", "2024-05-23", 960e6) for start in ("2022-08-01", "2023-02-01")],
+    )
+    assert [ratio for _, ratio in statements.find_splits(facts)] == [2, 2]
+
+
+def test_split_after_the_annual_report_shows_in_restated_quarters():
+    basic = "WeightedAverageNumberOfSharesOutstandingBasic"
+    facts = filed(
+        year(basic, 2025, 138e6), (basic, "2025-01-01", "2025-06-30", "2026-07-29", 674e6), (basic, "2025-01-01", "2025-09-30", "2026-10-28", 681e6),
+    )
+    assert [ratio for _, ratio in statements.find_splits(facts)] == [5]
+
+
+def test_one_restated_count_is_not_a_split():
+    assert statements.find_splits(filed(year(SHARES, 2024, 100e6), year(SHARES, 2024, 200e6, "2026-02-10"))) == []
+
+
+def test_share_counts_in_the_wrong_units_are_scaled():
+    counts = pd.Series([700.0, 710e6, 0.72e6])
+    assert statements._right_units(counts, 700e6).tolist() == pytest.approx([700e6, 710e6, 720e6])
+
+
+def test_growth_needs_positive_ends_and_enough_years():
+    assert tables.compound(pd.Series([100.0, 0, 0, 133.1]), 3) == pytest.approx(0.1)
+    assert np.isnan(tables.compound(pd.Series([-5.0, 0, 0, 133.1]), 3))
+    assert np.isnan(tables.compound(pd.Series([100.0, 133.1]), 3))
+
+
+def test_multiples_wait_until_results_are_out():
+    periods = statements.build(company(year(SHARES, 2024, 10e6), year(SHARES, 2025, 10e6)), TODAY)
+    closes = pd.Series(120.0, index=pd.to_datetime(["2025-12-31", "2026-01-31", "2026-02-28"]))
+    earnings = tables.valuation_history(periods, closes)["pe"]
+    assert earnings.iloc[2] == pytest.approx(120 / 13.2)
+    assert earnings.iloc[1] > earnings.iloc[2]  # January still uses the lower profit known by then
+
+
+def test_pros_and_cons_name_the_numbers():
+    periods = statements.build(company(), TODAY)
+    row = pd.Series({"sector": "Industrials", "dividendYield": 0.0, "priceToBook": 12.0})
+    _, bad = tables.pros_and_cons(periods, row)
+    assert "The stock trades at 12.0 times book value." in bad
+
+
+def test_a_loss_over_the_last_twelve_months_comes_first():
+    periods = statements.build(company(), TODAY)
+    latest = {**periods[periods["kind"].eq(statements.YEAR)].iloc[-1].to_dict(), "kind": statements.LATEST}
+    row = pd.Series({"sector": "Industrials", "dividendYield": 0.0, "priceToBook": 12.0}, name="X")
+    said = lambda profit, year=1.0: tables.pros_and_cons(pd.concat([periods.assign(netIncome=periods["netIncome"] * year), pd.DataFrame([{**latest, "netIncome": profit}])], ignore_index=True), row)[1]
+    assert said(-12032.0)[0] == "Lost $12.0B over the last twelve months, after a profit in its last fiscal year."
+    assert said(-12032.0, -1)[0] == "Lost $12.0B over the last twelve months."
+    assert said(50.0, -1)[0] == "Made a loss in its last fiscal year, but a profit over the last twelve months."
+
+
+def test_table_html_escapes_names_and_keeps_every_period():
+    table = tables.Table(["2025-12-31", "TTM"], [tables.Row("A <b>", [1.0, np.nan], parts=(tables.Row("Part", [1.0, 2.0]),))], [])
+    page = company_page.table_html(table, [None, "https://www.sec.gov/x"])
+    assert "A &lt;b&gt;" in page and "Dec 2025" in page and "TTM" in page
+    assert page.count('type="checkbox"') == 1 and page.count("https://www.sec.gov/x") == 1
+
+
+def test_reports_are_sorted_into_kinds():
+    recent = {
+        "filingDate": ["2026-11-01", "2026-10-20", "2026-10-19", "2026-02-01"], "reportDate": ["2026-09-30", "2026-10-20", "2026-10-19", "2025-12-31"],
+        "form": ["10-Q", "8-K", "8-K", "10-K"], "items": ["", "2.02,9.01", "5.02", ""], "accessionNumber": ["1-1", "1-2", "1-3", "1-4"],
+        "primaryDocument": ["q.htm", "r.htm", "n.htm", "k.htm"],
+    }
+    rows = filings_engine.tidy_reports("X", 7, {"filings": {"recent": recent}})
+    assert [row["kind"] for row in rows] == ["quarterly", "release", "annual"]
+    assert rows[0]["url"] == "https://www.sec.gov/Archives/edgar/data/7/11/q.htm"
+
+
+def test_quarters_of_twelve_and_sixteen_weeks():
+    """PepsiCo's year: 12, 12, 12 and 16 weeks, so its third quarter ends in early September."""
+    rows = []
+    for y, begins, ends in (
+        (2024, "2023-12-31", ("2024-03-23", "2024-06-15", "2024-09-07", "2024-12-28")),
+        (2025, "2024-12-29", ("2025-03-22", "2025-06-14", "2025-09-06", "2025-12-27")),
+        (2026, "2025-12-28", ("2026-03-21", "2026-06-13", "2026-09-05")),
+    ):
+        for tag, parts in (("Revenues", (18, 22, 23, 28)), ("NetIncomeLoss", (2, 3, 3, 4))):
+            start = begins
+            for number, (end, value) in enumerate(zip(ends, parts), 1):
+                out = str((pd.Timestamp(end) + pd.Timedelta(days=30)).date())
+                rows.append((tag, begins, end, out, sum(parts[:number]) * 1e9))
+                if number < 4:
+                    rows.append((tag, start, end, out, value * 1e9))
+                start = str((pd.Timestamp(end) + pd.Timedelta(days=1)).date())
+    periods = statements.build(filed(*rows), TODAY)
+    quarter = tables.pick(periods, statements.QUARTER)
+    assert quarter["periodEnd"].tail(4).tolist() == ["2025-12-27", "2026-03-21", "2026-06-13", "2026-09-05"]
+    assert len(quarter) == 11
+    assert quarter["revenue"].tail(4).tolist() == pytest.approx([28000, 18000, 22000, 23000])
+    assert tables.pick(periods, statements.LATEST)["revenue"].tolist() == pytest.approx([91000])
+
+
+def test_free_cash_flow_uses_the_newest_twelve_months_with_both_parts():
+    periods = pd.DataFrame({
+        "ticker": ["A", "A", "A", "B"], "kind": ["year", "ttm", "quarter", "year"], "periodEnd": ["2025-12-31", "2026-09-30", "2026-09-30", "2025-12-31"],
+        "operatingCash": [100.0, 120.0, 30.0, 50.0], "capitalSpending": [40.0, 45.0, 10.0, np.nan],
+    })
+    assert statements.free_cash_flow(periods).to_dict() == {"A": 75e6}
+
+
+@pytest.mark.parametrize("end, month", [("2026-09-05", "Sep 2026"), ("2025-09-06", "Sep 2025"), ("2026-09-02", "Aug 2026"), ("2026-07-05", "Jun 2026"), ("2026-01-03", "Dec 2025")])
+def test_the_month_a_period_belongs_to(end, month):
+    assert company_page._month(end) == month
+
+
+def test_the_quarter_note_says_when_a_newer_report_is_out():
+    reports = pd.DataFrame({"kind": ["quarterly", "release"], "period": ["2026-09-30", "2026-12-20"]})
+    assert "newest report" in company_page._quarter_note(pd.Timestamp("2026-09-30"), reports)
+    assert "aren't here yet" in company_page._quarter_note(pd.Timestamp("2026-06-30"), reports)
+
+
+EPS, CONTINUING = "EarningsPerShareDiluted", "IncomeLossFromContinuingOperationsPerDilutedShare"
+
+
+def latest(facts, *quoted):
+    return tables.pick(statements.build(facts, TODAY, *quoted), statements.YEAR).iloc[-1]
+
+
+def test_reported_earnings_per_share_win_over_profit_divided_by_shares():
+    # AGNC earned money, but its preferred shareholders took more than that, so holders of common stock lost money.
+    rows = [year(SHARES, y, 100e6) for y in (2024, 2025)]
+    assert latest(company(*rows))["eps"] == pytest.approx(1.32)
+    assert latest(company(*rows, year(EPS, 2024, 0.10), year(EPS, 2025, -0.17)))["eps"] == -0.17
+
+
+def test_fourth_quarter_earnings_per_share_are_the_year_less_nine_months():
+    rows = [year(EPS, 2025, 4.0), nine_months(EPS, 2025, 2.9), *quarters(EPS, 2025, [0.9, 1.0, 1.0])]
+    found = tables.pick(statements.build(company(*rows), TODAY), statements.QUARTER)["eps"].tail(4)
+    assert found.tolist() == pytest.approx([0.9, 1.0, 1.0, 1.1])
+
+
+def test_earnings_per_share_filed_before_a_split_are_adjusted():
+    rows = [year(SHARES, y, n * 1e6) for y, n in ((2022, 100), (2023, 100), (2024, 100))]
+    rows += [year(SHARES, y, 400e6, "2026-02-10") for y in (2023, 2024, 2025)]
+    rows += [year("NetIncomeLoss", y, 800e6) for y in range(2022, 2026)] + [year(EPS, 2022, 8.0), year(EPS, 2025, 2.0)]
+    found = tables.pick(statements.build(filed(*rows), TODAY), statements.YEAR)["eps"]
+    assert found.tolist() == [2] * 4
+
+
+def test_earnings_per_share_in_the_wrong_units_are_not_used():
+    rows = [year(SHARES, 2025, 100e6), year(EPS, 2025, 1320.0)]
+    assert latest(company(*rows))["eps"] == pytest.approx(1.32)
+
+
+def test_a_loss_filed_without_its_minus_sign_stays_a_loss():
+    rows = [year(SHARES, 2025, 100e6), year(EPS, 2025, 1.0), year("NetIncomeLoss", 2025, -100e6), year("Revenues", 2025, 500e6)]
+    assert latest(filed(*rows))["eps"] == pytest.approx(-1)
+
+
+def test_new_shares_and_a_sold_business_are_not_a_split():
+    # Kimberly-Clark: the quoted 5.00 is from the businesses it kept, and a merger nearly doubled the shares.
+    rows = [year(SHARES, 2025, 13.3e6), year(EPS, 2025, 9.9), year(CONTINUING, 2025, 5.02)]
+    assert latest(company(*rows), 5.0, 26.6e6)["eps"] == 9.9
+    assert latest(company(*rows), 5.0, 26.6e6)["epsContinuing"] == 5.02
+
+
+def test_quoted_sales_tell_the_total_from_a_part_of_it():
+    part, total = "SalesRevenueNet", "Revenues"
+    rows = [year(part, y, 700e6) for y in range(2022, 2026)] + [year(total, y, 1000e6) for y in (2024, 2025)]
+    rows += [year("NetIncomeLoss", y, 100e6) for y in range(2022, 2026)]
+    assert latest(filed(*rows))["revenue"] == 700
+    assert latest(filed(*rows), np.nan, np.nan, 1001e6)["revenue"] == 1000
+    assert latest(filed(*rows), np.nan, np.nan, 850e6)["revenue"] == 700  # neither fits, so nothing changes
+
+
+def _yearly_sales(contracts, stated):
+    rows = [year(CONTRACTS, y, v) for y, v in contracts.items()] + [year("Revenues", y, v) for y, v in stated.items()]
+    rows += [year("NetIncomeLoss", y, 100e6) for y in range(2022, 2026)]
+    return tables.pick(statements.build(filed(*rows), TODAY), statements.YEAR)["revenue"].tolist()
+
+
+def test_the_stated_total_comes_before_the_sales_from_contracts():
+    # Pfizer and MercadoLibre state a total with partners' sales or interest in it, for fewer years than the sales from contracts.
+    # In the years before, they had nothing to add and stated only one figure.
+    assert _yearly_sales({y: 700e6 for y in range(2022, 2026)}, {2024: 1000e6, 2025: 1100e6}) == [700, 700, 1000, 1100]
+
+
+def test_a_total_below_its_own_part_or_missing_now_is_a_filing_mistake():
+    contracts = {y: 700e6 for y in range(2022, 2026)}
+    assert _yearly_sales(contracts, {2024: 1000e6, 2025: 600e6}) == [700] * 4
+    assert _yearly_sales(contracts, {2023: 1000e6, 2024: 1000e6}) == [700] * 4
+
+
+def test_earnings_per_share_of_a_new_listing_are_profit_divided_by_shares():
+    first = [(tag, "2026-01-01", "2026-09-30", "2026-11-01", v) for tag, v in (("NetIncomeLoss", -40e6), (EPS, -0.4))]
+    count = [(SHARES, "2026-07-01", "2026-09-30", "2026-11-01", 100e6), year(SHARES, 2025, 10e6)]
+    loss = [year("NetIncomeLoss", y, -100e6) for y in (2024, 2025)] + [nine_months("NetIncomeLoss", 2025, -90e6)]
+    facts = filed(*first, *count, *loss, year(EPS, 2025, -10.0), nine_months(EPS, 2025, -12.0))
+    found = tables.pick(statements.build(facts, TODAY), statements.LATEST)["eps"].iloc[-1]
+    assert found == pytest.approx(-0.5)  # not -10 - 0.4 + 12
+
+
+def test_twelve_months_across_a_sold_business_stay_blank():
+    # Honeywell: nine months of 2025 were restated from 30.6 to 14.7 billion after it split, but the year was not.
+    ytd = [("Revenues", "2026-01-01", "2026-09-30", "2026-10-22", 780e6), ("Revenues", "2025-01-01", "2025-09-30", "2026-10-22", 380e6)]
+    third = [("Revenues", "2026-07-01", "2026-09-30", "2026-10-22", 130e6), ("NetIncomeLoss", "2026-01-01", "2026-09-30", "2026-10-22", 100e6)]
+    third += [("Revenues", f"2026-{a}", f"2026-{b}", "2026-08-01", 325e6) for a, b in QUARTER_ENDS[:2]]
+    periods = statements.build(company(*ytd, *third), TODAY)
+    newest = tables.pick(periods, statements.LATEST).iloc[-1]
+    assert np.isnan(newest["revenue"])
+    assert newest["netIncome"] == pytest.approx(132 + 100 - 88)  # profit was not restated
+    quarter = tables.pick(periods, statements.QUARTER).set_index("periodEnd")["revenue"]
+    assert quarter["2025-12-31"] == pytest.approx(330)  # the year less the nine months as they were reported with it
+
+
+def test_a_small_restatement_keeps_the_twelve_months():
+    ytd = [("Revenues", "2026-01-01", "2026-09-30", "2026-10-22", 800e6), ("Revenues", "2025-01-01", "2025-09-30", "2026-10-22", 760e6)]
+    newest = tables.pick(statements.build(company(*ytd), TODAY), statements.LATEST).iloc[-1]
+    assert newest["revenue"] == pytest.approx(330 + 800)
+
+
+def test_shares_of_one_class_or_before_a_break_give_no_profit_per_share():
+    periods = pd.DataFrame({"kind": ["year"] * 4, "periodEnd": [738000 + 365 * n for n in range(4)], "shares": [4429e6, 4143e6, 368e6, 362e6]})
+    assert statements._other_shares(periods, 340e6).tolist() == [True, True, False, False]  # Sirius XM
+    assert statements._other_shares(periods, 3.4e9).all()  # Shift4: the reports count one class only
+    assert not statements._other_shares(periods.assign(shares=[100e6, 110e6, 90e6, 300e6]), 290e6).any()
+    assert not statements._other_shares(periods, np.nan).iloc[2:].any()
+
+
+def test_a_last_quarter_above_the_nine_months_before_stays_a_quarter_if_the_two_make_the_year():
+    fact = statements.pit.Fact
+    fields = lambda start, end, value: fact(**{**dict.fromkeys(fact._fields), "start": start, "end": end, "val": value})
+    nine, last, year = fields(0, 273, 107.0), fields(274, 365, 306.0), fields(0, 365, 413.0)
+    assert statements.fix_fourth_quarters({"Revenues": [nine, last, year]})["Revenues"] == [nine, last, year]  # Tesla in 2012
+    whole = fields(274, 365, 413.0)
+    assert statements.fix_fourth_quarters({"Revenues": [nine, whole]})["Revenues"] == [nine, whole._replace(start=0)]

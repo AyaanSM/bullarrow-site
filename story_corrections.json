@@ -1,0 +1,239 @@
+[
+ {
+  "id": "2026-12-29-never-a-down-year",
+  "at": "2026-12-29",
+  "words": true,
+  "said": "The title and the first sentence now name what rose and who did it. The numbers are the same.",
+  "title": "We Checked 1,240 US Companies. Only One Grew Sales and Profit Every Year",
+  "text": "It’s O’Reilly, the car parts chain: both rose every year from 2011 to 2025.\n\nFifteen years in a row is a long time to never slip. It covers a pandemic, the fastest price rises in 40 years and a few scares nobody remembers now.\n\nWe took every US company on our site with complete yearly figures from 2010 to 2025 and asked one question: whose sales and profit both rose every single year?\n\nSales alone: 77 made it. Profit as well: one. It isn’t a software giant. It sells brake pads and wiper blades.\n\nO’Reilly’s sales went from $5.4 billion to $17.8 billion, and its profit from $419 million to $2.5 billion, without one step back. This year is on the same path: after nine months, both are ahead of last year.\n\nCostco and AutoZone came close. Each missed on profit just once.",
+  "drawing": {
+   "named": "O’Reilly"
+  }
+ },
+ {
+  "id": "2026-12-30-why-nvidia-fell",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now shows what one share cost, because the old one was hard to understand. It gives the right days for two events: Jensen Huang resigned on November 11 and came back on November 22. The late report of December 4 is new in the chart. No figure was wrong.",
+  "text": "Nvidia earns twice as much as a year ago. But bad news kept coming: fears about the AI boom, a boss who resigned, and questions about its accounting.\n\n## The Profit Kept Growing\nOn November 17, Nvidia reported $65 billion of profit for one quarter, twice as much as a year earlier. Yet its shares have lost 43% since their record on October 6.\n\n## Why a Growing Company Can Get Cheaper\nA share is a bet on future profits. In October, investors paid $30 for each dollar that Nvidia earned in a year. Now they pay about $15. They seem less sure that the profit will last.\n\nThen there is trust. Reuters reported that the SEC, the market’s regulator, was looking into Nvidia’s accounting. That proves nothing wrong. In December, Nvidia said that top managers, Huang among them, hadn’t reported relationships as its rules require, and that its controls were weak. It found no errors in past figures.\n\nNvidia’s next results have two questions to answer. Will the profit last? And can investors trust the people who report it?",
+  "drawing": {
+   "title": "Nvidia’s Shares Fell 43% as Bad News Kept Coming",
+   "unit": "Price of one share, in dollars",
+   "means": "Nvidia earns twice as much as a year ago. But investors paid $30 for each dollar of yearly profit in October, and only about $15 now.",
+   "names": [
+    "Oct. 6: record price",
+    "Nov. 5: AI boom in doubt",
+    "Nov. 12: after CEO Huang quits",
+    "Nov. 20: reports of an SEC check",
+    "Nov. 23: after Huang returns",
+    "Dec. 4: quarterly report is late",
+    "Dec. 30: now"
+   ],
+   "texts": [
+    "$239",
+    "$182",
+    "$166",
+    "$126",
+    "$165",
+    "$139",
+    "$137"
+   ],
+   "sizes": [
+    239.24,
+    181.6,
+    166.19,
+    125.53,
+    165.05,
+    138.8,
+    136.67
+   ],
+   "events": [
+    {
+     "date": "Oct 6",
+     "text": "The shares close at a record"
+    },
+    {
+     "date": "Nov 5",
+     "text": "Chip stocks fall on fears that the AI boom won’t last"
+    },
+    {
+     "date": "Nov 11",
+     "text": "Boss Jensen Huang resigns while the board investigates his conduct"
+    },
+    {
+     "date": "Nov 20",
+     "text": "Reuters: the SEC is looking into Nvidia’s accounting. The shares lose 14% that day"
+    },
+    {
+     "date": "Nov 22",
+     "text": "The board brings Huang back. The shares jump 31% the next day"
+    },
+    {
+     "date": "Dec 4",
+     "text": "Its quarterly report will be late. The shares lose 8% that day"
+    },
+    {
+     "date": "Dec 30",
+     "text": "Newest price"
+    }
+   ],
+   "note": "Closing prices. For Nov 11 and 22, the price at the next close."
+  },
+  "limits": {
+   "title": "What Nobody Can Prove",
+   "text": "Nobody can prove which news cost how much. The dates show what came first."
+  },
+  "sources": [
+   {
+    "name": "Nvidia’s results of November 17, 2026",
+    "link": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000088/q3fy27pr.htm"
+   },
+   {
+    "name": "its report to the SEC on Jensen Huang’s resignation",
+    "link": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvda-20261111.htm"
+   },
+   {
+    "name": "its report to the SEC on his return",
+    "link": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nvda-20261122.htm"
+   },
+   {
+    "name": "its notice of December 4 that its report would be late",
+    "link": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000095/q3fy27nt10-q.htm"
+   },
+   {
+    "name": "closing prices up to December 30, 2026 (Yahoo Finance), and profit per share of the last four reported quarters. The other events are from news reports. We can’t say for certain why a stock moved",
+    "link": ""
+   }
+  ]
+ },
+ {
+  "id": "2026-12-30-is-it-2000-again",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The story now has headings. The facts are the same.",
+  "tickers": [
+   "CSCO",
+   "NVDA"
+  ],
+  "text": "If profits never changed, a buyer of all of Cisco in March 2000 would need 222 years to earn the money back, and a buyer of Nvidia today about 15.\n\n## Is This 2000 Again?\nBack then Cisco was the most valuable company in the world. It made the machines that carry the internet. Nvidia makes the chips behind AI, and its shares have lost 43% since October.\n\nBy this measure, no. Even at its October record, Nvidia cost about 30 years of profit. Cisco itself costs more than Nvidia now: 36.\n\nBut those 15 years only hold if Nvidia keeps earning this much. Cisco didn’t. Customers suddenly ordered less, and in early 2001 it lost more in three months than it had earned in its best year of the boom.\n\n## Right About the Internet, Wrong About the Price\nCisco now earns five times what it did in 2000, and on Wednesday its shares closed at a record. Yet whoever bought at the top waited more than 25 years, until December 2025, to see that price again.\n\nYou can be right about the future and still pay too much for it.",
+  "limits": "One measure can’t say whether prices are too high.",
+  "sources": [
+   {
+    "name": "Cisco’s annual report for the year to July 29, 2000",
+    "link": "https://www.sec.gov/Archives/edgar/data/0000858877/000109581100003692/f65797e10-k.txt"
+   },
+   {
+    "name": "its report for the quarter to April 28, 2001",
+    "link": "https://www.sec.gov/Archives/edgar/data/0000858877/000089161801500994/f73006e10-q.txt"
+   },
+   {
+    "name": "Nvidia’s report for the quarter to October 25, 2026",
+    "link": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000101/nvda-20261025.htm"
+   },
+   {
+    "name": "Cisco’s newest reports to the SEC, and closing prices of March 27, 2000, and December 30, 2026 (Yahoo Finance). Price of one share divided by one year’s profit per share, after tax. For March 2000 we used the business year that ended four months later. With dividends counted, Cisco’s buyers were even sooner, in 2021",
+    "link": ""
+   }
+  ]
+ },
+ {
+  "id": "2026-12-30-fed-minutes",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The story now has headings. The facts are the same.",
+  "text": "The Fed raised interest rates in December, after an increase in September, and almost all of its officials expect that more increases will be needed. One reason is the rush to build AI.\n\n## Why AI Pushes Rates Up\nThat’s in the notes from their meeting, out on December 30. The US central bank’s rate is now 4% to 4.25%. The chart shows where 18 officials expected it to be at the end of 2027.\n\nPrices rose 3.8% in the year to October, and the Fed wants 2%. The officials pointed to energy, and to AI data centers. Building so many of them drives up the prices of technology goods. That helps to keep prices rising, and the Fed answers with higher rates.\n\nAI is also on their list of risks. If investors come to doubt it, the notes say, stock prices and spending could fall.\n\n## What It Means for You\nHigher rates make loans more expensive, for companies and for families.",
+  "drawing": {
+   "title": "Where 18 Officials Expect the Rate at the End of 2027"
+  },
+  "limits": {
+   "title": "What Nobody Knows Yet",
+   "text": "How high rates go is still open, because officials change their minds. In October most of them wanted to leave the rate alone. In December all supported the increase."
+  }
+ },
+ {
+  "id": "2026-12-30-daily-market",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "How Much the Value of Each Company Changed",
+   "unit": "From Monday’s to Wednesday’s close, in billions of dollars",
+   "means": "Google’s owner lost about $100 billion in value. Five companies that sell protection against hackers gained $51 billion together."
+  }
+ },
+ {
+  "id": "2026-12-29-never-a-down-year",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "Each Dot Is One US Company",
+   "unit": "1,240 companies, their sales and profit from 2010 to 2025",
+   "means": "Only O’Reilly raised both its sales and its profit every single year."
+  }
+ },
+ {
+  "id": "2026-12-30-morning",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "Profit for Each Employee",
+   "unit": "One year’s profit divided by the number of employees",
+   "means": "VICI owns casinos but doesn’t run them, so 28 employees are enough. The people inside work for its tenants.",
+   "names": [
+    "VICI",
+    "GLPI, also a landlord",
+    "Nvidia",
+    "Walmart"
+   ]
+  }
+ },
+ {
+  "id": "2026-12-30-midday",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "How Many Companies Went Bankrupt",
+   "unit": "Of every 100 companies, within two years",
+   "means": "A warning from the stock exchange was a bad sign. Yet most of the warned companies didn’t go bankrupt.",
+   "names": [
+    "After a warning",
+    "Without a warning"
+   ]
+  }
+ },
+ {
+  "id": "2026-12-30-fed-minutes",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "unit": "Number of officials. The rate is 4% to 4.25% now",
+   "means": "17 of the 18 officials expect a higher rate than now."
+  }
+ },
+ {
+  "id": "2026-12-31-two-funds-one-loan",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "Which Value Had Moved a Year Later?",
+   "unit": "60 loans that two fund managers valued differently",
+   "means": "Neither side was reliably right. One value of a loan is only one opinion."
+  }
+ },
+ {
+  "id": "2026-12-30-is-it-2000-again",
+  "at": "2026-12-30",
+  "words": true,
+  "said": "The chart now says what it shows and what it means. The figures are the same.",
+  "drawing": {
+   "title": "How Many Years of Profit the Company Costs",
+   "unit": "Share price divided by one year’s profit per share",
+   "means": "For its profit, Nvidia costs far less today than Cisco did in 2000. That only holds if the profit lasts."
+  }
+ }
+]

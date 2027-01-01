@@ -1,0 +1,318 @@
+// Opens the main pages of the finished site in a real browser and presses a button on each. One wrong word in a script once
+// stopped every button of the site while every page still looked right, so cloudflare.yml runs this before it publishes.
+//     node press_buttons.mjs FOLDER      a built site, or the address of one that is already online
+
+import { createRequire } from "node:module";
+import { readFile, stat } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [where] = process.argv.slice(2);
+const KINDS = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+
+let address = where, server;
+if (!/^https?:/.test(where)) {
+    server = http.createServer(async (asked, answer) => { // as Cloudflare does: /charts is charts.html
+        const name = path.join(where, path.normalize(decodeURIComponent(new URL(asked.url, "http://site").pathname)));
+        for (const file of [name, `${name.replace(/\/$/, "")}.html`, path.join(name, "index.html")]) {
+            if (!(await stat(file).catch(() => null))?.isFile()) continue;
+            answer.writeHead(200, { "Content-Type": KINDS[path.extname(file)] || "application/octet-stream" });
+            return answer.end(await readFile(file));
+        }
+        answer.writeHead(404);
+        return answer.end();
+    });
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    address = `http://127.0.0.1:${server.address().port}`;
+}
+
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const words = (page) => page.locator("#page").innerText();
+const changes = async (page, button) => { // after a press the page says something else
+    const before = await words(page);
+    await button.click();
+    await page.waitForFunction((old) => document.querySelector("#page").innerText !== old, before);
+};
+const chart = async (page) => {
+    await page.locator('[data-part="offherd_chart"] canvas').first().waitFor();
+    await page.locator(".tool .story").filter({ hasText: /(rose|fell|hardly moved) .*\./ }).waitFor(); // what the chart shows, in a sentence
+    await page.getByRole("button", { name: /^Compare: / }).filter({ visible: true }).first().click();
+    await page.locator(".menu .found button").first().click();
+    await page.locator(".tool .chips, .tool canvas").first().waitFor();
+    const odd = (await page.locator(".tool").first().innerText()).match(/false|null|undefined|NaN/);
+    if (odd) throw new Error(`The chart says ${odd[0]}`);
+    await page.getByRole("button", { name: /^Compare: / }).filter({ visible: true }).first().click();
+    await page.locator(".menu .chip").first().waitFor(); // the chosen one is on the chart
+    await page.keyboard.press("Escape");
+    for (const name of ["Dark Chart", "Light Chart"]) await page.getByRole("button", { name }).filter({ visible: true }).first().click(); // it turns, and names the way back
+};
+const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
+    const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
+    for (const [name, words] of [["200-Day Average", /its average of the last 200 days/], [/^(P\/E|P\/E of the Index)$/, /P\/E/]]) {
+        await rows.getByRole("button", { name, exact: true }).first().click();
+        await told.filter({ hasText: words }).waitFor();
+    }
+    await rows.locator("input").fill("nasdaq 100");
+    await rows.locator(".sty-found button").first().click();
+    await told.filter({ hasText: /did better|about level/ }).waitFor();
+    await page.locator('.sty-tabs [data-months="120"]').click();
+    await told.filter({ hasText: /did better|about level/ }).waitFor();
+    const odd = (await page.locator(".sty").first().evaluate((box) => box.innerText + box.querySelector(".sty-plot").innerHTML)).match(/\b(null|undefined|NaN)\b/);
+    if (odd) throw new Error(`The story chart says ${odd[0]}`);
+    if (await page.locator("dialog.over").count() || page.url() !== here) throw new Error("A press on the story chart leads away from it");
+};
+const wholeChart = async (page) => { // the square button opens the whole tool, which closes with its button and with Back, and the page is where it was
+    const open = page.getByRole("button", { name: /^(Full Screen|Technical and Fundamental|All Chart Tools)/ }), over = page.locator("dialog.over"), place = () => page.evaluate(() => [Math.round(scrollY), location.href].join());
+    await open.scrollIntoViewIfNeeded();
+    const before = await place();
+    for (const close of [() => over.getByRole("button", { name: "Close the Full Screen" }).click(), () => page.goBack()]) {
+        await open.click();
+        for (const name of [/^Indicators/, /^Compare/]) await over.getByRole("button", { name }).filter({ visible: true }).first().waitFor();
+        await close();
+        await over.waitFor({ state: "detached" });
+        await page.waitForFunction(() => !location.hash);
+        if (await place() !== before) throw new Error(`closes at ${await place()} instead of ${before}`);
+    }
+};
+const shows = (symbol, path) => async (page) => { // the company of the link and no other
+    await page.waitForFunction((wanted) => JSON.parse(document.querySelector('[data-part="offherd_chart"] script')?.textContent || "{}").symbol === wanted && !document.documentElement.hasAttribute("data-waiting"), symbol);
+    if (!new URL(page.url()).pathname.startsWith(path)) throw new Error(`leads to ${page.url()}`);
+};
+const stories = async (page) => { // a press anywhere on a card opens the story's own page at its top, Back leads to the same place, and the question about the visitor's own stock gets an answer
+    const card = page.locator(".cards article").last(), title = await card.locator("h2").innerText(), place = () => page.evaluate(() => scrollY);
+    await card.scrollIntoViewIfNeeded();
+    const before = await place(), list = page.url();
+    await card.locator("figure").click({ force: true }); // the link of the title lies over it
+    await page.waitForURL(/\/stories\/story-/);
+    const shown = await page.locator("article.full h1").innerText();
+    const words = (text) => text.replace(/\d+/g, "#"); // a story about today says how far a share has moved, and that changes between the two pages
+    if (words(shown) !== words(title) || await place() > 0) throw new Error(`"${title}" leads to "${shown}" at ${await place()}`);
+    await page.locator("article h2", { hasNotText: title }).first().waitFor(); // other stories below it
+    await page.goBack();
+    await page.waitForURL(list);
+    await page.waitForFunction((y) => Math.abs(scrollY - y) < 5, before);
+    await page.locator(".first h2 a").click();
+    await page.waitForURL(/\/stories\/story-/);
+    const ask = page.locator("article.full form.mine");
+    if (!await ask.count()) return; // not every story asks
+    await ask.locator("input").fill("AAPL");
+    await ask.locator("button").click();
+    await ask.locator("li", { hasText: "AAPL" }).waitFor();
+};
+const CHECKS = {
+    "/markets": async (page) => {
+        await story(page);
+        await changes(page, page.locator(".st-key-view button").nth(1));
+    },
+    "/screener": (page) => changes(page, page.locator(".st-key-sc_scope button").nth(1)),
+    "/watchlist": async (page) => {
+        await page.locator(".st-key-watch_add input").click();
+        await page.keyboard.type("NVDA", { delay: 30 });
+        await page.locator("[role=listbox] [role=option]").first().waitFor();
+    },
+    "/charts": chart,
+    "/stock/AAPL": async (page) => {
+        await story(page);
+        await page.getByRole("button", { name: /Add a Number/ }).first().click();
+        await page.locator('.st-key-block_key-numbers [data-testid="stPopoverBody"]').first().waitFor();
+        await page.keyboard.press("Escape");
+    },
+    "/in/stock/TCS.NS": async (page) => { // no story in India yet, so the price chart itself
+        await page.locator('[data-part="offherd_chart"] canvas').first().waitFor();
+        await wholeChart(page);
+    },
+    "/top-investors": (page) => changes(page, page.locator(".ti-choose .ti-pills button").nth(2)),
+    "/stories": stories,
+    "/in/stories": stories,
+    "/what-happens-next?part=companies": async (page) => { // a stock that is typed gets its answer on the page, also when the list of stocks comes after the press
+        await page.route(/\/list\.[^/]*\.json/, async (asked) => { await new Promise((done) => setTimeout(done, 1500)); await asked.continue(); });
+        await page.reload({ waitUntil: "load" });
+        await page.locator(".st-key-wn_search input").click();
+        await page.keyboard.type("AAPL", { delay: 30 });
+        await page.locator(".st-key-wn_search button.go").click();
+        await page.locator("[data-answers] :is(.wa, .cr) h3", { hasText: "Apple" }).waitFor();
+    },
+    "/company-worries": async (page) => {
+        if (!(await page.locator('[data-part="offherd_worries"]').count())) return; // built without the private texts
+        await page.locator(".cw-fears [data-fear]").nth(1).click(); // another fear in the large picture
+        await page.locator('.cw-fears [data-fear="1"][aria-pressed="true"]').waitFor();
+        await page.locator(".cw-heat tbody [data-word]").first().waitFor();
+        const past = page.locator('.cw-spans [data-span="1"]');
+        if (await past.count()) { await past.click(); await page.locator(".cw-two .cw-card[data-word]").nth(3).waitFor(); }
+        await page.locator(".cw-ask input").fill("tariffs");
+        await page.keyboard.press("Enter");
+        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
+        await page.reload({ waitUntil: "load" }); // the address of a search, as somebody would send it
+        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
+        await page.goBack(); // one step back, not out of the page
+        await page.locator('.cw-tabs [data-tab=""][aria-current]').waitFor();
+        await page.locator('.cw-tabs [data-tab="companies"]').click();
+        await page.locator(".cw-large [data-company]").first().click();
+        await page.locator(".cw-tiles b").first().waitFor();
+        await page.locator('.cw-kinds button', { hasText: "Rewritten" }).click();
+        await page.locator(".cw-view ins").first().waitFor();
+        await page.locator(".cw-swap").click();
+        const long = page.locator('.cw-kinds button', { hasText: "Five Years" });
+        if (await long.count()) { await long.click(); await page.locator(".cw-from [data-word]").first().waitFor(); }
+        await page.locator('.cw-kinds button', { hasText: "Industry" }).click();
+        await page.locator(".cw-table .cw-me").waitFor();
+        await page.locator(".cw-path button").click();
+        await page.locator('.cw-ways-two [data-tab="rankings"]').click();
+        await page.locator('.cw-table [data-by="3"]').click();
+        await page.locator(".cw-table tbody tr").nth(5).click();
+        await page.locator(".cw-name").waitFor();
+        await page.locator('.cw-tabs [data-tab="scares"]').click();
+        await page.locator(".cw-cloud svg path[data-line]").first().waitFor({ state: "attached" });
+        await page.locator('.cw-tools [name="year"]').selectOption("2008");
+        if (await page.locator(".cw-year").count() !== 1) throw new Error("a chosen year stands alone");
+        await page.locator('.cw-tools [name="year"]').selectOption("");
+        await page.locator(".cw-year").nth(2).locator("summary").click();
+        await page.locator(".cw-year[open] [data-scare]").last().click();
+        await page.locator(".cw-chart").first().waitFor();
+        await page.locator(".cw-next button").first().click();
+        await page.locator(".cw-path button").click();
+        await page.locator('.cw-whose [data-tab="leaders"]').click();
+        await page.locator(".cw-whose [data-tab=leaders][aria-pressed=true]").waitFor();
+        await page.locator("[data-day]").first().click();
+        await page.locator(".cw-scare tbody tr").first().waitFor();
+        await page.locator(".cw-path button").click();
+        await page.locator("[data-day]").first().waitFor();
+        for (const [asked, tab] of [["view=topics", ""], ["word=AI+tools", ""], ["view=companies", "companies"], ["view=rankings", "companies"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"]]) { // links on other pages
+            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
+            await page.locator(`.cw-tabs [data-tab="${tab}"][aria-current]`).waitFor();
+        }
+    },
+    "/private-loans": async (page) => {
+        await page.locator('[data-chart="wave"] svg path').first().waitFor({ state: "attached" });
+        const tab = (name) => page.locator(".pl-tabs a", { hasText: name }).click();
+        await tab("Industries");
+        await page.locator("a.pl-dumb", { hasText: "Software" }).click();
+        await page.locator("h2", { hasText: /^Software: / }).waitFor();
+        await page.locator(".pl-move summary").first().click();
+        await page.locator(".pl-move[open] td").first().waitFor();
+        await tab("Your Funds");
+        await page.locator('[data-quick="OBDC"]').click();
+        await page.locator('[data-less="OBDC"]').click();
+        await page.locator(".pl-badge").waitFor();
+        await tab("Private Equity");
+        await page.locator('[data-chart="equity"] svg rect').first().waitFor({ state: "attached" });
+        await tab("Startups");
+        await page.locator('[data-chart="startups"] svg rect').first().waitFor({ state: "attached" });
+        await tab("Compare a Loan");
+        await page.locator(".pl-find input").fill("petvet");
+        await page.locator(".pl-hits a", { hasText: "PetVet" }).first().click();
+        await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
+        await page.locator(".pl-chart svg path").first().waitFor({ state: "attached" });
+        await page.locator(".pl td a[href*='fund=']").first().click();
+        await page.locator(".pl [data-kind=lo]").click();
+        await page.locator(".pl .pl-tag.lo").first().waitFor();
+        await page.goto(`${page.url().split("?")[0]}?fund=blackstone-private-credit-fund`, { waitUntil: "load" });
+        await page.locator(".pf-ask input").fill("250000");
+        await page.locator('.pf-ask [data-class="S"]').click();
+        await page.locator(".pf-answer", { hasText: "$9,125 a year" }).waitFor();
+        await page.locator('.pf-tabs [data-tab="loans"]').click();
+        await page.locator(".pl .pl-tag.lo").first().waitFor();
+        await page.goBack();
+        await page.goBack();
+        await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
+    },
+    "/share-dilution-risk": async (page) => {
+        if (!(await page.locator('[data-part="offherd_dilution"]').count())) return; // built without the private ratings
+        await page.locator(".dr .list tr[data-t]").first().waitFor();
+        await page.locator(".dr #q").fill("Apple");
+        await page.keyboard.press("Enter");
+        await page.locator(".dr .hd p", { hasText: "AAPL" }).waitFor();
+        await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
+        await page.locator(".dr .hd p", { hasText: "AAPL" }).waitFor();
+        if (page.viewportSize().width >= 900 && (await page.locator(".dr .rt").evaluate((column) => column.clientHeight > innerHeight))) throw new Error("the columns of a company don't scroll");
+        if (page.viewportSize().width < 900) await page.locator(".dr [data-back]").click();
+        await page.locator('.dr [data-g="2"]').click();
+        await page.locator('.dr [data-g="2"][aria-pressed="true"]').waitFor();
+        await page.locator('.dr nav [data-v="cmp"]').click();
+        await page.locator(".dr #cq").fill("TSLA");
+        await page.keyboard.press("Enter");
+        await page.locator(".dr .cmp th", { hasText: "TSLA" }).waitFor();
+        await page.locator('.dr nav [data-v="rec"]').click();
+        await page.locator(".dr .rec svg.cal").waitFor();
+    },
+    "/insights": async (page) => {
+        const cards = await page.locator("a.is-card").count();
+        if (cards < 6) throw new Error(`only ${cards} findings`);
+        await page.locator('.st-key-insights [data-testid="stPopoverButton"]').click();
+        await page.locator(".st-key-insights_menu a", { hasText: "See All Insights" }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator("a.is-card", { hasText: "Industry Sales" }).click();
+        await page.waitForURL("**/industry-sales");
+    },
+    "/in/markets": (page) => changes(page, page.locator(".st-key-view button").nth(1)),
+    "/in/charts": chart,
+    "/charts?symbol=NVDA": shows("NVDA", "/charts"),
+    "/charts?stock=NVDA": shows("NVDA", "/charts"),
+    "/markets?stock=NVDA": shows("NVDA", "/stock/NVDA"),
+    "/in/charts?stock=TCS.NS": shows("TCS.NS", "/in/charts"),
+};
+
+// A value that a script forgot to leave out shows as a word. Charts keep theirs to themselves, so they are asked one by one
+const strayWords = () => {
+    const parts = [document.querySelector("#page"), ...[...document.querySelectorAll('[data-part="offherd_chart"]')].flatMap((box) => [...(box.shadowRoot?.children ?? [])])];
+    return [...new Set(parts.flatMap((part) => part?.innerText?.match(/\b(null|undefined|NaN)\b/g) ?? []))];
+};
+
+async function check(place, press) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), wrong = [];
+    page.setDefaultTimeout(20000);
+    page.on("pageerror", (error) => wrong.push(String(error).split("\n")[0]));
+    await page.addInitScript(() => localStorage.setItem("offherd:terms", '"2026-12-27"'));
+    try {
+        const answer = await page.goto(address + place, { waitUntil: "load" });
+        if (!answer.ok()) throw new Error(`answers ${answer.status()}`);
+        await press(page);
+        const slips = await page.evaluate(strayWords);
+        if (slips.length) throw new Error(`shows ${slips.join(", ")}`);
+    } catch (error) {
+        wrong.push(String(error).split("\n")[0]);
+    }
+    await page.close();
+    console.log(wrong.length ? `::error::${place}: ${[...new Set(wrong)].join("; ")}` : `${place} works`);
+    return wrong.length;
+}
+
+// On phones "What Bosses Are Paid For" was once printed over the icon beside it. No name in the menu may touch another or reach past the edge
+const crowded = () => {
+    const menu = document.querySelector(".st-key-full_menu"), edge = menu.getBoundingClientRect().right;
+    const box = (part) => { const range = document.createRange(); range.selectNodeContents(part); return range.getBoundingClientRect(); };
+    const rows = [...menu.querySelectorAll("a, .menu-group")].filter((row) => row.offsetWidth).map((row) => {
+        const name = row.querySelector("p") ?? row, boxes = [name, row.querySelector(".icon")].filter(Boolean).map(box);
+        return { name: name.textContent.trim(), left: Math.min(...boxes.map((one) => one.left)), right: Math.max(...boxes.map((one) => one.right)), top: Math.min(...boxes.map((one) => one.top)), bottom: Math.max(...boxes.map((one) => one.bottom)) };
+    });
+    if (rows.length < 10) return [`only ${rows.length} names in the menu`];
+    const touch = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    return rows.flatMap((a, at) => [...(a.right > edge + 1 ? [`${a.name} reaches past the edge`] : []), ...rows.slice(at + 1).filter((b) => touch(a, b)).map((b) => `${a.name} lies over ${b.name}`)]);
+};
+
+async function phoneMenu(place) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), wrong = [];
+    page.setDefaultTimeout(20000);
+    await page.addInitScript(() => localStorage.setItem("offherd:terms", '"2026-12-27"'));
+    try {
+        await page.goto(address + place, { waitUntil: "load" });
+        await page.locator('.st-key-all_pages [data-testid="stPopoverButton"]').click();
+        await page.locator(".st-key-full_menu a").first().waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [320, 360, 390, 430]) {
+            await page.setViewportSize({ width, height: 844 });
+            wrong.push(...(await page.evaluate(crowded)).map((one) => `${one} at ${width} px`));
+        }
+    } catch (error) {
+        wrong.push(String(error).split("\n")[0]);
+    }
+    await page.close();
+    console.log(wrong.length ? `::error::menu on phones, ${place}: ${wrong.join("; ")}` : `the menu on phones works, ${place}`);
+    return wrong.length;
+}
+
+const results = await Promise.all([...Object.entries(CHECKS).map(([place, press]) => check(place, press)), phoneMenu("/"), phoneMenu("/in")]);
+await browser.close();
+server?.close();
+process.exit(results.some(Boolean) ? 1 : 0);

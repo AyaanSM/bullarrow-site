@@ -1,0 +1,37 @@
+name: Start what follows the markets
+
+# GitHub skips most scheduled starts: of nine for the US market on 2026-12-25 it made two, and on 2026-12-28 none for India's
+# before it opened. So this small job looks every ten minutes, and whenever something else happens here, and starts what is missing.
+on:
+  schedule: # all week, as the news reporter has no closing time
+    - cron: "3-59/10 * * * *"
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Update company news", "Publish the whole site at Cloudflare", "Update daily closes", "Update price bars"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: market-clock
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pandas
+      - name: Start what is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_REPOSITORY: ${{ vars.DATA_REPOSITORY }}
+          CLOCK_KEY: ${{ secrets.CLOCK_KEY }}
+        run: python market_jobs.py

@@ -1,0 +1,197 @@
+"""How fast a company would have to grow to be worth today's price, and what came of such prices before.
+
+No drawing here. The growth that a price needs comes from stock_case.py, so it is the same as on the company's stock page; this page lets a visitor
+change its three assumptions. It is arithmetic, not a forecast. data/growth_paths.json has 100 real paths for each group of growth_odds.py, and what
+came of past prices. How both were made: docs/growth-odds.md.
+"""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+import growth_odds as odds
+import stock_case as case
+import statement_tables as tables
+import stock_facts as facts
+import tool_data as data
+from statements import LATEST, YEAR
+
+FILE = Path(__file__).resolve().parent / "data" / "growth_paths.json"
+USUAL_FILE = FILE.with_name("usual_pe.csv")
+WANTED, YEARS = round(case.WANTED["us"] * 100), case.YEARS  # what the stock page assumes, and the page's first visit
+STEADY = .15  # a year, for the sentence that says the price in years
+EARLIER = 6  # of its own years drawn before today
+LONG = 60  # years, beyond which a number says nothing
+WAS = {"<5": "had grown sales by less than 5% a year", "5-15": "had grown sales by 5% to 15% a year", "15-30": "had grown sales by 15% to 30% a year", "30+": "had grown sales by 30% or more a year"}
+HOLDS = .01  # a year. Growth nearer to zero than this only asks the profit to hold
+
+
+@st.cache_data
+def paths():
+    return json.loads(FILE.read_text())
+
+
+@st.cache_data
+def usual_pes():
+    return pd.read_csv(USUAL_FILE, index_col="ticker", keep_default_na=False, na_values=[""])["usual"]
+
+
+def _before(periods, column, now):
+    """The company's own past years, oldest first, or nothing where its reports are in another currency or measure something else than today's figure."""
+    years = tables.pick(periods, YEAR).tail(EARLIER) if len(periods) else periods
+    newest = tables.pick(periods, LATEST)[column].dropna() if len(periods) else ()
+    if not len(newest) and len(years):  # the last twelve months are the last full year, which is today's figure then
+        newest, years = years[column].tail(1).dropna(), years.iloc[:-1]
+    if not len(newest) or not now / 1.5 < newest.iloc[-1] * 1e6 < now * 1.5 or years[column].isna().any():
+        return []
+    return [float(value) * 1e6 for value in years[column]]
+
+
+def counted_by(found, row):
+    """(what all shares earn, from the same start as the sums, and whether profit or sales are counted). Where little of the sales is kept, profit can grow by any percentage."""
+    profit = found.base * facts.number(row, "marketCap") / found.price
+    return profit, odds.PROFIT if found.measure == "eps" and profit / float(row["totalRevenue"]) >= odds.LEAST_MARGIN else odds.SALES
+
+
+def _start(ticker, row, final_pe, margin, today):
+    periods = data.load_periods(ticker)
+    found = case.asked(row, periods, data.estimates_of(ticker), final_pe, margin, case.WANTED["us"], today, usual_pes().get(ticker, np.nan))
+    if found is None:
+        return None
+    sales, (profit, what) = float(row["totalRevenue"]), counted_by(found, row)
+    by_profit = what == odds.PROFIT
+    past, counted, expected = found.past, found.counted, found.expected
+    if found.measure == "eps" and not by_profit:  # its sales are counted, so its past and the forecasts beside them are those of sales as well
+        past, counted = next(((row[name], many) for name, many in (("revenueGrowth5y", 5), ("revenueGrowth3y", 3)) if pd.notna(row.get(name))), (np.nan, 0))
+        coming = facts.estimates(data.estimates_of(ticker))
+        ahead, last = [year.sales for year in coming if year.forecast and year.sales > 0], next((year.sales for year in coming if not year.forecast), np.nan)
+        expected = (ahead[-1] / last) ** (1 / len(ahead)) - 1 if ahead and last > 0 else np.nan
+    return {"measure": found.measure, "price": found.price, "base": found.base, "dividend": found.dividend, "margin": found.margin, "usual": found.usual, "past": past, "counted": counted, "expected": expected,
+            "adjusted": found.adjusted, "sales": sales, "profit": profit, "what": what, "thin": found.measure == "eps" and not by_profit,
+            "before": _before(periods, "netIncome" if by_profit else "revenue", profit if by_profit else sales)}
+
+
+@st.cache_data(show_spinner="Working out what each price needs")
+def _starts(files, today):
+    """For every company the counts can speak for, what the sums start from. A table, so that bullarrow.com can send it to a browser."""
+    stocks = data.scan_table()
+    table = stocks[~stocks["sector"].isin(odds.LEFT_OUT) & (stocks["totalRevenue"] >= odds.SIZES[0][1])]
+    final_pe, margins = case.ordinary_pe(stocks, "us"), {sector: case.ordinary_margin(stocks, sector, "us") for sector in table["sector"].dropna().unique()}
+    found = {ticker: _start(ticker, row, final_pe, margins.get(row["sector"], np.nan), pd.Timestamp(today)) for ticker, row in table.iterrows()}
+    return final_pe, pd.DataFrame.from_dict({ticker: one for ticker, one in found.items() if one}, orient="index")
+
+
+def starts():
+    """(the middle P/E of large US companies today, the table of what the sums start from)."""
+    return _starts((data.modified("stocks"), data.modified("estimates"), data.modified("monthly_closes"), USUAL_FILE.stat().st_mtime_ns), str(pd.Timestamp.now().date()))
+
+
+def start_of(ticker):
+    """(the middle P/E, what the sums of one company start from or None, its line of the table), without working out all the others."""
+    stocks = data.scan_table()
+    if ticker not in stocks.index:
+        return None, None, None
+    row = stocks.loc[ticker]
+    final_pe = case.ordinary_pe(stocks, "us")
+    return final_pe, _start(ticker, row, final_pe, case.ordinary_margin(stocks, row["sector"], "us"), pd.Timestamp.now().normalize()), row
+
+
+def needed(one, years, wanted, final_pe):
+    """The yearly growth that turns today's price into wanted a year, dividends included."""
+    return case.needed_growth(one["price"], one["base"], one["dividend"], final_pe, wanted, years)
+
+
+def pe_of(one):
+    """What a buyer pays today for each dollar of the profit that the sums start from."""
+    return one["price"] / one["base"]
+
+
+def years_at(one, growth, wanted, final_pe):
+    """How many years of this growth the price already counts on, or None where they never add up. Zero or less means none at all."""
+    ahead = math.log((1 + growth) / (1 + wanted - one["dividend"]))
+    many = math.log(pe_of(one) / final_pe)
+    return 0 if many <= 0 else many / ahead if ahead > 0 and many / ahead <= LONG else None
+
+
+def _key(what, years, size, past):
+    return f"{what}-{years}-{size}-{past or ''}"
+
+
+def group(what, years, size, past):
+    """The counts of growth_odds.py for one kind of company, with those of shrinking in front."""
+    whole = odds.group(what, years, size)
+    return (whole["past"][past] if past else whole), paths()["below"][_key(what, years, size, past)]
+
+
+def shares(what, years, size, past):
+    """How many of 100 grew at least as fast, for each whole percent from -paths()["low"] on. Faster than the last one counted reads as that one, which is a little too many."""
+    counts, below = group(what, years, size, past)
+    return [odds.share(count, counts["n"]) for count in [*below, *counts["did"]]]
+
+
+def reached(what, years, size, past, growth):
+    """How many of 100 grew at least this fast, between the whole percents that were counted."""
+    return case.share_at(shares(what, years, size, past), -paths()["low"], growth)
+
+
+def past_of(what, years, size, growth):
+    """The key of how fast the company's sales have grown, where that is counted apart. For profit it made no difference."""
+    past = odds.past_of(float(growth)) if what == odds.SALES and pd.notna(growth) else None
+    return past if past in odds.group(what, years, size)["past"] else None
+
+
+def like(what, years, size, past):
+    """Which companies were counted."""
+    return "companies with " + ("more than $10 billion" if past and size in odds.TOP else odds.group_name(what, years, size)) + f" in sales{', which ' + WAS[past] + ',' if past else ''}"
+
+
+def on_stock_page(found, row):
+    """The same count for the stock page and the printed report: (shares, their first percent, which companies, what grew, cases), or None where nothing is counted."""
+    size = odds.size_of(facts.number(row, "totalRevenue"))
+    if size is None or row.get("sector") in odds.LEFT_OUT or not facts.number(row, "marketCap") > 0:
+        return None
+    what = counted_by(found, row)[1]
+    past = past_of(what, YEARS, size, row.get("revenueGrowth3y"))
+    return shares(what, YEARS, size, past), -paths()["low"], like(what, YEARS, size, past), "profit" if what == odds.PROFIT else "sales", group(what, YEARS, size, past)[0]["n"]
+
+
+def middle(what, years, size, past):
+    """The growth that half of those still reporting reached, in whole percent."""
+    counts, below = group(what, years, size, past)
+    every, there = [*below, *counts["did"]], counts["n"] - counts["gone"]
+    return next((at - paths()["low"] for at in range(len(every) - 1, -1, -1) if every[at] >= there / 2), -paths()["low"]) / 100
+
+
+def lines(what, years, size, past):
+    """100 companies, fastest first: (its growth a year or None if it stopped reporting, its size each year after with the start as 100)."""
+    return paths()["paths"][_key(what, years, size, past)]
+
+
+def past_prices(years, growth):
+    """(all groups of past prices by the growth they needed, the place of the one that this growth belongs to)."""
+    groups = paths()["asked"][str(years)]["groups"]
+    return groups, next(at for at, one in enumerate(groups) if one["to"] is None or growth < one["to"])
+
+
+def most_today(stocks):
+    """The ten that need the fastest growth in profit among the 50 most valuable companies, by the rule of the ten past cases: with a steady profit that hasn't just fallen."""
+    final_pe, table = starts()
+    large = table.loc[[ticker for ticker in stocks["marketCap"].sort_values(ascending=False).index if ticker in table.index][:50]]
+    steady = large[(large["measure"] == "eps") & (large["what"] == odds.PROFIT) & np.array([len(before) > 0 and before[-1] <= profit for before, profit in zip(large["before"], large["profit"])])]
+    asked = steady.apply(lambda one: needed(one, YEARS, WANTED / 100, final_pe), axis=1)
+    return steady.loc[asked.sort_values(ascending=False).index[:10]]
+
+
+def named(what, years, size, past, growth):
+    """As growth_odds.named, also for profit, and each row with what the share returned a year and the S&P 500 meanwhile, or None."""
+    if what == odds.SALES:
+        did, fell = odds.named(years, size, past, growth * 100)
+    else:
+        did, fell = paths()["names"][f"{years}-{size}"]
+        did, fell = [row for row in did if row[5] >= growth], [row for row in fell if row[5] < growth]
+    returned = paths()["shares"]
+    return tuple([(*row, returned.get(f"{years}-{row[0]}-{row[1]}")) for row in rows] for rows in (did, fell))
