@@ -357,7 +357,7 @@ async function tool(D, host, root, tabs) {
             a = rows();
         el.innerHTML =
             filters() +
-            '<p class="what"><b>12M Risk</b>: our estimate of how likely the company is to add 25% or more new shares within 12 months. It is not the chance that the price falls.</p>' +
+            '<p class="what"><b>12M Risk</b>: our estimated chance that a company adds 25% or more new shares within 12 months. Not the chance of a falling price.</p>' +
             count(a) +
             (S.mine ? note() : "") +
             `<div class="sc${S.more === "up" || S.more === "down" ? " ud" : ""}" data-more>${table(S.more === "up" || S.more === "down" ? ["n", "p", "dp", "m"] : ["n", "p", "v", "m"], a)}${end()}</div>`;
@@ -528,14 +528,26 @@ async function tool(D, host, root, tabs) {
             .filter((x) => !u.has(x[1]) && u.add(x[1]));
     };
     const CV = (c) => (c.cnt > c.now * 1.01 ? `, ${big(c.cnt)} in its value` : "");
-    const KINDS = (c) =>
-        c.pm
-            ? `: ${Object.entries(c.pm[0])
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 3)
-                  .map(([k, v]) => `${big(v * c.kk)} ${{ awards: "stock awards", convertible: "from notes or preferred stock", notes: "from notes", preferred: "from preferred stock", others: "other" }[k] || k}`)
-                  .join(", ")}`
-            : "";
+    const PAST = (c, usual, better) => {
+        const points = Math.round((c.dp || 0) * 100),
+            size = c.l === 3 && D.test.size[c.a < 5e7 ? 0 : c.a < 2.5e8 ? 1 : c.a < 1e9 ? 2 : 3],
+            cells = [
+                moved(c) &&
+                    (c.wi[0] || c.wi[1] || c.wi[4]
+                        ? ["At Its Last Report", pct(c.pr0), "before what came since"]
+                        : c.bo
+                          ? ["If Bonds Counted", pct(c.pr0), `its ${c.bo === 1 ? "sale" : `${c.bo} sales`} of bonds added no shares`]
+                          : ["Before the Merger of Shares", pct(c.pr0), "at its last report"]),
+                c.dp != null && ["3 Months Ago", pct(c.p - c.dp), points ? `${points > 0 ? "+" : "−"}${Math.abs(points)} points since${whyd(c) ? ", " + whyd(c) : ""}` : "the same"],
+                ["Average", pct(usual), `riskier than ${Math.min(99, Math.round((better / OF) * 100))}% of companies`],
+                size && ["Very High Was Right", `${Math.round(size[4] * 100)} of 100`, size[5] < 100 ? `at this size, but only ${size[5]} cases` : "at companies of this size"],
+            ].filter(Boolean);
+        return `<dl class="past">${cells.map(([name, value, note]) => `<div><dt>${name}</dt><dd><b>${value}</b><small>${note}</small></dd></div>`).join("")}</dl>`;
+    };
+    const KINDS = (c) => {
+        const [most] = c.pm ? Object.entries(c.pm[0]).sort((a, b) => b[1] - a[1]) : [];
+        return most ? `, ${Object.keys(c.pm[0]).length > 1 ? `${big(most[1] * c.kk)} of them` : "all"} ${{ awards: "stock awards", convertible: "from notes or preferred stock", notes: "from notes", preferred: "from preferred stock", others: "other" }[most[0]] || most[0]}` : "";
+    };
     const PL = (c) => {
         const d = c.os,
             n = d && c.px && c.l ? d / c.px : 0;
@@ -565,7 +577,7 @@ async function tool(D, host, root, tabs) {
 ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants and notes, cash, what pushes the chance up or down, and every filing behind it.")}
 <p class="nt">Want to look first? <button class="lk" data-go="${START.example}">Open ${esc(by[START.example].n)}</button>, our example with everything in it.</p>`;
         $(".rt").innerHTML = "";
-        $(".bk b") && ($(".bk b").textContent = c.n);
+        $(".bk b") && ($(".bk b").innerHTML = `${c.t}${c.mg ? "" : ` <i class="dot l${c.l}"></i>${pct(c.p)}`}`);
     }
     async function company() {
         const c = by[S.t];
@@ -637,7 +649,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         ];
         $(".mid").innerHTML =
             `<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt pr" data-print title="Print this company, or save it as a PDF">Print</button></div></div>
- <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "If you own it: after 25% more shares your part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span><span>${moved(c) ? `<em class="nw">${pct(c.pr0)} ${c.wi[0] || c.wi[1] || c.wi[4] ? "at its last report, before what came since" : c.bo ? `if its ${c.bo} sale${c.bo === 1 ? "" : "s"} of bonds counted like shares` : "before its merger of shares"}</em>` : ""}Average ${pct(av)}${c.dp == null ? "" : ` · 3 months ago ${pct(c.p - c.dp)}${Math.round(c.dp * 100) ? ` (now ${c.dp > 0 ? "+" : "−"}${Math.abs(Math.round(c.dp * 100))} points)` : ""}${whyd(c) ? ", " + whyd(c) : ""}`} · Riskier than ${Math.min(99, Math.round((better / OF) * 100))}% of companies${c.l === 3 ? ((z) => ` · Very High was right in ${Math.round(z[4] * 100)} of 100 at companies of this size${z[5] < 100 ? `, but only ${z[5]} were rated so` : ""}`)(D.test.size[c.a < 5e7 ? 0 : c.a < 2.5e8 ? 1 : c.a < 1e9 ? 2 : 3]) : ""}</span></span></div>
+ <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "After 25% more shares an owner's part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span></span></div>${PAST(c, av, better)}
  ${c.mg ? `<div class="warn mg"><b>It finished a merger on ${when(c.mg[0])}</b><span>Someone else controls the company now. Its figures and the ${pct(c.p)} on this page are those of the company before the merger, until its next quarterly report. <a target="_blank" rel="noopener" href="${link(c, c.mg[1])}">Read It ↗</a></span></div>` : ""}${sum(c)}${c.nt ? `<p class="sum">${esc(c.nt)}</p>` : ""}${
      NEW(c).length || c.sp.length || c.uq > 1e6
          ? `<div class="warn"><b>${Q("later", "Latest Financing and Filings")}</b>${c.sp.map((x) => `<span>${when(x[0])}: ${x[1] < 1 ? `${sig(1 / x[1])} shares merged into 1` : `1 share split into ${sig(x[1])}`}. Now about ${big(c.now)} shares.</span>`).join("")}${NEW(
@@ -665,7 +677,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         $(".cht").onpointerleave = () => {
             $(".cht .cur").innerHTML = "";
         };
-        $(".bk b") && ($(".bk b").textContent = c.n);
+        $(".bk b") && ($(".bk b").innerHTML = `${c.t}${c.mg ? "" : ` <i class="dot l${c.l}"></i>${pct(c.p)}`}`);
     }
     const rest = (c) => {
         if (c.av || !(c.g > 1.1)) return "";

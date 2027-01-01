@@ -2422,3 +2422,56 @@ tr:focus-visible {
 .join small {display: block; margin-top: 5px; color: var(--mut);} .join small a {color: inherit;}
 .alone {max-width: 760px; margin: 0 auto; padding: 24px 16px;} .shut .seg {display: none;} .sc .join {margin: 12px;}
 @media (max-width: 640px) {.join > span {flex: 1 1 100%;}}
+.past {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0 0 12px;
+    border: solid var(--line);
+    border-width: 1px 0;
+}
+.past > div {
+    padding: 8px 10px;
+    border-left: 1px solid var(--line);
+}
+.past > div:first-child {
+    border: 0;
+    padding-left: 0;
+}
+.past dt,
+.past small {
+    display: block;
+    color: var(--mut);
+    font-size: 12px;
+    line-height: 1.35;
+}
+.past dd {
+    margin: 0;
+}
+.past b {
+    font-size: 16px;
+}
+@media (max-width: 899px) {
+    .past {
+        grid-auto-flow: row;
+        grid-template-columns: 1fr 1fr;
+    }
+    .past > div:nth-child(odd) {
+        border-left: 0;
+        padding-left: 0;
+    }
+    .past > div:nth-child(n + 3) {
+        border-top: 1px solid var(--line);
+    }
+}
+@media (max-width: 899px) {
+    .top {
+        padding-top: 2px;
+    }
+    .cnt {
+        padding-block: 2px;
+    }
+    .bk b .dot {
+        margin: 0 4px 0 8px;
+    }
+}
