@@ -115,6 +115,32 @@ def six(name, periods, compared, sure, ahead, moat, flags, changes, good, risky,
     return out
 
 
+def abroad(asked, years, sign, currency, grew):
+    """The six answers with those from the yearly figures of a foreign company, whose reports no other part of the page can read.
+
+    years holds its whole years, oldest first, with end, sales and netIncome. grew is False where prices rise so fast that growth says little.
+    """
+    if not len(years):
+        return asked
+    now, before = years.iloc[-1], years.iloc[-2] if len(years) > 1 and 350 < (years["end"].iloc[-1] - years["end"].iloc[-2]).days < 380 else None
+    when = f"In the year to {now['end'] - pd.Timedelta(days=5):%B %Y}, in {currency}."
+    kept = business(pd.DataFrame([{"kind": YEAR, "periodEnd": now["end"], "revenue": now["sales"], "netIncome": now["netIncome"]}]), sign)
+    if not kept and pd.notna(now["netIncome"]):  # a bank's report often has no line for all its sales
+        kept = f"It made a {'loss' if now['netIncome'] < 0 else 'profit'} in its last year."
+    out = []
+    for one in asked:
+        if one.question == "Does It Make Money?" and kept:
+            one = one._replace(short=kept, text=when)
+        elif one.question == "What Changed Lately?" and grew and before is not None and before["sales"] > 0 and now["sales"] > 0:
+            change = now["sales"] / before["sales"] - 1
+            moved = "about unchanged" if abs(change) < NEAR_NOTHING else f"{'up' if change > 0 else 'down'} {case.percent(abs(change))}"
+            one = one._replace(short=f"Sales {moved} in its last year", text=when)
+        elif one.question == "Are There Red Flags?" and one.short == "Not checked":
+            one = one._replace(text="Our checks can't read its reports yet.")
+        out.append(one)
+    return out
+
+
 def compared_with(lead, others="competitors"):
     """What The One Thing to Know held the P/E against: rivals, past or nothing. The answer about the price leaves that out."""
     if lead is None or lead.block != "peers":

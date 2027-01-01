@@ -425,10 +425,10 @@ def _asks(asks, row, periods):
         note = f"{written(ends[0][0])} if the P/E ends at {ends[0][1]:.0f}, {written(ends[1][0])} if it ends at {ends[1][1]:.0f}."
     else:
         note = f"If the P/E ends at {asks.final_pe:.0f}{'' if eps else f' and it keeps {case.percent(asks.margin)} of sales as profit'}."
-    found = case.how_many(case_view.history(), asks, facts.number(row, "totalRevenue"))
+    found = case_view.how_many(asks, row, "")
     if found and high > .005:
-        many = [round(case.share_at(found[0], case_view.history()["from"], rate)) for rate in ((low, high) if case.percent(low) != case.percent(high) else (high,)) if rate > .005]
-        note += f" Of 100 {'large ' if found[2] else ''}companies, {' and '.join(map(str, many))} did that."
+        many = [round(case.share_at(found[0], found[1], rate)) for rate in ((low, high) if case.percent(low) != case.percent(high) else (high,)) if rate > .005]
+        note += f" Of 100 {found[2]}, {' and '.join(map(str, many))} did that."
     return _part(title, f'<p>For a buyer to earn {asks.wanted:.0%} a year for {["no", "one", "two", "three", "four", "five"][case.YEARS] if case.YEARS < 6 else case.YEARS} years, {said}</p><div class="rp-asked">{lines}</div><p class="rp-soft">{note}</p>')
 
 

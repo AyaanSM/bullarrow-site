@@ -135,17 +135,19 @@ const CHECKS = {
     },
     "/company-worries": async (page) => {
         if (!(await page.locator('[data-part="offherd_worries"]').count())) return; // built without the private texts
-        await page.locator('.cw-tabs [data-tab="topics"]').click();
+        await page.locator(".cw-fears [data-fear]").nth(1).click(); // another fear in the large picture
+        await page.locator('.cw-fears [data-fear="1"][aria-pressed="true"]').waitFor();
+        await page.locator(".cw-heat tbody [data-word]").first().waitFor();
         const past = page.locator('.cw-spans [data-span="1"]');
-        if (await past.count()) { await past.click(); await page.locator(".cw-two .cw-row").nth(3).waitFor(); }
+        if (await past.count()) { await past.click(); await page.locator(".cw-two .cw-card[data-word]").nth(3).waitFor(); }
         await page.locator(".cw-ask input").fill("tariffs");
         await page.keyboard.press("Enter");
         await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
         await page.reload({ waitUntil: "load" }); // the address of a search, as somebody would send it
         await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
         await page.goBack(); // one step back, not out of the page
-        await page.locator('.cw-tabs [data-tab="topics"][aria-current]').waitFor();
-        await page.locator('.cw-tabs [data-tab=""]').click();
+        await page.locator('.cw-tabs [data-tab=""][aria-current]').waitFor();
+        await page.locator('.cw-tabs [data-tab="companies"]').click();
         await page.locator(".cw-large [data-company]").first().click();
         await page.locator(".cw-tiles b").first().waitFor();
         await page.locator('.cw-kinds button', { hasText: "Rewritten" }).click();
@@ -156,23 +158,48 @@ const CHECKS = {
         await page.locator('.cw-kinds button', { hasText: "Industry" }).click();
         await page.locator(".cw-table .cw-me").waitFor();
         await page.locator(".cw-path button").click();
-        await page.locator('.cw-tabs [data-tab="rankings"]').click();
+        await page.locator('.cw-ways-two [data-tab="rankings"]').click();
         await page.locator('.cw-table [data-by="3"]').click();
         await page.locator(".cw-table tbody tr").nth(5).click();
         await page.locator(".cw-name").waitFor();
         await page.locator('.cw-tabs [data-tab="scares"]').click();
+        await page.locator(".cw-cloud svg path[data-line]").first().waitFor({ state: "attached" });
+        await page.locator('.cw-tools [name="year"]').selectOption("2008");
+        if (await page.locator(".cw-year").count() !== 1) throw new Error("a chosen year stands alone");
+        await page.locator('.cw-tools [name="year"]').selectOption("");
+        await page.locator(".cw-year").nth(2).locator("summary").click();
+        await page.locator(".cw-year[open] [data-scare]").last().click();
+        await page.locator(".cw-chart").first().waitFor();
+        await page.locator(".cw-next button").first().click();
+        await page.locator(".cw-path button").click();
         await page.locator('.cw-whose [data-tab="leaders"]').click();
         await page.locator(".cw-whose [data-tab=leaders][aria-pressed=true]").waitFor();
         await page.locator("[data-day]").first().click();
         await page.locator(".cw-scare tbody tr").first().waitFor();
         await page.locator(".cw-path button").click();
         await page.locator("[data-day]").first().waitFor();
-        for (const [asked, tab] of [["view=topics", "topics"], ["word=AI+tools", "topics"], ["view=rankings", "rankings"]]) { // links on other pages
+        for (const [asked, tab] of [["view=topics", ""], ["word=AI+tools", ""], ["view=companies", "companies"], ["view=rankings", "companies"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"]]) { // links on other pages
             await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
             await page.locator(`.cw-tabs [data-tab="${tab}"][aria-current]`).waitFor();
         }
     },
     "/private-loans": async (page) => {
+        await page.locator('[data-chart="wave"] svg path').first().waitFor({ state: "attached" });
+        const tab = (name) => page.locator(".pl-tabs a", { hasText: name }).click();
+        await tab("Industries");
+        await page.locator("a.pl-dumb", { hasText: "Software" }).click();
+        await page.locator("h2", { hasText: /^Software: / }).waitFor();
+        await page.locator(".pl-move summary").first().click();
+        await page.locator(".pl-move[open] td").first().waitFor();
+        await tab("Your Funds");
+        await page.locator('[data-quick="OBDC"]').click();
+        await page.locator('[data-less="OBDC"]').click();
+        await page.locator(".pl-badge").waitFor();
+        await tab("Private Equity");
+        await page.locator('[data-chart="equity"] svg rect').first().waitFor({ state: "attached" });
+        await tab("Startups");
+        await page.locator('[data-chart="startups"] svg rect').first().waitFor({ state: "attached" });
+        await tab("Compare a Loan");
         await page.locator(".pl-find input").fill("petvet");
         await page.locator(".pl-hits a", { hasText: "PetVet" }).first().click();
         await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
@@ -180,11 +207,20 @@ const CHECKS = {
         await page.locator(".pl td a[href*='fund=']").first().click();
         await page.locator(".pl [data-kind=lo]").click();
         await page.locator(".pl .pl-tag.lo").first().waitFor();
+        await page.goto(`${page.url().split("?")[0]}?fund=blackstone-private-credit-fund`, { waitUntil: "load" });
+        await page.locator(".pf-ask input").fill("250000");
+        await page.locator('.pf-ask [data-class="S"]').click();
+        await page.locator(".pf-answer", { hasText: "$9,125 a year" }).waitFor();
+        await page.locator('.pf-tabs [data-tab="loans"]').click();
+        await page.locator(".pl .pl-tag.lo").first().waitFor();
+        await page.goBack();
         await page.goBack();
         await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
     },
     "/new-share-risk": async (page) => {
         if (!(await page.locator('[data-part="offherd_new_shares"]').count())) return; // built without the private ratings
+        await page.locator(".ns-first .ns-case, .ns-row[data-company]").first().waitFor(); // the riskiest companies come first
+        await page.locator('.ns-tabs [data-tab="one"]').click();
         await page.locator(".ns-ask input").fill("Apple");
         await page.keyboard.press("Enter");
         await page.locator(".ns-name", { hasText: "AAPL" }).waitFor();
@@ -200,6 +236,15 @@ const CHECKS = {
         await page.locator('.ns-tabs [data-tab="list"]').click();
         await page.locator('.ns-pills [data-kind="high"]').click();
         await page.locator('.ns-pills [data-kind="high"][aria-pressed="true"]').waitFor();
+    },
+    "/insights": async (page) => {
+        const cards = await page.locator("a.is-card").count();
+        if (cards < 6) throw new Error(`only ${cards} findings`);
+        await page.locator('.st-key-insights [data-testid="stPopoverButton"]').click();
+        await page.locator(".st-key-insights_menu a", { hasText: "See All Insights" }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator("a.is-card", { hasText: "Industry Sales" }).click();
+        await page.waitForURL("**/industry-sales");
     },
     "/in/markets": (page) => changes(page, page.locator(".st-key-view button").nth(1)),
     "/in/charts": chart,

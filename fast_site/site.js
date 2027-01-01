@@ -702,7 +702,7 @@ function startMenus() {
     addEventListener("pageshow", () => close()); // Back can bring a page as it was left, with its menu open
 }
 
-/** Admins also find their own pages under Insights. The server names these, and to nobody else. It is asked once, when the menu first opens. */
+/** Admins also find their own pages at the end of Insights. The server names these, and to nobody else. It is asked once, when the menu first opens. */
 function startAdminPages() {
     if (!document.cookie.includes("offherd_signed_in=1") || !$(".st-key-insights")) return;
     let asked = false;
@@ -710,18 +710,57 @@ function startAdminPages() {
         if (asked || !target.closest(':is(.st-key-insights, .st-key-all_pages) [data-testid="stPopoverButton"]')) return;
         asked = true;
         const pages = await fetch("/admin/pages").then((answer) => (answer.ok ? answer.json() : [])).catch(() => []);
-        for (const title of all(".st-key-top_bar .menu-group.deep")) {
-            const list = title.closest('[data-testid="stVerticalBlock"]'), row = $("a", list).closest('[data-testid="stElementContainer"]');
-            list.append(...pages.map(({ name, link, icon }) => {
-                const made = row.cloneNode(true), words = $("p", made), about = document.createElement("span");
-                $("a", made).href = link;
-                $(".icon", made).textContent = icon;
-                Object.assign(about, { className: "gray", textContent: "Only admins see this" });
-                words.replaceChildren(name, ...(title.closest(".st-key-insights") ? [" ", about] : []));
-                return made;
-            }));
-        }
+        if (!pages.length) return;
+        const menu = $(".st-key-insights_menu"), group = menu.lastElementChild.cloneNode(true), title = $(".menu-group", group), list = title.closest('[data-testid="stVerticalBlock"]');
+        const row = $("a", list).closest('[data-testid="stElementContainer"]');
+        title.textContent = "Only Admins See These";
+        const rows = (bare) => pages.map(({ name, link, icon }) => {
+            const made = row.cloneNode(true), sign = document.createElement("span");
+            $("a", made).href = link;
+            $("a", made).removeAttribute("aria-current");
+            $("p", made).textContent = name;
+            Object.assign(sign, { className: "icon", textContent: icon, ariaHidden: "true" });
+            if (bare) $("a", made).prepend(sign);
+            return made;
+        });
+        const phone = group.cloneNode(true), fill = (box, bare) => $(".menu-group", box).closest('[data-testid="stVerticalBlock"]').replaceChildren($(".menu-group", box).closest('[data-testid="stElementContainer"]'), ...rows(bare));
+        fill(group, false);
+        fill(phone, true);
+        group.classList.add("admins");
+        menu.append(group);
+        $(".st-key-full_menu")?.append(phone);
     });
+}
+
+/** The circle at the right end of the bar, for whoever is signed in: their page, their stocks and the way out. */
+function startAccountMenu() {
+    const link = $(".st-key-account a");
+    if (!document.cookie.includes("offherd_signed_in=1")) return sessionStorage.removeItem("offherd-letter");
+    if (!link || !account) return;
+    const made = (kind, settings, ...inside) => { const one = Object.assign(document.createElement(kind), settings); one.append(...inside); return one; };
+    const sign = (name) => made("span", { className: "icon", textContent: name, ariaHidden: "true" });
+    const button = made("button", { type: "button", className: "me-button", ariaLabel: "Your account" }), box = made("div", { hidden: true });
+    const show = (letter) => button.replaceChildren(letter ? made("b", { textContent: letter }) : sign("person"));
+    const out = made("button", { type: "button" }, sign("arrow_back"), "Sign Out");
+    button.dataset.testid = "stPopoverButton";
+    button.setAttribute("aria-expanded", "false");
+    box.dataset.testid = "stPopoverBody";
+    box.append(made("div", { className: "me-list" }, made("a", { href: link.href }, sign("person"), "Your Account"), made("a", { href: `${site.base}/portfolio` }, sign("pie_chart"), "My Stocks"), out));
+    out.addEventListener("click", async () => {
+        out.disabled = true;
+        await (await account).leave().catch(console.error); // takes what is safe in the account off this browser
+        const answer = await fetch(`${site.root}/sign-out`, { method: "POST" }).catch(() => null);
+        sessionStorage.removeItem("offherd-letter");
+        location.href = answer?.ok ? (await answer.json()).to : link.href; // the account page says what went wrong
+    });
+    show(sessionStorage.getItem("offherd-letter"));
+    const menu = made("div", { className: "stPopover" }, button, box);
+    menu.dataset.testid = "stPopover";
+    link.replaceWith(menu);
+    if (!sessionStorage.getItem("offherd-letter")) fetch(`${site.root}/account/me`).then((answer) => (answer.ok ? answer.json() : null)).then((me) => {
+        const letter = [...(me?.name || me?.email || "").trim()][0]?.toUpperCase();
+        if (letter) { sessionStorage.setItem("offherd-letter", letter); show(letter); }
+    }).catch(console.error);
 }
 
 function startTabs(from = document) {
@@ -771,6 +810,7 @@ addEventListener("pageshow", (event) => { if (event.persisted && site.lists && d
 startMenus();
 if (site.follow) startPeeks();
 startAdminPages();
+startAccountMenu();
 startTabs();
 followScroll();
 startCountry();
@@ -786,7 +826,7 @@ if (account) {
     addEventListener("pageshow", (event) => { if (event.persisted) look(); });
 }
 if (MEMBER) for (const link of document.querySelectorAll(":is(.st-key-top_bar, .st-key-bottom_bar) a")) if (link.textContent.trim().endsWith("My Stocks")) link.href = `${site.base}/portfolio`;
-if (document.cookie.includes("offherd_signed_in=1")) for (const [place, words] of [["account", "Account"], ["account_in_menu", "Your Account"]]) { const label = $(`.st-key-${place} a p`); if (label) label.textContent = words; }
+if (document.cookie.includes("offherd_signed_in=1")) { const label = $(".st-key-account_in_menu a p"); if (label) label.textContent = "Your Account"; }
 if (window.offherdPage) Promise.all([import(site.page), inTime]).then(([page]) => { drawn = page; return page.default({ drawChart, load, whenNear, failed, startTabs, startLists, follow, openFound, keepLists, did, pricesNow, pricesOf }); }).catch(console.error);
 else {
     startHome();

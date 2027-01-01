@@ -19,6 +19,12 @@ DRAWN = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def still_2026(monkeypatch):
+    """The made-up days are in 2026, and a date of another year is shown with its year."""
+    monkeypatch.setattr(countries, "this_year", lambda country: 2026)
+
+
 def told(title, at, by="day", kind="move", drawing=LINE, text="It fell.", key="", day=None, ticker="KO", **more):
     at = pd.Timestamp(at)
     return json.loads(json.dumps(story_record.entry(Story(kind, "Big Move", title, text, ticker, drawing), "us", at.timestamp(), pd.Timestamp(day or at), by, key=key or title, **more)))

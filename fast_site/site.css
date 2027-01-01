@@ -296,15 +296,19 @@ a[data-peer]:has(> .logo), span[data-logo] {display: inline-flex; align-items: c
 @media (prefers-reduced-motion: reduce) {.lit-up, .lit-down {animation-timing-function: steps(1);}}
 .tone-up {color: var(--c-up);} .tone-down {color: var(--p-cf2b2b);} .tone-flat {color: var(--c-ink);}
 
-/* Light or dark: a moon or a sun below Account, and below Menu on a phone. Its name is there for screen readers */
+/* Light or dark: a moon or a sun before Account, and below Menu on a phone. Its name is there for screen readers */
 .look-button {display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--c-ink);}
 .look-button:hover {background: var(--c-panel);}
 .look-button p {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
 .look-button .icon {font-size: 1.35rem;}
 @media (min-width: 1241px) {
-  .st-key-top_bar > .st-key-site_look {position: absolute; top: var(--row); right: max(2.5rem, var(--side-right)); height: var(--links);}
-  .look-button {width: 2.5rem; height: 2.2rem;}
-  :root[data-scrolled]:not(:has(.st-key-top_bar :is(.st-key-more, .st-key-insights) [aria-expanded="true"], .st-key-main_pages a:focus-visible)) .st-key-top_bar > .st-key-site_look {opacity: 0; visibility: hidden;}
+  .look-button {width: 2.25rem; height: 2.25rem;}
+  .st-key-top_bar > .st-key-site_look {margin: 0 calc(.35rem - clamp(.6rem, 1.2vw, 1.4rem));}
+}
+/* On small laptops Home's one row is full, so there it stands on the page, right below the bar */
+@media (min-width: 1241px) and (max-width: 1359px) {
+  :root:has(.st-key-landing) .st-key-top_bar > .st-key-site_look {position: absolute; top: calc(100% + .4rem); right: var(--bar-side); height: auto; margin: 0;}
+  :root[data-scrolled]:has(.st-key-landing) .st-key-top_bar > .st-key-site_look {opacity: 0; visibility: hidden;}
 }
 @media (min-width: 641px) and (max-width: 1240px) {.st-key-top_bar > .st-key-site_look {order: 4;}}
 @media (max-width: 640px) {
@@ -315,10 +319,19 @@ a[data-peer]:has(> .logo), span[data-logo] {display: inline-flex; align-items: c
   :root:has(.st-key-landing) .st-key-top_bar :is(.st-key-country, :has(> .st-key-country)) {width: 3.5rem !important; min-width: 0; margin-right: 0;}
   :root:has(.st-key-landing) .st-key-country :is(select, input) {color: transparent !important;} :root:has(.st-key-landing) .st-key-country option {color: var(--c-ink);}
 }
-/* On a computer, Home's bar has one row too, so there it stands on the page, right below the bar */
-@media (min-width: 1241px) {
-  :root:has(.st-key-landing) .st-key-top_bar > .st-key-site_look {top: calc(100% + .4rem);}
-  :root[data-scrolled]:has(.st-key-landing) .st-key-top_bar > .st-key-site_look {opacity: 0; visibility: hidden;}
+/* On the smallest phones that row was too long, so Menu, and Close with it, fell below the bar */
+@media (max-width: 350px) {
+  :root:has(.st-key-landing) .st-key-top_bar :is(.st-key-country, :has(> .st-key-country)) {width: 3.1rem !important;}
+  :root:has(.st-key-landing) .st-key-top_bar > .st-key-site_look, :root:has(.st-key-landing) .look-button {width: 2.25rem;}
+  :root:has(.st-key-landing) .st-key-logo a::before {width: 84px;}
 }
+/* The list of Insights is as wide as a page, so it stands in the middle of the window and not under its name */
+.stPopover > [data-testid="stPopoverBody"]:has(.st-key-insights_menu) {position: fixed; top: calc(var(--bar-full) + .4rem); left: 50%; right: auto; box-sizing: border-box; width: min(69.5rem, 100vw - 2.5rem); max-width: none; max-height: calc(100vh - var(--bar-full) - 1.5rem); padding: 1.3rem 1.75rem 1.1rem; transform: translateX(-50%);}
+/* Whoever is signed in sees a circle with the first letter of their name, which opens a short list. site.js makes both */
+:root[data-account] .st-key-account :is(a:not(.me-list a), .me-button) {display: grid; place-items: center; box-sizing: border-box; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--c-accent); cursor: pointer;}
+:root[data-account] .st-key-account a p {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
+.st-key-insights_menu > .admins {flex: 1 1 100%;} .st-key-insights_menu > .admins > div {grid-template-columns: repeat(4, minmax(0, 1fr)) !important; column-gap: 1.75rem;} .st-key-insights_menu > .admins .menu-group {margin-bottom: 0;} .st-key-insights_menu > .admins [data-testid="stElementContainer"]:has(.menu-group) {grid-column: 1 / -1;}
+.me-button :is(b, .icon) {margin: 0 !important; color: var(--c-on-accent); font-size: 1rem; font-weight: 600; line-height: 1;} .me-button .icon {font-size: 1.35rem; font-weight: 400;} .me-button:focus-visible {outline: 2px solid var(--c-accent); outline-offset: 2px;}
+.me-list {display: grid; width: 13.5rem;} [data-testid="stPopoverBody"]:has(.me-list) {padding: .6rem;} :root .st-key-account .me-list > * {display: flex; align-items: center; gap: .7rem; min-height: 2.5rem; padding: 0 .6rem; border: 0; border-radius: 10px; background: none; color: var(--c-ink); font: inherit; font-size: var(--bar-text); font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;} :root .st-key-account .me-list > :hover {background: var(--c-panel);} .me-list .icon {font-size: 1.25rem;} :root .st-key-account .me-list button {position: relative; margin-top: .8rem;} .me-list button::before {content: ""; position: absolute; inset: -.4rem 0 auto; border-top: 1px solid var(--c-line);}
 /* Drawings inside an image can't read the page's colors. This turns their grays around and keeps green green and red red */
 :root[data-look=dark] main img[src^="data:image/svg"]:not(.bk-pic img, .rp-box img) {filter: invert(1) hue-rotate(180deg);}

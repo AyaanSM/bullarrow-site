@@ -13,6 +13,7 @@ import streamlit as st
 
 import filed_history as history
 import members
+import money_names
 import statement_sheets as statements
 import table_files
 import trend
@@ -189,12 +190,13 @@ def beyond(name, rows, groups, years):
         found = [(now[key] / then[key] - 1, words, now[key]) for words, key in costs.items() if then[key] > 0 and now[key] >= LARGE * now["sales"] and now[key] / then[key] - 1 >= sales + OUTGREW]
         if found:
             grown, words, spent = max(found)
-            out.append(f"Its {words} rose {grown:.0%} to {money(spent)}, while sales {'stayed about the same' if abs(sales) < .005 else f'{'rose' if sales > 0 else 'fell'} {abs(sales):.0%}'}.")
+            out.append(f"Its {words} {f'rose {grown:.0%}' if grown >= 0 else f'fell only {-grown:.0%}'} to {money(spent)}, while sales {'stayed about the same' if abs(sales) < .005 else f'{'rose' if sales > 0 else 'fell'} {abs(sales):.0%}'}.")
     return " ".join(out)
 
 
+BY_QUARTER = '<label><input type="radio" name="fs-kind-{0}" class="fs-by-quarter">Quarterly</label>'
 CHOICES = """<div class="fs-pick"><div class="co-groups" role="radiogroup" aria-label="Period">
-<label><input type="radio" name="fs-kind-{0}" class="fs-by-year" checked>Yearly</label><label><input type="radio" name="fs-kind-{0}" class="fs-by-quarter">Quarterly</label></div>
+<label><input type="radio" name="fs-kind-{0}" class="fs-by-year" checked>Yearly</label>{2}</div>
 <div class="co-groups"><label title="Without what later reports corrected or restated"><input type="checkbox" class="fs-by-first"><span>As </span>First Reported</label></div>{1}</div>"""
 
 
@@ -236,16 +238,18 @@ def _in_words(amount):
     return f"${number.removesuffix('.0')} {word}"
 
 
-def draw_answer(ready, cards, changed=""):
-    """What a beginner needs, above the tables: a sentence, a line where a changed estimate moved the profit, and small bars over the years."""
+def draw_answer(ready, cards, changed="", currency=money_names.DOLLARS):
+    """What a beginner needs, above the tables: a sentence, a line where a changed estimate moved the profit, and small bars over the years. Where prices rise fast, the change of the profit is left out."""
     rows, groups = statements.sheet({**ready, (history.QUARTER, False): ready[history.QUARTER, False].iloc[:0]}, INCOME, history.YEAR, 4)  # the last whole year, as in the bars
     newer = statements.last_twelve_months(ready) is not None  # the first tab then starts with a newer sentence, and with this one otherwise
-    text = " ".join(filter(None, (says(INCOME, rows, groups) if newer else "", why(rows, groups))))
+    text = " ".join(filter(None, (says(INCOME, rows, groups) if newer else "", why(rows, groups) if currency not in money_names.FAST_PRICES else "")))
+    text = money_names.in_money(text, currency)
     st.html((f'<p class="fs-says">{html.escape(text)}</p>' if text else "") + changed + cards)
 
 
-def draw_sheet(anchor, ready, ticker):
-    """One tab. ready comes from statement_sheets.prepare(). Gives its terms and their meanings."""
+def draw_sheet(anchor, ready, ticker, currency=money_names.DOLLARS, each=""):
+    """One tab. ready comes from statement_sheets.prepare(). Gives its terms and their meanings. each is what to know about the figures for one share, where that differs."""
+    said, quarterly = (lambda text: money_names.in_money(text, currency)), len(ready[history.QUARTER, False]) > 0
     name = ANCHORS[anchor]
     out, notes, meant = "", "", {}
     for kind, count in SHOWN.items():
@@ -256,15 +260,15 @@ def draw_sheet(anchor, ready, ticker):
         then, firsts = statements.sheet(ready, name, kind, count, first=True)
         before = _beside(rows, groups, then, firsts)
         sentence = says(name, rows, groups)
-        out += f'<p class="fs-head fs-{kind}">{html.escape(sentence)}</p>' if sentence else ""
-        out += f'<p class="fs-more fs-{kind}">{html.escape(more)}</p>' if (more := beyond(name, rows, groups, ready[history.YEAR, False])) else ""
+        out += f'<p class="fs-head fs-{kind}">{html.escape(said(sentence))}</p>' if sentence else ""
+        out += f'<p class="fs-more fs-{kind}">{html.escape(said(more))}</p>' if (more := beyond(name, rows, groups, ready[history.YEAR, False])) else ""
         out += table_html(rows, groups, kind, before)
         notes += f'<p class="co-note fs-{kind}">{html.escape("Not stated in its reports, or not readable: " + ", ".join(missing) + ".")}</p>' if missing else ""
         changed = any(not _same(now, old) for group, first in zip(groups, before) for line, was in zip(group.lines, first.lines) for now, old in zip(line.values, was.values))
         notes += f'<div class="fs-{kind}"><p class="co-note fs-first">{"Shaded figures were changed or added by a later report. These are what the company said first, or n/a where we didn't find the figure in its first report." if changed else "No later report changed any of these figures."}</p></div>'
         meant |= {line.label: line.about for group in groups for line in group.lines}
-    st.html(f'<div class="fs-sheet">{CHOICES.format(anchor, "".join(table_files.button(ticker, f"{anchor}-{kind}", f"fs-{kind}") for kind in SHOWN))}<p class="co-note">In millions of dollars, except per share. Press a month to open its report<span class="fs-tap"> and a name to see what it means</span>.</p>{out}'
-            f'<p class="co-note">Parentheses mark costs, money paid out and losses. Italic figures are worked out by us from what the company stated, such as a fourth quarter from the year less nine months. A dotted line marks what a later report changed.{" Growth is left out where it starts from a loss." if name == INCOME else ""}</p>'
+    st.html(f'<div class="fs-sheet">{CHOICES.format(anchor, "".join(table_files.button(ticker, f"{anchor}-{kind}", f"fs-{kind}") for kind in SHOWN), BY_QUARTER.format(anchor) if quarterly else "")}<p class="co-note">{said("In millions of dollars, except per share.")} Press a month to open its report<span class="fs-tap"> and a name to see what it means</span>.</p>{out}'
+            f'<p class="co-note">Parentheses mark costs, money paid out and losses. Italic figures are worked out by us from what the company stated{", such as a fourth quarter from the year less nine months" if quarterly else ""}. A dotted line marks what a later report changed.{" Growth is left out where it starts from a loss." if name == INCOME else ""}{f" {html.escape(each)}" if each and name == INCOME else ""}</p>'
             f'{notes}</div>')
     return meant
 
@@ -286,7 +290,7 @@ def _beside(rows, groups, then, firsts):
 FORMATS = {statements.MONEY: "#,##0;(#,##0)", COUNT: "#,##0.0", EACH: "0.00;(0.00)", PERCENT: "0.0%"}
 
 
-def for_excel(ready, company, ticker):
+def for_excel(ready, company, ticker, currency=money_names.DOLLARS):
     """{id: (file name, workbook)}: each table as it is on screen, with what the company said first on a second sheet."""
     out = {}
     for kind, count in SHOWN.items():
@@ -300,7 +304,7 @@ def for_excel(ready, company, ticker):
             links = [REPORT.format(row.cik, row.report.replace("-", ""), row.report) if isinstance(row.report, str) and row.report else None for row in rows.itertuples()]
             sheets = {title: (heads, links, [(group.title, [(line.label, line.plain, [value / (1e6 if line.unit in (statements.MONEY, COUNT) else 1) for value in line.values], FORMATS[line.unit], line.strong, line.calc) for line in group.lines]) for group in found])
                       for title, found in (("As It Stands Now", groups), ("First Reported", before))}
-            out[f"{anchor}-{kind}"] = f"{ticker}-{anchor}-{'years' if kind == history.YEAR else 'quarters'}.xlsx", table_files.workbook(f"{company} ({ticker})", f"{name}, {'yearly' if kind == history.YEAR else 'quarterly'}", "in millions of dollars and of shares, except per share", sheets)
+            out[f"{anchor}-{kind}"] = f"{ticker}-{anchor}-{'years' if kind == history.YEAR else 'quarters'}.xlsx", table_files.workbook(f"{company} ({ticker})", f"{name}, {'yearly' if kind == history.YEAR else 'quarterly'}", money_names.in_money("in millions of dollars and of shares, except per share", currency), sheets)
     return out
 
 
@@ -308,6 +312,17 @@ def units(table):
     """Where the figures are from."""
     newest = pd.to_datetime(table["firstFiled"]).max()
     return f"From its own reports to the SEC, the newest of {newest:%B} {newest.day}, {newest.year}."
+
+
+def of_foreign(name, table, place):
+    """(where the figures are from and in which money, what to know about its figures for one share) for a table of tool_data.foreign_history()."""
+    money, newest = table["money"].iloc[0], pd.to_datetime(table["firstFiled"]).max()
+    rules = "international accounting rules (IFRS)" if table["ifrs"].iloc[0] else "American accounting rules"
+    based = f"{name} is based in {'the ' if place.startswith(('United', 'Netherlands')) else ''}{place} and" if isinstance(place, str) and place else name
+    told = f"{based} reports to the SEC in {money_names.name(money)}, under {rules}. Nothing here is converted. Its newest report here is of {newest:%B} {newest.day}, {newest.year}."
+    if money in money_names.FAST_PRICES:
+        told += f" Prices in {money_names.FAST_PRICES[money]} rise very fast, and each report restates only the last years in the money of its own day. So older years can't be compared with newer ones."
+    return told, "Figures per share are for one ordinary share. What trades in New York can stand for several of them or for a part of one, and its price is in US dollars, so the two can't be compared directly."
 
 
 RATIO_GROUPS = " ".join(f".fs-ratios:has(.p{at}:checked) .r{at} {{display: table-row-group;}}" for at in range(8)) + " .fs-ratios:has(.p-all:checked) tbody:not(.r0) {display: table-row-group;}"
@@ -343,7 +358,6 @@ def draw_style(c):
     @media (min-width: 641px) {{
       .fs-tap, .fs thead small span {{display: none;}} .fs .tl {{position: sticky; left: var(--names); z-index: 1; border-right: 1px solid {c["edge"]};}} .fs .tl + * {{border-left: 0;}}
       .fs-ratios .fs-pick {{gap: 8px;}} .fs-ratios .co-groups {{gap: 6px;}} .fs-ratios .co-groups label {{padding: 11px 10px;}} .fs tbody th {{white-space: nowrap;}} .fs tbody tr:not(.part) > th {{padding-right: 2px;}}
-      {box}:has(.fs) [role="tablist"] {{display: flex !important;}} {box}:has(.fs) .co-sheet {{display: none;}} {box}:has(.fs) :is([role="tabpanel"], [data-testid="stTabPanel"]):is([hidden], [inert], [data-st-inactive]) {{display: none !important;}}
     }}
     @media (max-width: 640px) {{
       /* The whole statement is in sight at once: one line a row, its meaning at a tap, and the dates stay on top (site.js copies them into .fs-dates) */

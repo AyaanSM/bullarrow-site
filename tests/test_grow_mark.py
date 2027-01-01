@@ -17,7 +17,7 @@ def test_each_mark_says_what_becomes_paid_and_what_stays_free():
 
 def test_only_the_parts_of_the_plan_carry_it():
     used = [found for file in ROOT.glob("*.py") for found in re.findall(r'(?:grows=|grow_mark\()"(\w+)"', file.read_text())]
-    assert sorted(used) == ["bosses", "fears", "growth", "history", "industries", "loans", "offers", "past", "past", "shares", "years"]
+    assert sorted(used) == ["bosses", "fears", "funds", "growth", "history", "industries", "loans", "offers", "past", "past", "shares", "years"]
 
 
 def test_the_promised_downloads_are_the_ones_we_count():

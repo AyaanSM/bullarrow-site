@@ -57,12 +57,14 @@ import company_risk_view  # noqa: E402
 import company_worries_view  # noqa: E402
 import company_signs_view  # noqa: E402
 import private_loans_view  # noqa: E402
+import boss_years_view  # noqa: E402
 import new_shares_view  # noqa: E402
 import engine  # noqa: E402
 import own_prices  # noqa: E402
 import firms  # noqa: E402
 import forensic_view  # noqa: E402
 import fund_report_view  # noqa: E402
+import fund_reports_view  # noqa: E402
 import fundamentals  # noqa: E402
 import landing_view  # noqa: E402
 import logos  # noqa: E402
@@ -145,7 +147,9 @@ def save_worries():
     """The words and texts behind Company Fears, as files that visitor_tools/worries.js asks for. Gives the address of their folder, which
     changes with them, so that nobody has words of one day and companies of another."""
     files = [path for path in sorted(company_worries_view.FOLDER.rglob("*.json")) if path.name != "topics.json"]
-    folder = f"worries/{hashlib.md5((company_worries_view.FOLDER / 'companies.json').read_bytes()).hexdigest()[:8]}"
+    figures = (ROOT / "data" / "fear_figures.json").read_bytes()  # some fears beside the company's own figures
+    folder = f"worries/{hashlib.md5((company_worries_view.FOLDER / 'companies.json').read_bytes() + figures).hexdigest()[:8]}"
+    save(f"{folder}/figures.json", figures)
     for path in files:
         save(f"{folder}/{path.relative_to(company_worries_view.FOLDER).as_posix()}", path.read_bytes())
     print(f"Company Fears: {len(files):,} files", flush=True)
@@ -176,6 +180,18 @@ def save_new_shares():
 
 
 new_shares_view.SAVE = save_new_shares
+
+
+def save_boss_years(goals):
+    """Pay and returns of every company, as files that visitor_tools/boss_years.js asks for. Gives the address of their folder, as above."""
+    texts = {name: page_writer.as_json(content).encode() for name, content in boss_years_view.files(goals).items()}
+    folder = f"bosspay/{hashlib.md5(b''.join(texts.values())).hexdigest()[:8]}"
+    for name, text in texts.items():
+        save(f"{folder}/{name}", text)
+    return f"{Site.base}/{folder}"
+
+
+boss_years_view.SAVE = save_boss_years
 
 
 def drawn_apart(draw):
@@ -239,7 +255,7 @@ def styles_of(styles):
     light, dark = ({**writing.real_colors(is_dark), "hover": hover} for is_dark, hover in ((False, "#f3f3f3"), (True, "#212427")))  # hover is secondaryBackgroundColor in config.toml
     logo = base64.b64encode(writing.real_logo(DARK).encode()).decode()
     start = f""":root {{color-scheme: light; {_variables(light, False)}}} :root[data-look=dark] {{color-scheme: dark; {_variables(dark, True)}}}
-:root[data-look=dark] .st-key-logo a::before {{background-image: url("data:image/svg+xml;base64,{logo}");}}"""
+:root[data-look=dark] .st-key-logo a::before, :root[data-look=dark] .menu-brand i {{background-image: url("data:image/svg+xml;base64,{logo}");}}"""
     return smaller("\n".join([start, FONTS.format(**ASSETS["fonts"]), (HERE / "site.css").read_text(), *(writing.in_styles(with_pairs(style)) for style in dict.fromkeys(styles))]))
 
 
@@ -290,6 +306,10 @@ def framed(name, body, styles, title, about, scripts="", listed=True, picture=""
         scripts += f'<script src="{ASSETS["parts"]["code"]["story"]}" defer></script>'
     if "data-report=" in body or name == "portfolio":  # the visitor's own list is drawn later
         scripts += f'<script src="{ASSETS["parts"]["code"]["report"]}" defer></script>'
+    if name.startswith("stock/") and 'data-part="offherd_boss_years"' in body:  # page.js starts it elsewhere, which stock pages don't have
+        scripts += f"""<script type="module">import run from "{ASSETS["parts"]["code"]["boss_years"]}";
+const part = document.querySelector('[data-part="offherd_boss_years"]');
+run({{ data: JSON.parse(part.querySelector("script").textContent), parentElement: part }});</script>"""
     notice, styles = with_addresses(terms_view.notice_html()), [*styles, *page_writer.STYLE.findall(terms_view.notice_style(look.colors(False)))]
     settings = page_writer.as_json({"base": Site.base, "root": Site.root, "countries": Site.countries, "live": LIVE, "locked": members.IN_FILES, **ASSETS["parts"]})
     return f"""<!doctype html>
@@ -335,7 +355,7 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "new-share-risk", "private-loans") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "new-share-risk", "private-loans", "boss-pay") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -481,8 +501,27 @@ def build_history():
     lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financial History</h1>
 <p class="page-lead" id="history-lead">What companies told the SEC in every year and quarter, as first reported and as corrected since, ready for Excel and for programs.</p></div></div>"""
     body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
-    code = named_by_content("history.js", (HERE / "history.js").read_text().replace("WORKBOOK", named_by_content("workbook.js", (HERE / "workbook.js").read_text())).replace("DATA_PAGE", named_by_content("data_page.js", (HERE / "data_page.js").read_text())))
+    code = named_by_content("history.js", (HERE / "history.js").read_text().replace("WORKBOOK", named_by_content("workbook.js", (HERE / "workbook.js").read_text())).replace("DATA_PAGE", named_by_content("data_page.js", (HERE / "data_page.js").read_text())).replace("HISTORY_START", named_by_content("history_start.js", (HERE / "history_start.js").read_text())))
     save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financial History | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
+
+
+def build_admin_frame():
+    """The site's bar, menu and foot around a page that the Worker writes for admins, such as Takeover Odds. framed() in admin.js puts the page where the mark is."""
+    out = draw("privacy")
+    below = writing.below_the_bar(out)
+    foot = re.search(r'<div [^>]*\bst-key-footer\b.*', below, re.S)[0]  # it holds the disclaimer
+    body = out.html().replace(below, f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page"><!--admin-page--></div>{foot}')
+    save("admin/frame.html", framed("admin/frame", with_addresses(with_pairs(body)), out.styles, "Admin | BullArrow", "The menu around the pages that only admins can open.", "", listed=False))
+
+
+def build_fund_reports():
+    """Fund Reports with its title. worker.js puts the reports where the mark is, see openReports in admin.js."""
+    out = draw("fund-reports")
+    below = writing.below_the_bar(out)
+    body = with_addresses(with_pairs(out.html().replace(below, f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{below}</div>')))
+    if body.count(fund_reports_view.REPORTS) != 1:
+        raise RuntimeError("Fund Reports has no place for the reports")
+    save("fund-reports.html", framed("fund-reports", body.replace(fund_reports_view.REPORTS, "<!--admin-page-->"), out.styles, *search_words.words("fund-reports", {})))
 
 
 ALL = "all-stocks"
@@ -552,7 +591,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "new_shares", "private_loans", "industries")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "new_shares", "private_loans", "industries", "boss_years")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -757,6 +796,7 @@ def main():
     asked = ask.parse_args()
     started, country = time.time(), countries.named(asked.country)
     market_files.bring(country_choice.FILED_FILE)
+    market_files.bring(country_choice.FOREIGN_FILE)
     top, root = asked.out.resolve(), asked.base.rstrip("/")
     writing.go_to(country, top, root)
     keep_the_day()
@@ -872,6 +912,8 @@ def build(asked, started):
             save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1])))
     if Site.accounts and Site.country is countries.US:
         build_history()
+        build_admin_frame()
+        build_fund_reports()
     save("stock.html", OLD_ADDRESS.replace("{base}", Site.base).replace("{countries}", page_writer.as_json(Site.countries)))
     # Addresses from before December 2026, as in app.py
     save("scans.html", MOVED.replace("{to}", f"{Site.base}/screener").replace("{usual}", ""))

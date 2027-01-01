@@ -4,7 +4,7 @@
 // and puts them all into one release file for each country. This keeps the newest copy in memory and cuts out what is asked for.
 // So does signing in, see sign_in.js, and pages with something that is only for people with an account.
 
-import { admin } from "./admin.js";
+import { admin, openReports } from "./admin.js";
 import { alerts, sendAlerts } from "./alerts.js";
 import { backups } from "./backups.js";
 import { tick } from "./clock.js";
@@ -127,6 +127,8 @@ export default {
         if (account) return account;
         const managing = await admin(request, env, context, url);
         if (managing) return managing;
+        const reports = await openReports(request, env, url, tooManyFigures);
+        if (reports) return reports === "slower" ? slower() : reports;
         const asked = await dataDoor(request, env, url);
         if (asked) return asked;
         const watching = await companyWatch(request, env, url);

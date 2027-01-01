@@ -43,11 +43,13 @@ details summary{cursor:pointer;font-size:18px;font-weight:600}details .shelf{mar
 .cover{display:block;object-fit:cover;border:1px solid #dedede;border-radius:6px;background:#f3f3f3;width:64px;height:80px}
 .plan{display:grid;grid-template-columns:110px 64px 1fr auto;gap:0 16px;padding:16px 0;border-top:1px solid #dedede;align-items:center}.head+.plan{border-top:0;padding-top:4px}.plan .when b{display:block;font-weight:600}.plan h3{margin:0}.plan .note{margin:0 0 4px}
 .shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}.item{display:flex;flex-direction:column;align-items:flex-start}.item .cover{width:100%;height:auto;aspect-ratio:4/5;border-radius:8px}.item h3{margin:10px 0 0}.item .row{margin-top:auto;padding-top:8px;flex-wrap:nowrap;width:100%}.item .row>*{flex:1;padding:8px 6px}.item .mark{margin-top:6px}
-.look{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px}.look video,.look img{display:block;width:100%;border:1px solid #dedede;border-radius:8px;margin-bottom:12px;background:#f3f3f3}.look h3:first-child{margin-top:0}.look .row+.note{margin-top:8px}.said{white-space:pre-wrap;overflow-wrap:anywhere}
+.look{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px}.look video,.look img{display:block;width:100%;border:1px solid #dedede;border-radius:8px;margin-bottom:12px;background:#f3f3f3}.look h3:first-child{margin-top:0}.look .look-at{display:block;width:100%;border:0;padding:0;background:none;cursor:zoom-in}.look .row+.note{margin-top:8px}.said{white-space:pre-wrap;overflow-wrap:anywhere}
 .form{display:grid;gap:16px;max-width:640px}.form label>span{display:block;font-weight:600;margin-bottom:4px}.checks{display:flex;gap:8px 20px;flex-wrap:wrap}.checks label{display:flex;gap:8px;align-items:center;min-height:36px}.four{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .post{display:flex;gap:12px;align-items:center}.post .cover{width:44px;height:55px;flex:none}.post small{display:block;color:#555;font-size:13px}.results td{vertical-align:middle}.results .strong{font-weight:600}.results .net{padding-left:12px;border-left:1px solid #eee}
 .cal{display:grid;grid-template-columns:250px 1fr;gap:10px 16px;align-items:center}.days{display:grid;grid-template-columns:repeat(18,1fr);gap:3px}.days i,.key i{background:#0b6b4f;border-radius:3px}.days i{height:22px}.days .none,.key .none{background:#e9e9e9}.days .missing,.key .missing{background:#fff;border:2px solid #b7791f}.days .before{background:none;border:1px dashed #cfcfcf}
 .days span{white-space:nowrap;min-width:0}.key{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:14px}.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.plan,.item{position:relative}.plan h3 a,.item h3 a{text-decoration:none}.whole::after{content:"";position:absolute;inset:0}.plan:hover h3 a,.item:hover h3 a{text-decoration:underline}.plan>.press,.item .row{position:relative;z-index:1}
+.large{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:16px;background:#fff;color:#111;flex-direction:column;gap:12px}.large[open]{display:flex}.large .row b{flex:1;min-width:0}.large img,.large video{flex:1;min-height:0;min-width:0;max-width:100%;object-fit:contain}.large .row{flex-wrap:wrap}@media(max-width:600px){.large .row b{flex:1 0 100%}}
 .phone{display:none}
 @media(max-width:700px){body{font-size:16px}main{padding:16px 16px 64px}section{padding:16px}h1{font-size:26px;margin-top:20px}button,.press,input,select{min-height:44px}.press{padding:9px 14px}button.link{min-height:44px}.tabs{gap:0;justify-content:space-between}.pills a{min-height:44px;padding:9px 14px}.two{grid-template-columns:1fr;gap:0}
 .computer{display:none!important}.phone{display:revert}.big button{padding-right:4px}.big button+button{padding-left:10px}
@@ -58,7 +60,7 @@ details summary{cursor:pointer;font-size:18px;font-weight:600}details .shelf{mar
 .cal{grid-template-columns:minmax(0,1fr);gap:4px}.days{margin-bottom:10px}.days i{height:18px}
 dl{grid-template-columns:130px 1fr}.do{grid-template-columns:1fr}.do form{flex-direction:column}}
 </style></head><body><main>
-<nav class="top"><a href="/">BullArrow</a><span><a href="/admin/history">Company Financial History</a> &nbsp; <a href="/admin/takeovers">Takeover Odds</a> &nbsp; <a href="/admin/fund-reports">Fund Grades</a> &nbsp; <a href="/admin/check-up">Fund and Portfolio Check-Up</a> &nbsp; <a href="/company-watch">Company Watch</a> &nbsp; <a href="/account">Your Account</a></span></nav>
+<nav class="top"><a href="/">BullArrow</a><span><a href="/admin/history">Company Financial History</a> &nbsp; <a href="/admin/takeovers">Takeover Odds</a> &nbsp; <a href="/admin/fund-reports">Fund Reports</a> &nbsp; <a href="/admin/check-up">Fund and Portfolio Check-Up</a> &nbsp; <a href="/company-watch">Company Watch</a> &nbsp; <a href="/account">Your Account</a></span></nav>
 <nav class="tabs" aria-label="Admin" id="tabs"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#marketing">Marketing</a><a href="#records">Records</a></nav>
 <div id="tab" hidden></div>
 <div id="all" hidden><h1 id="total">Accounts</h1><p class="sub" id="some"></p>
@@ -372,13 +374,14 @@ function pills(now) {
     return box;
 }
 const planned = (found, post, name, date, look = "press") => el("div", { className: "plan" }, el("div", { className: "when" }, date ? el("b", { textContent: date[0] }) : null, date?.[1] || !date ? el("span", { className: "note", textContent: date ? " " + date[1] : "No date" }) : null), cover(post),
-    el("div", { className: "text" }, el("h3", { textContent: post.title }), small(namesOf(found, post.networks)), post.state === "approved" ? stateOf(post) : null), press(name, name === "Results" ? "#marketing/results" : "#marketing/post/" + post.slug, look));
+    el("div", { className: "text" }, el("h3", {}, press(post.title, "#marketing/post/" + post.slug, "whole")), small(post.about + ", for " + namesOf(found, post.networks)), post.state === "approved" ? stateOf(post) : null), press(name, name === "Results" ? "#marketing/results" : "#marketing/post/" + post.slug, look));
+const inOrder = (one, other) => ((one.when ?? "9") + one.title < (other.when ?? "9") + other.title ? -1 : 1), waits = (post) => post.state === "waiting";
 
 async function plan() {
-    const found = await ask("posts"), next = found.posts.filter((post) => post.state === "approved" || post.state === "waiting").sort((one, other) => ((one.when ?? "9") + one.title < (other.when ?? "9") + other.title ? -1 : 1));
-    const waiting = next.filter((post) => post.state === "waiting"), done = found.posts.filter((post) => post.state === "posted").sort((one, other) => (one.posted < other.posted ? 1 : -1));
+    const found = await ask("posts"), next = found.posts.filter((post) => post.state === "approved" || post.state === "waiting").sort(inOrder);
+    const waiting = next.filter(waits), done = found.posts.filter((post) => post.state === "posted").sort((one, other) => (one.posted < other.posted ? 1 : -1));
     return [el("h1", { textContent: waiting.length ? many(waiting.length, "Post Waits for Your Yes", "Posts Wait for Your Yes") : next.length ? many(next.length, "Post Is Ready", "Posts Are Ready") : "Nothing Is Planned" }), pills("Plan"),
-        block("Next", press("Add a Post", "#marketing/add"), ...next.map((post) => planned(found, post, post.state === "waiting" ? "Review" : "Open", post.when && whenOf(post.when), post === waiting[0] ? "press main" : "press")),
+        block("Next", press("Add a Post", "#marketing/add"), ...next.map((post) => planned(found, post, "Open", post.when && whenOf(post.when), post === waiting[0] ? "press main" : "press")),
             next.length ? null : small("Posts that are ready show up here."), small("Nothing is posted by itself. Open a post, download it, copy its text and post it, then mark it as posted. Times are Central.", "note gap")),
         ...(done.length ? [block("Posted", null, ...done.map((post) => planned(found, post, "Results", [dayOnly(post.posted), ""])))] : [])];
 }
@@ -388,8 +391,8 @@ const linkOf = (id, slug) => "bullarrow.com/go/" + id + (id === "instagram" ? ""
 
 async function library() {
     const found = await ask("posts"), order = Object.keys(STATES), shown = [...found.posts].sort((one, other) => order.indexOf(one.state) - order.indexOf(other.state) || (one.title < other.title ? -1 : 1));
-    const item = (post) => el("div", { className: "item" }, cover(post), el("h3", {}, press(post.title, "#marketing/post/" + post.slug, "")), small(post.about), stateOf(post),
-        post.hold ? small(post.hold, "note gap") : el("div", { className: "row" }, post.files.length > 1 ? press("See Files", "#marketing/post/" + post.slug) : press("Download", fileAt(post, 0, "&save")), button("Copy Text", () => copy(post.text))));
+    const item = (post) => el("div", { className: "item" }, cover(post), el("h3", {}, press(post.title, "#marketing/post/" + post.slug, "whole")), small(post.about), stateOf(post),
+        post.hold ? small(post.hold, "note gap") : el("div", { className: "row" }, press("Open", "#marketing/post/" + post.slug), button("Copy Text", () => copy(post.text))));
     const shelf = (all) => el("div", { className: "shelf" }, ...all.map(item)), held = shown.filter((post) => post.hold || post.state === "no"), used = shown.filter((post) => !held.includes(post));
     return [el("h1", { textContent: many(shown.length, "Film or Picture Post", "Films and Picture Posts") }), pills("Library"), block("All Posts", press("Add a Post", "#marketing/add", "press main"), used.length ? shelf(used) : small("Nothing here yet.")),
         ...(held.length ? [el("section", {}, el("details", {}, el("summary", { textContent: "Set Aside (" + held.length + ")" }), shelf(held)))] : [])];
@@ -404,20 +407,41 @@ function fields(found, post) {
 }
 
 const formatOf = (post, file, n) => (/phone/.test(file.name) ? "for Phones" : /wide/.test(file.name) ? "Wide" : post.files.length > 1 ? String(n + 1) : "");
+/** One file of a post over the whole window, with the others a press away. */
+function large(post, start) {
+    const seen = [...post.files.keys()].filter((n) => isSeen(post.files[n]));
+    let at = seen.indexOf(start);
+    const box = el("dialog", { className: "large" }), show = () => {
+        const file = post.files[seen[at]], src = fileAt(post, seen[at]), name = post.title + (seen.length > 1 ? ", " + (at + 1) + " of " + seen.length : ""), go = (by) => () => { at += by; show(); }, before = button("Previous", go(-1)), next = button("Next", go(1));
+        before.disabled = !at; next.disabled = at + 1 === seen.length;
+        box.replaceChildren(el("div", { className: "row" }, el("b", { textContent: name }), ...(seen.length > 1 ? [before, next] : []), button("Close", () => box.close())),
+            file.type.startsWith("video/") ? el("video", { src, controls: true, autoplay: true, playsInline: true }) : el("img", { src, alt: name }));
+    };
+    box.setAttribute("aria-label", post.title);
+    box.addEventListener("keydown", (event) => { const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (by && event.target.tagName !== "VIDEO" && seen[at + by] !== undefined) { at += by; show(); } });
+    box.addEventListener("click", (event) => { if (event.target === box) box.close(); }); // beside the picture
+    box.addEventListener("close", () => { box.replaceChildren(); box.remove(); }); // a film stops
+    addEventListener("hashchange", () => box.close(), { once: true });
+    show(); document.body.append(box); box.showModal();
+}
+
+const isSeen = (file) => /^(image|video)\//.test(file.type);
 function filesOf(post) {
     const media = post.files.map((file, n) => {
-        const src = fileAt(post, n);
-        if (file.type.startsWith("image/")) return el("img", { src, alt: "Picture " + (n + 1), loading: "lazy" });
-        if (!file.type.startsWith("video/")) return small(file.name);
+        const src = fileAt(post, n), open = () => large(post, n);
+        if (!isSeen(file)) return el("p", {}, press(file.name, src, ""));
+        if (file.type.startsWith("image/")) { const one = button("", open, "look-at"); one.setAttribute("aria-label", "Open picture " + (n + 1) + " large"); one.append(el("img", { src, alt: "Picture " + (n + 1), loading: "lazy" })); return one; }
         return el("video", { src, controls: true, preload: "metadata", playsInline: true, ...(post.cover && { poster: fileAt(post, "cover") }) });
     });
     const saves = post.hold ? [] : post.files.map((file, n) => press(("Download " + formatOf(post, file, n)).trim(), fileAt(post, n, "&save")));
-    return el("div", {}, ...media, small(post.about), saves.length ? el("div", { className: "row gap" }, ...saves) : null);
+    return el("div", {}, ...media, small(post.about), el("div", { className: "row gap" }, post.files.some(isSeen) ? button("Open Large", () => large(post, post.files.findIndex(isSeen))) : null, ...saves));
 }
 
 async function onePost(slug, changing = false) {
     const found = await ask("posts"), post = found.posts.find((one) => one.slug === slug);
     if (!post) return [el("h1", { textContent: "This Post Isn't Here" }), pills("Plan")];
+    // The next one that waits, in the order of the plan, so that all can be checked in a row
+    const waiting = found.posts.filter((one) => waits(one) && one.slug !== slug).sort(inOrder), following = waiting.find((one) => inOrder(post, one) < 0) ?? waiting[0];
     const again = (edit) => tab(() => onePost(slug, edit));
     const act = async (it, what, done, more = {}) => { it.disabled = true; try { await ask("post", { slug, do: what, ...more }); say(done); if (what === "remove") location.hash = "marketing/library"; else await again(); } catch (error) { say(error.message); it.disabled = false; } };
     let right;
@@ -435,7 +459,7 @@ async function onePost(slug, changing = false) {
             ...post.networks.flatMap((id) => part("Link for " + namesOf(found, [id]), el("div", { className: "row" }, el("span", { textContent: linkOf(id, slug) }), button("Copy Link", () => copy("https://" + linkOf(id, slug)))), small(id === "instagram" ? "For the profile there, since links in a post's text can't be pressed. It opens a page with every post's picture." : "Goes into the post. It counts who came through it, as a total only."))),
             ...(post.checked ? part("Figures Checked", el("p", { textContent: post.checked })) : []), ...(post.hold ? part("Why It's on Hold", el("p", { textContent: post.hold })) : []));
     }
-    return [el("h1", { textContent: post.title }), pills("Plan"), block(post.state === "posted" ? "Posted " + dayOnly(post.posted) : post.when ? whenOf(post.when).join(", ") + " Central" : "No Date Yet", stateOf(post), el("div", { className: "look" }, filesOf(post), right))];
+    return [el("h1", { textContent: post.title }), pills("Plan"), block(post.state === "posted" ? "Posted " + dayOnly(post.posted) : post.when ? whenOf(post.when).join(", ") + " Central" : "No Date Yet", el("div", { className: "row" }, stateOf(post), following ? press("Next Waiting Post", "#marketing/post/" + following.slug) : null), el("div", { className: "look" }, filesOf(post), right))];
 }
 
 async function send(file, name) {

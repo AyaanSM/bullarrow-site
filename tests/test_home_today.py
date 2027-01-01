@@ -27,6 +27,12 @@ DAYS = pd.bdate_range(end="2026-12-28", periods=240)
 exact = functools.partial(countries.exact, country=countries.US)
 
 
+@pytest.fixture(autouse=True)
+def still_2026(monkeypatch):
+    """The made-up days are in 2026, and a date of another year is shown with its year."""
+    monkeypatch.setattr(countries, "this_year", lambda country: 2026)
+
+
 def _stock(ticker, change, price=100.0, size=5e10, **more):
     return {"ticker": ticker, "company": f"{ticker} Inc.", "sector": "Energy", "price": price, "change": change, "volume": 1e6, "averageVolume": 1e6, "marketCap": size, "dayHigh": price, "dayLow": price,
             "yearHigh": 200, "yearLow": 10, "daysListed": 900, "time": NOON.timestamp(), "nextEarnings": None, "nextEarningsIsEstimate": False, **more}

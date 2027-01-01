@@ -53,7 +53,7 @@ PAST_MOVES_FILE = DATA_DIR / "past_moves.parquet"
 STORY_DAYS_FILE = DATA_DIR / "story_days.csv"  # big days whose letters to the SEC somebody read, with a few words for each
 PAST_REPORTS_FILE = DATA_DIR / "past_reports.csv"  # days of the inflation report, the jobs report and the Fed's decisions from 2005 to January 2021, from their archives, read on 2026-12-31
 LONG_RECORD_FILE = DATA_DIR / "long_record.parquet"
-FILED_FILE = country_choice.FILED_FILE
+FILED_FILE, FOREIGN_FILE = country_choice.FILED_FILE, country_choice.FOREIGN_FILE
 INSIDER_DAYS = 90
 OLD_FORECAST = 100  # days after the end of the year it is for
 BARS_EVERY, NEWS_EVERY = 3 * 3600, 30 * 60  # seconds between downloads
@@ -115,6 +115,8 @@ SOURCES = {
     "universe": DATA_DIR.parent / "tickers.csv",
 }
 PRIVATE_LOANS_FILE = DATA_DIR / "private_loans.json"  # see fetch_private_loans.py
+PRIVATE_MARKET_FILE = DATA_DIR / "private_market.json"  # see fetch_private_market.py
+PRIVATE_PAST_FILE = DATA_DIR / "private_loan_history.json"  # see docs/private-loans.md
 COMMON = ("commodities",)  # the same for every country
 NAMED = {"filings": ("topic", "alsoAbout"), "pulse_filings": ("topic", "alsoAbout"), "flag_details": ("title",), "fund_list": ("kind",), "world_events": ("name",)}  # columns shown as titles
 PEOPLE = {"trades": ("insider", None), "pulse_trades": ("insider", None), "holders": ("holder", ("group", "Insider"))}  # columns with the SEC's names of people, and which rows have them
@@ -536,6 +538,16 @@ def private_loans():
     return _private_loans(PRIVATE_LOANS_FILE.stat().st_mtime_ns if PRIVATE_LOANS_FILE.exists() else 0)
 
 
+@st.cache_data(show_spinner=False, max_entries=1)
+def _private_market(modified):
+    return json.loads(PRIVATE_MARKET_FILE.read_text()) | {"history": json.loads(PRIVATE_PAST_FILE.read_text())} if modified else {}
+
+
+def private_market():
+    """How the private market is doing, as private_market.py counts it."""
+    return _private_market(PRIVATE_MARKET_FILE.stat().st_mtime_ns if PRIVATE_MARKET_FILE.exists() else 0)
+
+
 @st.cache_data(show_spinner=False)
 def _report_days(modified, today):
     return market_moves.report_days(pd.read_csv(PAST_REPORTS_FILE), pd.read_csv(SOURCES["report_days"]), today)
@@ -768,6 +780,21 @@ def filed_history(ticker):
 
     table = pd.read_parquet(FILED_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
     return rules.on_todays_shares(table, load_splits(ticker))
+
+
+@st.cache_data(show_spinner=False)
+def _foreign_tickers(changed):
+    return frozenset(pd.read_parquet(FOREIGN_FILE, columns=["ticker"])["ticker"])
+
+
+def foreign_history(ticker):
+    """The same for a company in another currency or under international rules, with the columns money and ifrs, or an empty tuple.
+
+    Only for the company's own page: these amounts must never stand in a list beside dollars. Shares are ordinary ones, not what trades in New York.
+    """
+    if not FOREIGN_FILE.exists() or ticker not in _foreign_tickers(FOREIGN_FILE.stat().st_mtime_ns):
+        return ()
+    return pd.read_parquet(FOREIGN_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
 
 
 def statements_version(tickers):

@@ -56,14 +56,6 @@ async function known(head, names) {
     return { funds, stocks, renamed, unknown, names: numbers, cheap };
 }
 
-/** What the first of these tickers that we know owns, with the S&P 500 fund beside it, or null. For the reports on funds. */
-export async function ownedBy(env, tickers) {
-    const head = await file(env), ticker = head && tickers.map((one) => (Object.hasOwn(head.funds, one) ? one : Object.hasOwn(head.symbols, one) ? head.symbols[one] : null)).find(Boolean);
-    if (!ticker) return null;
-    const { funds, names } = await known(head, [ticker]);
-    return { ticker, fund: funds[ticker], market: funds[MARKET], names, typical: head.market.median };
-}
-
 export const checkUpPage = () => PAGE.replace("MATH_HERE", () => MATH);
 
 /** The answer to an address of the check-up, or null for any other. */

@@ -17,6 +17,7 @@ import streamlit as st
 import answers
 import countries
 import country_choice
+import growth_price
 import home_stories
 import investor_list
 import members
@@ -65,6 +66,19 @@ def history():
     if country_choice.current() is not countries.US or not HISTORY.exists():
         return None
     return _read(HISTORY, HISTORY.stat().st_mtime_ns)
+
+
+def how_many(asks, row, thing):
+    """(how many of 100 US companies grew at least that fast over five years for each whole percent, the first percent, which companies, what grew, what
+    was counted), or None. As on the page Is This Growth Realistic?, so that both give one number. That page leaves banks and property out: for them the older count stays."""
+    if history() is None:
+        return None
+    found = growth_price.on_stock_page(asks, row)
+    if found:
+        shares, start, who, grew, cases = found
+        return shares, start, who, f"their {grew}", f"The count of 100 comes from {cases:,} cases in SEC reports since 2009, by the growth of the whole company. Companies that were bought or went bankrupt are in it and count as not having done it."
+    old = case.how_many(history(), asks, facts.number(row, "totalRevenue"))
+    return old and (old[0], history()["from"], "large US companies" if old[2] else "US companies", thing, f"The count of 100 comes from {old[1]:,} stretches of five years in SEC reports since {history()['since']}. Companies that failed or were bought are missing from it, so in truth fewer grew this fast.")
 
 
 def counted():
@@ -194,11 +208,17 @@ def style(c):
 # ---------------------------------------------------------------- the questions
 
 
+def first_sentence(text):
+    """(the first sentence, the rest). A text without a clear end of its first sentence stays whole."""
+    parts = re.fullmatch(r"(.{25,}?(?:[a-z0-9%]|\d[TBMK])\.) ([A-Z].*)", text)
+    return parts.groups() if parts else (text, "")
+
+
 def lead(found):
     """stock_lead.one_thing as the first thing on the page. It leads to the block that explains it."""
     if not found:
         return ""
-    first, rest = (found.short, found.text) if found.short else re.fullmatch(r"(.{25,}?[a-z0-9%]\.)(?: ([A-Z].*))?", found.text).groups()
+    first, rest = (found.short, found.text) if found.short else first_sentence(found.text)
     said = f"<b>{_write(first)}</b>{f'<span>{_write(rest)}</span>' if rest else ''}"
     return f'<a class="co-lead{f" {found.tone}" if found.tone else ""}" href="#{found.block}" target="_self"><small>The One Thing to Know</small>{said}</a>'
 
@@ -417,10 +437,10 @@ def draw_expects(ticker, row, asks, periods):
     highest = max(HIGHEST_PE, round(max(asks.final_pe * 2, asks.usual if twice else 0) / 10 + 0.5) * 10)
     first = [(f"Needed at a P/E of {pe:.0f}", rate, pe) for rate, pe in ((asks.needed, asks.final_pe), (asks.kept, asks.usual))] if twice else [("What the Price Needs", asks.needed, asks.final_pe)]
     picks = [(label, rate, *pe) for label, rate, *pe in (*first, ("Like the Past", asks.past), ("As Analysts Expect", asks.expected)) if pd.notna(rate) and SLOWEST <= rate * 100 <= fastest]
-    odds = case.how_many(history(), asks, facts.number(row, "totalRevenue"))
+    odds, start, who, grew, cases = how_many(asks, row, thing) or (None, 0, "", "", "")
     about = {
         "ticker": ticker, "price": asks.price, "base": asks.base, "now": now / size, "dividend": asks.dividend, "wanted": asks.wanted, "year": asks.year, "years": case.YEARS, "digits": digits, "sign": sign,
-        "odds": odds[0] if odds else None, "oddsFrom": history()["from"] if odds else 0,
+        "odds": odds and [round(share, 2) for share in odds], "oddsFrom": start,
         "india": country is countries.INDIA, "growth": round(asks.needed * 100, 4), "pe": asks.final_pe,
     }
     what = f"{'Profit per share' if eps else 'Sales'}{f' in {sign}' if not unit else f' in {sign} {unit}'}"
@@ -431,11 +451,10 @@ def draw_expects(ticker, row, asks, periods):
         notes.append("Its reported profit is far from what analysts count, usually because of large one-off costs or gains, so the sums start from the profit analysts expect for this fiscal year.")
     chance = ""
     if odds:
-        many = case.share_at(odds[0], history()["from"], asks.needed)
-        also = f" {case.percent(asks.kept)} a year was reached by {case.share_at(odds[0], history()['from'], asks.kept):.0f}." if twice and asks.kept > 0.005 else ""
-        kind = "large US companies" if odds[2] else "US companies"
-        chance = f'<p class="cs-odds"><b data-out="odds">{many:.0f} of 100</b> {kind} grew {thing} this fast over five years.{also}</p><div class="cs-dots" aria-hidden="true">{"".join(f"<i{' class=on' if at < round(many) else ''}></i>" for at in range(100))}</div>'
-        notes.append(f"The count of 100 comes from {odds[1]:,} stretches of five years in SEC reports since {history()['since']}. Companies that failed or were bought are missing from it, so in truth fewer grew this fast.")
+        many = case.share_at(odds, start, asks.needed)
+        also = f" {case.percent(asks.kept)} a year was reached by {case.share_at(odds, start, asks.kept):.0f}." if twice and asks.kept > 0.005 else ""
+        chance = f'<p class="cs-odds"><b data-out="odds">{many:.0f} of 100</b> {who} grew {grew} this fast over five years.{also}</p><div class="cs-dots" aria-hidden="true">{"".join(f"<i{' class=on' if at < round(many) else ''}></i>" for at in range(100))}</div>'
+        notes.append(cases)
     notes.append("This is arithmetic, not a forecast.")
     slider = lambda key, label, low, high, start: f'<label>{label}<b data-out="{key}"></b><input type="range" data-in="{key}" min="{low}" max="{high}" step="{0.5 if key == "growth" else 1}" value="{start}" aria-label="{label}"></label>'
     chip = f'<p class="cs-verdict"><span class="cs-level {level}">{title}</span>{meaning}</p>' if title else ""

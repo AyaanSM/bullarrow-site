@@ -107,6 +107,43 @@ def _numbers(row):
         yield f"cusip {isin[2:8]}" if isin[:2] in ("US", "CA") else f"isin {isin}"
 
 
+def _owners(told, least):
+    """For each key the owner's number that at least this part of its rows gives, and how many do."""
+    told = told[told["key"].ne("") & told["lei"].ne("")].value_counts().reset_index(name="rows")
+    return told[told["rows"] / told.groupby("key")["rows"].transform("sum") >= least].drop_duplicates("key").set_index("key")
+
+
+def settle(reports):
+    """The same tables of holdings, with the owner's number (LEI) that most funds give a security. For name_companies() when thousands of funds are read: there
+    one fund's wrong number is enough to join two companies, and a chain of them joined most of the market into one."""
+    rows = pd.concat(reports, ignore_index=True)
+    stock = rows["kind"].eq(STOCKS)
+    lei = rows["lei"].str.strip().str.upper()
+    lei = lei.where(lei.str.fullmatch(r"[A-Z0-9]{18}\d\d") & lei.map({one: len(set(one)) > 3 for one in lei.unique()}) & stock, "")
+    cusip, isin = rows["cusip"].str.strip().str.upper(), rows["isin"].str.strip().str.upper()
+    numbers = {"cusip": cusip.str[:6].where(cusip.str.len().eq(9) & ~cusip.isin(_NO_NUMBER) & stock, ""), "isin": isin.str[2:8].where(isin.str[:2].isin(["US", "CA"]), isin).where(isin.str.len().eq(12) & stock, "")}
+    name = rows["name"].map({one: plain_name(one) for one in rows["name"].unique()})
+
+    known = _owners(pd.concat([pd.DataFrame({"key": one, "lei": lei}) for one in numbers.values()]), .5)
+    named = _owners(pd.DataFrame({"key": name.where(name.str.len().gt(2) & stock, ""), "lei": lei}), .9)
+    first, second = (one.map(known["lei"].astype(object)).astype(object).fillna("") for one in numbers.values())
+    votes = [one.map(known["rows"]).fillna(0) for one in numbers.values()]
+    bare = numbers["cusip"].eq("") & numbers["isin"].eq("")
+    by_name = name.map(named["lei"].astype(object)).astype(object).fillna("")
+    owner = first.where(first.ne("") & (second.eq("") | first.eq(by_name) | (second.ne(by_name) & (votes[0] >= votes[1]))), second)  # where a row's two numbers disagree, its name decides
+    owner = owner.where(owner.ne(""), by_name.where(bare | lei.eq(""), "")).where(lambda one: one.ne(""), lei)
+    crowd = pd.concat([pd.DataFrame({"key": one, "name": name}) for one in numbers.values()]).drop_duplicates()["key"].value_counts()
+    crowd = set(crowd.index[crowd > 5]) - set(known.index) - {""}  # a number without an owner that stands beside many names is a stopgap
+    for column, one, its in zip(("cusip", "isin"), numbers.values(), (first, second)):
+        rows[column] = rows[column].where(~(one.isin(crowd) | (its.ne("") & its.ne(owner))), "")
+    rows["lei"] = owner.where(stock, rows["lei"])
+    out, at = [], 0
+    for table in reports:
+        out.append(rows.iloc[at:at + len(table)].reset_index(drop=True))
+        at += len(table)
+    return out
+
+
 def name_companies(reports):
     """Adds the column company to each table of holdings: one key for a company in all of them, and "" for what isn't a stock.
 

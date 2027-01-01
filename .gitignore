@@ -21,6 +21,7 @@ data/warning_companies.csv.gz
 
 # Companies' figures over the years, which only the private storage has
 data/filed_history.parquet
+data/foreign_history.parquet
 
 # Written by site_data.py
 data/.set.json

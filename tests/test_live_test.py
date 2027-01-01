@@ -47,6 +47,13 @@ def test_a_late_list_isnt_dated_back():
         live_test.with_lists(NO_LISTS, first, [*NAMES, "Three"], at("2027-01-01 08:00"))
 
 
+def test_lists_that_are_missing_are_reported():
+    assert live_test.without_lists(NO_LISTS, at("2026-12-31 23:00")) == []
+    assert live_test.without_lists(NO_LISTS, at("2027-01-01 07:30")) == ["2026-12-31"]
+    assert live_test.without_lists(all_lists(1), at("2027-03-31 23:00")) == [] and live_test.without_lists(all_lists(1), at("2027-04-01 07:30")) == ["2027-03-31"]
+    assert live_test.without_lists(all_lists(), at("2028-01-03 08:00")) == []  # the list of the last day isn't part of the test
+
+
 def test_no_list_within_a_quarter():
     """Some tested strategies also pick between quarters, and the newest day of the tests may be any."""
     assert live_test.with_lists(NO_LISTS, HOLDINGS.assign(date="2027-02-26"), NAMES, at("2027-03-01 08:00")).empty

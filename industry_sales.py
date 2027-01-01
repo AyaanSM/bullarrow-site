@@ -12,6 +12,7 @@ LEAST = 10  # companies, under which an industry's share or middle isn't shown
 MOST_IN = 0.75  # of the companies of the quarter before have to be in, until a quarter becomes the page's own
 DAYS = 30  # a report is new for so long
 LATE = pd.Timedelta(days=45)  # half a quarter: it counts for the calendar quarter that most of its days are in
+AGAIN = 8  # quarters that are counted again from the listed companies, as many as the tab Quarter by Quarter shows
 COLUMNS = ["ticker", "kind", "end", "firstFiled", "sales", "operatingIncome"]
 
 
@@ -75,27 +76,32 @@ def put_together(rows, industries, names):
     newer = table[(table["filed"] >= since) & (table["quarter"] >= main)].merge(before, on=["ticker", "quarter"], how="left", suffixes=("", "Last")).sort_values(["quarter", "filed", "sales"]).drop_duplicates("ticker", keep="last").sort_values(["filed", "sales"], ascending=False)
     newer = newer[newer["industry"].isin(order)]
     fresh = [[row.ticker, names.get(row.ticker, row.ticker), order.index(row.industry), f"{row.end:%Y-%m-%d}", f"{row.filed:%Y-%m-%d}", number(row.sales / 1e6), number(row.growth), number(row.growthLast)] for row in newer.itertuples()]
-    return {"quarter": str(main), "next": str(main + 1), "came": int(table["quarter"].eq(main + 1).sum()), "since": f"{since:%Y-%m-%d}", "until": f"{until:%Y-%m-%d}", "industries": whole, "companies": companies, "fresh": fresh}
+    early = table[(table["quarter"] == main + 1) & table["industry"].isin(order)].merge(before, on=["ticker", "quarter"], how="left", suffixes=("", "Last")).sort_values(["filed", "sales"], ascending=False)
+    early = [[row.ticker, names.get(row.ticker, row.ticker), order.index(row.industry), f"{row.end:%Y-%m-%d}", f"{row.filed:%Y-%m-%d}", number(row.sales / 1e6), number(row.growth), number(row.growthLast)] for row in early.itertuples()]
+    return {"quarter": str(main), "next": str(main + 1), "came": int(table["quarter"].eq(main + 1).sum()), "since": f"{since:%Y-%m-%d}", "until": f"{until:%Y-%m-%d}", "industries": whole, "companies": companies, "fresh": fresh, "early": early}
 
 
 def longer(found, rows, industries):
-    """The counts of company_signs.json, with its newest quarter and all since counted again from the listed companies, so that every tab says the same. A quarter comes in once nearly everybody has reported it."""
+    """The counts of company_signs.json, with the newest quarters counted again from the listed companies, so that every tab says the same and they can be compared with each other. A quarter comes in once nearly everybody has reported it."""
     table = growth_table(rows, industries)
-    first, last = pd.Period(found["quarters"][-1]), main_quarter(table)
-    if first > last:
+    held_until, last = pd.Period(found["quarters"][-1]), main_quarter(table)
+    if held_until > last:
         return found
+    first = max(last - AGAIN + 1, pd.Period(found["quarters"][0]))
+    first = min(first, held_until)
+    keep = found["quarters"].index(str(first))
     span = [str(quarter) for quarter in pd.period_range(first, last)]
-    prices = found["prices"] + [None] * (len(span) - 1)
+    prices = found["prices"] + [None] * (last - held_until).n
 
     def more(own, held, named=False):
         by = {str(quarter): part for quarter, part in own.groupby("quarter")}
         parts = [by.get(quarter, own.iloc[:0]) for quarter in span]
-        out = held | {"n": held["n"][:-1] + [len(part) for part in parts], "grew": held["grew"][:-1] + [int(part["growth"].gt(0).sum()) for part in parts], "middle": held["middle"][:-1] + [round(float(part["growth"].median()), 1) if len(part) else 0.0 for part in parts]}
+        out = held | {"n": held["n"][:keep] + [len(part) for part in parts], "grew": held["grew"][:keep] + [int(part["growth"].gt(0).sum()) for part in parts], "middle": held["middle"][:keep] + [round(float(part["growth"].median()), 1) if len(part) else 0.0 for part in parts]}
         if "real" in held:
-            out["real"] = held["real"][:-1] + [None if price is None else int(part["growth"].gt(price).sum()) for part, price in zip(parts, prices[-len(span):])]
+            out["real"] = held["real"][:keep] + [None if price is None else int(part["growth"].gt(price).sum()) for part, price in zip(parts, prices[-len(span):])]
         if named:
             out["named"] = [[row.ticker, round(row.sales / 1e6, 1), round(row.salesBefore / 1e6, 1)] for row in parts[-1].nlargest(8, "sales").itertuples()]
         return out
 
-    return found | {"quarters": found["quarters"][:-1] + span, "prices": prices, "all": more(table, found["all"]), "others": more(table[table["industry"] == OTHERS], found["others"]),
+    return found | {"quarters": found["quarters"][:keep] + span, "prices": prices, "all": more(table, found["all"]), "others": more(table[table["industry"] == OTHERS], found["others"]),
         "industries": {name: more(table[table["industry"] == name], held, True) for name, held in found["industries"].items()}}

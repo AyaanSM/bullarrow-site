@@ -17,6 +17,7 @@ from typing import NamedTuple
 import pandas as pd
 
 FORMS = ("10-Q", "10-K")
+RULES = ("us-gaap", "ifrs-full")  # where the figures of the statements stand
 LOOK_BACK = 460  # days; enough for the latest five quarters
 TAXONOMIES = ("us-gaap", "dei", "ifrs-full")
 XBRL = "{http://www.xbrl.org/2003/instance}"
@@ -33,10 +34,11 @@ class Report(NamedTuple):
 def missing(companyfacts, record, today, forms=FORMS):
     """The recent annual and quarterly reports that companyfacts has nothing from, oldest first.
 
-    record is the SEC's submissions JSON, which lists every filing of the company.
+    record is the SEC's submissions JSON, which lists every filing of the company. A report counts as missing too where companyfacts has only its
+    number of shares and the like, as with TSMC's for 2025.
     """
     known = {
-        entry.get("accn") for tags in companyfacts.get("facts", {}).values() for body in tags.values()
+        entry.get("accn") for rules in RULES for body in companyfacts.get("facts", {}).get(rules, {}).values()
         for entries in body.get("units", {}).values() for entry in entries
     }
     recent = (record or {}).get("filings", {}).get("recent", {})

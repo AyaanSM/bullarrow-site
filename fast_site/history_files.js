@@ -2,6 +2,8 @@
 //
 //   /admin/history                    the page
 //   /admin/history/list               every company with its names and years, which the page searches
+//   /admin/history/start              the lists of the start page and the newest reports, from company_lists.py
+//   /admin/history/sold?of=1800,1551152   the names of businesses that these companies bought, sold or split off, from fetch_sold.py
 //   /admin/history/company?id=40545   everything about one company, by its number at the SEC
 //
 // fetch_company_files.py makes the files. They are only in the private storage: company-history/now.json names the newest one. Its beginning says where
@@ -37,16 +39,21 @@ export function placeOf({ places, count }, number) {
 
 /** The answer to an address of the page, or null for any other. Whoever calls this has checked who asks. */
 export async function historyFiles(env, url) {
-    const what = url.pathname.match(/^\/admin\/history(?:\/(list|company))?$/);
+    const what = url.pathname.match(/^\/admin\/history(?:\/(list|start|sold|company))?$/);
     if (!what) return null;
     if (!what[1]) {
         const page = await env.ASSETS.fetch(new URL("/admin/history", url));
         return page.status === 200 ? new Response(page.body, { headers: { ...HEADERS, "content-type": "text/html; charset=utf-8" } }) : null;
     }
     if (!env.FILES) return say("The company files aren't set up yet.", 503);
-    if (what[1] === "list") {
-        const list = await env.FILES.get("company-history/list.json");
-        return list ? new Response(list.body, { headers: { ...HEADERS, "content-type": "application/json" } }) : say("The company files aren't made yet.", 503);
+    const json = (body) => new Response(body, { headers: { ...HEADERS, "content-type": "application/json" } });
+    if (what[1] === "list" || what[1] === "start") {
+        const found = await env.FILES.get(`company-history/${what[1]}.json`);
+        return found ? json(found.body) : say("The company files aren't made yet.", 503);
+    }
+    if (what[1] === "sold") {
+        const of = new Set((url.searchParams.get("of") ?? "").split(",").slice(0, 20)), found = await env.FILES.get("company-history/sold.json").then((one) => one?.json());
+        return json(JSON.stringify(Object.fromEntries(Object.entries(found ?? {}).filter(([report]) => of.has(report.split("/")[0])))));
     }
     const now = await newest(env), place = now && placeOf(now, Number(url.searchParams.get("id")));
     if (!now) return say("The company files aren't made yet.", 503);

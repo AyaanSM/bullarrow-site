@@ -119,3 +119,14 @@ def test_a_cheap_price_of_a_company_that_loses_money_says_so():
     line = brief.Compared("ps", "Price to Sales", False, 1.8, 3.7, 1.6, brief.LOWER)
     assert lead._price([line], True, float("nan"), "competitors", loses=True).short == "Cheaper than usual, but it loses money"
     assert lead._price([line], True, float("nan"), "competitors").short == "Cheaper than usual"
+
+
+def test_every_opening_sentence_can_be_drawn_with_its_end_found():
+    import case_view
+
+    sales = "Costco lost $12.0B over the last twelve months, on sales of $59.9B."
+    assert case_view.first_sentence(sales) == (sales, "")  # ends with the letter of an amount
+    assert case_view.first_sentence("Costco has cash for about 5 months. It is burning $1.2B a year.") == ("Costco has cash for about 5 months.", "It is burning $1.2B a year.")
+    assert case_view.first_sentence("Costco has cash for less than a month") == ("Costco has cash for less than a month", "")
+    for found in (said(twelve_months(-12032, 59892)), said(compared=pe(48, 49, 18)), said(changes=[grew(.4)])):
+        assert "<b>Costco" in case_view.lead(found)

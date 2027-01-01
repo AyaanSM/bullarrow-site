@@ -21,7 +21,7 @@ const apart = (value, others) => {
     const gap = Math.round(value) - Math.round(others);
     return Math.abs(value - others) < NEAR || !gap ? '<span class="pl-tag no">Same</span>' : `<span class="pl-tag ${gap < 0 ? "lo" : "hi"}">${gap < 0 ? "−" : "+"}$${Math.abs(gap)}</span>`;
 };
-const back = '<a class="pl-back" href="private-loans" target="_self" data-plain>‹ All Private Loans</a>';
+const back = '<a class="pl-back" href="private-loans?tab=compare" target="_self" data-plain>‹ All Private Loans</a>';
 
 function prepared(data) {
     const last = data.quarters.length - 1;
@@ -77,7 +77,7 @@ function start(data) {
     const example = high.length ? high.reduce((best, loan) => (loan.par > best.par ? loan : best)) : null;
     const tried = TRIED.map((id) => data.loans.find((loan) => loan.id === id) ?? data.funds.find((fund) => fund.id === id)).filter(Boolean);
     return `<div class="pl pl-start"><div class="pl-find"><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="Search the loans and funds" placeholder="Search ${data.loans.length.toLocaleString("en-US")} loans and ${data.funds.length} funds"><div class="pl-hits" hidden></div></div>
-<p class="pl-try">Try ${tried.map((one) => (one.rows ? fundLink(one) : loanLink(one))).join("")}</p>
+<p class="pl-try">Try ${tried.map((one) => (one.rows ? fundLink(one) : loanLink(one))).join("")}</p>${fundCheckCard(data)}
 <div class="pl-two pl-wide"><div class="pl-col"><section class="pl-b pl-lead1"><h2>Loans Valued Far Above Other Managers Were Cut About ${Math.round(odds / usual)} Times as Often</h2><p>$100 is full value. We followed loans that a manager valued at $95 or more, and counted how many it cut by $5 or more within a year.</p>
 <div class="pl-odds"><div><p class="pl-big">${odds} in 100</p><p>were cut when other managers were $5 or more lower</p>${dots(odds)}<small>${data.cuts.far[0]} of ${data.cuts.far[1]} companies</small></div><div><p class="pl-big">${usual} in 100</p><p>were cut when other managers said about the same</p>${dots(usual)}<small>${data.cuts.same[0]} of ${data.cuts.same[1].toLocaleString("en-US")} companies</small></div></div>
 <p class="pl-end"><b>A warning, not a rule.</b> ${100 - odds} in 100 were not cut, and ${data.cuts.far[1]} companies are few. Most of the difference came after September 2024.</p></section></div><div class="pl-col"><section class="pl-b"><h2>Usually Managers Agree</h2><p>From the lowest to the highest value of the same loan, per $100 lent, in ${day}.</p><div class="pl-bar" aria-hidden="true">${parts.map(([kind, count]) => `<i class="${kind}" style="flex:${count}"></i>`).join("")}</div><div class="pl-parts">${parts.map(([kind, count, text]) => `<div><i class="${kind}"></i><b>${count} in 100</b><span>${text}</span></div>`).join("")}</div></section></div></div>
@@ -304,19 +304,34 @@ function fold(root) {
     }
 }
 
+// On a phone the open tab can lie beyond the edge
+function reach(root) {
+    const bar = root.querySelector(".pl-tabs"), open = bar?.querySelector("[aria-current]");
+    if (open) bar.scrollLeft = open.offsetLeft - bar.offsetLeft - 60;
+}
+
 export default function ({ data: sent, parentElement: root }) {
     if (root.dataset.drawn) return;
     root.dataset.drawn = "1";
     const box = root.appendChild(document.createElement("div"));
-    box.innerHTML = '<div class="pl"><p class="pl-note">Loading the loans…</p></div>';
+    const asked = new URLSearchParams(location.search), one = asked.get("loan") || asked.get("fund"), tab = VIEWS.some(([key]) => key === asked.get("tab")) ? asked.get("tab") : "", market = sent.market;
     const draw = (data) => {
-        const asked = new URLSearchParams(location.search), loan = data.loans.find((one) => one.id === asked.get("loan")), fund = data.funds.find((one) => one.id === asked.get("fund"));
-        box.innerHTML = loan ? loanPage(data, loan) : fund ? fundPage(data, fund) : start(data);
-        if (loan) chart(data, loan, box); else if (fund) fundRows(data, fund, box); else search(data, box);
+        const loan = data.loans.find((row) => row.id === asked.get("loan")), fund = data.funds.find((row) => row.id === asked.get("fund"));
+        box.innerHTML = loan ? loanPage(data, loan) : fund ? fundPage(data, fund) : (market ? tabs("compare") : "") + start(data);
+        reach(box);
+        if (loan) chart(data, loan, box); else if (fund) { fundRows(data, fund, box); if (data.checks?.[fund.id]) fundCheck(data.checks[fund.id], box); } else search(data, box);
         if (loan ?? fund) document.title = `${(loan ?? fund).name ?? loan.n}: What Managers Say It Is Worth | BullArrow`;
         fold(box);
     };
-    if (!sent.file) return draw(prepared(structuredClone(sent)));
-    fetch(sent.file).then((answer) => { if (!answer.ok) throw new Error(answer.status); return answer.json(); }).then((data) => draw(prepared({ ...data, prices: sent.prices, priceDay: sent.priceDay })))
+    const whole_ = () => (sent.file ? fetch(sent.file).then((answer) => { if (!answer.ok) throw new Error(answer.status); return answer.json(); }) : Promise.resolve(structuredClone(sent)));
+    if (market && !one && tab !== "compare") { // the market's figures come with the page. Only the links to single loans wait for the large file
+        const [write, finish] = DRAWN[tab], show = (page, card = "") => { const inside = box.appendChild(document.createElement("div")); inside.className = "pl pl-market"; inside.innerHTML = write({ ...market, checks: sent.checks }); inside.querySelector("[data-card]")?.insertAdjacentHTML("beforebegin", card); finish(market, inside, page); };
+        box.innerHTML = tabs(tab);
+        reach(box);
+        if (tab !== "moves" && tab !== "funds") return show();
+        return whole_().catch(() => ({ loans: [] })).then((data) => { const known = new Map(data.loans.map((row) => [`${row.n}|${row.sp}`, row.id])); show((name, margin) => known.get(`${name}|${margin}`), tab === "funds" ? fundCheckCard({ funds: data.funds ?? [], checks: sent.checks }) : ""); });
+    }
+    box.innerHTML = '<div class="pl"><p class="pl-note">Loading the loans…</p></div>';
+    whole_().then((data) => draw(prepared({ ...data, prices: sent.prices, priceDay: sent.priceDay, checks: sent.checks })))
         .catch(() => { box.innerHTML = '<div class="pl"><p>The loans couldn\'t be loaded. Please load the page again.</p></div>'; });
 }

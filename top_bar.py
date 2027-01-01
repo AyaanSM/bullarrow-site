@@ -2,8 +2,8 @@
 
 To add a page, register it in PAGES in app.py and add a line to MENU here, or to ELSEWHERE if another page leads to it. The search picks it up by itself.
 
-Wide windows have two rows: the logo and a wide search, and under them the main pages. Insights opens a list of our own research and
-More one of everything else, each page with a few words on what it is for. The second row goes while someone scrolls down. Where the
+Wide windows have two rows: the logo and a wide search, and under them the main pages. Insights opens a list of our own research, each
+page with one thing that it found, and More one of everything else, with a few words on what each is for. The second row goes while someone scrolls down. Where the
 pages don't fit, look.py hides them and shows one Menu button with every page. The server can't know the width, so both are always sent.
 
 Phones also get a bar at the bottom of the screen with Home and the four pages in ON_PHONES, which never slides away.
@@ -18,6 +18,7 @@ import account
 import blocks
 import countries
 import country_choice
+import insights
 import investor_list
 import look
 import market_names
@@ -52,15 +53,22 @@ OPTION_STRATEGIES = Item("Option Strategies", "call_split", "Options", {"view": 
 HOME = Item("Home", "home", "Home", about="Home: the market, our stories and your stocks")  # its icon alone, before the names
 ON_PHONES = ("Markets", "Strategies", "Screener", "My Stocks")  # in the bar at the bottom of a phone, after Home
 
-INSIGHTS = "Insights"  # our own research, which will be for paying members. It opens a list of its own in the bar, before My Stocks
-GROWING = (blocks.PRO_MARK, "Our deeper research. It will be part of Pro later, and we will tell you before that changes.")  # a promise to visitors, see GROWS in blocks.py
+INSIGHTS = "Insights"  # our own research, which will be for paying members. It opens a list of its own in the bar, right after Home
+FRONT = Item(INSIGHTS, "lightbulb", "Insights", about="What our own research found")  # its front page, see insights_view.py
+GROWING = "Our deeper research. It will be part of Pro later, and we will tell you before that changes."  # a promise to visitors, see GROWS in blocks.py
+QUESTIONS = {  # what the pages of Insights answer, in its menu and on its front page. A page that stands nowhere here joins the last one
+    "Is a Company in Trouble?": ("Company Fears", "New Share Risk"),
+    "Is It Worth the Price?": ("Realistic Growth", "What Bosses Are Paid For"),
+    "Where Is the Money Going?": ("Companies Being Bought", "Private Loans", "Industry Sales"),
+}
 MENU = {  # everything else, by group
     INSIGHTS: [
         Item("Company Fears", "description", "Company Fears", about="What companies warn the SEC about"),
         Item("Industry Sales", "factory", "Industry Sales", about="Which industries grow or shrink"),
         Item("New Share Risk", "call_split", "New Share Risk", about="Who may soon sell many new shares"),
         Item("Companies Being Bought", "handshake", "Companies Being Bought", about="Open offers, and what holders get"),
-        Item("Private Loans", "assured_workload", "Private Loans", about="What each fund says a loan is worth"),
+        Item("Private Market", "assured_workload", "Private Loans", about="Loans, private equity and startups"),
+        Item("Fund Reports", "grading", "Fund Reports", about="What a fund owns, costs and returned"),
         Item("What Bosses Are Paid For", "payments", "What Bosses Are Paid For", about="The goals behind their pay"),
         Item("Is This Growth Realistic?", "speed", "Realistic Growth", about="How often companies grew that fast"),
     ],
@@ -68,7 +76,6 @@ MENU = {  # everything else, by group
         Item("Charts", "candlestick_chart", "Charts", about="Any stock's price, with room to draw"),
         Item("Compare", "compare_arrows", "Compare", about="Up to ten stocks side by side"),
         Item("Calculators", "calculate", "Calculators", about="Test what a price assumes"),
-        Item("Funds", "savings", "Funds", about="What popular ones cost and hold"),
     ],
     "Read": [
         Item("How It Works", "menu_book", "How It Works", about="Where our figures come from and how we use them"),
@@ -81,6 +88,7 @@ ELSEWHERE = [
     Item("Returns", "show_chart", "Returns"),  # Compare
     Item("Over the Years", "timeline", "Over the Years"),  # Compare
     Item("Backtest", "history", "Backtest"),  # Strategies
+    Item("Funds", "savings", "Funds"),  # One Market. Out of the menu since January 1, 2027, the owner's wish
     Item("New Listings", "rocket_launch", "New Listings"),  # Market Dashboard, Calendar
     Item("Company Announcements", "campaign", "Market", {"view": "Market Pulse", "pulse": "announcements"}),  # rows of Market Pulse
     Item("Insider Trades", "badge", "Market", {"view": "Market Pulse", "pulse": "insiders"}),
@@ -96,7 +104,7 @@ ELSEWHERE = [
     OPTION_STRATEGIES,  # the second tab of Unusual Options
 ]
 PART_OF = {"Backtest": "Strategies", "Portfolio": "My Stocks", "Watchlist": "My Stocks"}  # which link of the bar is marked on a page that has none of its own
-ITEMS = [*MAIN, *(item for items in MENU.values() for item in items), *ELSEWHERE]
+ITEMS = [*MAIN, FRONT, *(item for items in MENU.values() for item in items), *ELSEWHERE]
 
 
 def _is_here(item):
@@ -145,7 +153,7 @@ def other_names():
             ("tool", "Earnings Calendar"): "Calendar, Results Calendar, Company Results, Upcoming Earnings, Earnings This Week, Earnings Today", ("tool", "Economic Reports"): "Economic Calendar, Inflation, CPI, Jobs Report, Unemployment, GDP, Fed Meeting",
             ("tool", "Dividends and Splits"): "Dividend Calendar, Stock Splits, Ex Dividend Date", ("tool", "New Listings"): "IPO, IPOs, IPO Calendar, New Companies", ("tool", "Biggest Gainers"): "Gainers, Top Gainers, Big Movers, Movers, Stocks Up Today", ("tool", "Biggest Losers"): "Losers, Top Losers, Stocks Down Today",
             ("tool", "Market Health"): "Fear and Greed, Market Mood, Market Breadth", ("tool", "Stories"): "News, Articles, Research", ("screen", "classic-value"): "Cheap Stocks, Undervalued Stocks, Value Stocks, PE Ratio, P/E Ratio, Low PE", ("screen", "covered-dividends"): "Dividend Stocks, Best Dividend Stocks", ("screen", "fast-growers"): "Growth Stocks",
-            ("tool", "Portfolio"): "My Stocks, Holdings", ("tool", "Create Your Own"): "Build Your Own, Own Rules", ("tool", "Watchlist"): "My Stocks, Followed Stocks", ("tool", "Markets"): "Market Dashboard", ("tool", "Top Investors"): "Smart Investors, Smart Money", ("tool", "On the Most Lists"): "Scan Match", ("tool", "Risk Monitor"): "Warning Signs, What Happens Next, Bankruptcy, Recession, Market Crash", ("tool", "Company Fears"): "Company Worries, Risk Factors", ("tool", "Private Loans"): "Private Credit, BDC, Direct Lending, Business Development Companies, Loan Marks", ("tool", "New Share Risk"): "Dilution, Share Offerings, Warrants, Reverse Splits, Cash Runway", ("tool", "Companies Being Bought"): "Takeovers, Mergers, Acquisitions, Buyouts, Merger Arbitrage", ("tool", "Company Announcements"): "Results and Filings, SEC Filings", ("tool", "Insider Trades"): "Owners, Insider Buying"}
+            ("tool", "Portfolio"): "My Stocks, Holdings", ("tool", "Create Your Own"): "Build Your Own, Own Rules", ("tool", "Watchlist"): "My Stocks, Followed Stocks", ("tool", "Markets"): "Market Dashboard", ("tool", "Top Investors"): "Smart Investors, Smart Money", ("tool", "On the Most Lists"): "Scan Match", ("tool", "Risk Monitor"): "Warning Signs, What Happens Next, Bankruptcy, Recession, Market Crash", ("tool", "Company Fears"): "Company Worries, Risk Factors", ("tool", "Private Loans"): "Private Credit, BDC, Direct Lending, Business Development Companies, Loan Marks", ("tool", "Fund Reports"): "Mutual Funds, ETFs, Fund Fees, Expense Ratio, Fund Holdings, Cheaper Funds, Fund Grades", ("tool", "New Share Risk"): "Dilution, Share Offerings, Warrants, Reverse Splits, Cash Runway", ("tool", "Companies Being Bought"): "Takeovers, Mergers, Acquisitions, Buyouts, Merger Arbitrage", ("tool", "Company Announcements"): "Results and Filings, SEC Filings", ("tool", "Insider Trades"): "Owners, Insider Buying"}
 
 
 def search_options(companies):
@@ -212,20 +220,21 @@ def _go_to_found(pages):
         st.switch_page(pages[item.page], query_params=item.params)
 
 
+def questions():
+    """{question: the pages of Insights that answer it}."""
+    known = [page for named in QUESTIONS.values() for page in named]
+    found = {question: [next(item for item in MENU[INSIGHTS] if item.page == page) for page in named] for question, named in QUESTIONS.items()}
+    found[list(found)[-1]] += [item for item in MENU[INSIGHTS] if item.page not in known]
+    return found
+
+
 def _draw_links(groups, pages, here, about=False):
     """here is the name of the page that is open, which is marked. about adds what each page is for."""
     groups = {title: shown for title, items in groups.items() if (shown := [item for item in items if _is_here(item)])}
     for title, items in groups.items():
         with st.container():
-            st.html(_group_html(title, about))
+            st.html(f'<div class="menu-group">{title}</div>')
             _draw_page_links(items, pages, here, about)
-
-
-def _group_html(title, about):
-    if title != INSIGHTS:
-        return f'<div class="menu-group">{title}</div>'
-    mark, promise = GROWING
-    return f'<div class="menu-group deep"><b>{title}</b> <span>{mark}</span>{f"<p>{promise}</p>" if about else ""}</div>'
 
 
 def _draw_page_links(items, pages, here, about=False):
@@ -236,16 +245,43 @@ def _draw_page_links(items, pages, here, about=False):
             st.page_link(pages[item.page], label=label, icon=f":material/{item.icon}:", query_params=item.params or None)
 
 
-def _draw_list(name, key, menu, groups, pages, current, here):
-    """A name in the bar that opens a list of pages. The keys change with the page, so a list closes once a page has been picked."""
-    items = [item for items in groups.values() for item in items if _is_here(item)]
-    if not items:
-        return
+@contextlib.contextmanager
+def _list(name, key, menu, items, current, here):
+    """A name in the bar that opens a list of these pages, which the caller draws. The keys change with the page, so a list closes once a page has been picked."""
     opens = lambda items: PART_OF.get(here, here) in {name for item in items for name in (item.name, item.page)}
     is_open = opens(items) and not opens(main_items())
     with st.container(key=key, width="content"), st.container(key=f"{'open_page' if is_open else 'page'}_{key}"), st.popover(name, type="tertiary", key=f"{key}_on_{current.url_path}"):
         with st.container(key=menu, horizontal=True):
-            _draw_links(groups, pages, here, about=True)
+            yield
+
+
+def _draw_more(pages, current, here):
+    groups = {title: items for title, items in MENU.items() if title != INSIGHTS}
+    with _list("More", "more", "menu", [item for items in groups.values() for item in items], current, here):
+        _draw_links(groups, pages, here, about=True)
+
+
+def _draw_insights(pages, current, here):
+    """The list of our own research: under each question its pages, each with what it found."""
+    if not _is_here(FRONT):
+        return
+    found = insights.everything()
+    with _list(INSIGHTS, "insights", "insights_menu", [FRONT, *MENU[INSIGHTS]], current, here):
+        with st.container(key="insights_head", horizontal=True, vertical_alignment="center"):
+            st.html(f'<div class="menu-brand"><i role="img" aria-label="{BRAND}"></i><b>{INSIGHTS}</b><span>{blocks.PRO_MARK}</span></div><p class="menu-promise">{GROWING}</p>')
+            st.page_link(pages[FRONT.page], label="See All Insights")
+        for question, items in questions().items():
+            with st.container():
+                st.html(f'<div class="menu-group">{question}</div>')
+                _draw_page_links([item._replace(about=found[item.page].line if item.page in found else item.about) for item in items], pages, here, about=True)
+
+
+def _draw_insights_row(pages, here):
+    """The same on a phone: one line, which leads to the front page."""
+    if not _is_here(FRONT):
+        return
+    with st.container(key="insights_row"):
+        _draw_page_links([FRONT._replace(about=f"Our own research, in {len(MENU[INSIGHTS])} pages")], pages, here, about=True)
 
 
 def _draw_bottom_bar(pages, here):
@@ -268,18 +304,19 @@ def draw_top_bar(stocks, pages, current):
             search_box.draw(labels, on_found=lambda: open_found(labels), also=other_names(), first=well_known(labels), hint="Stock, fund or investor" if tool_data.fund_names() else search_box.HINT)
         with st.container(key="main_pages", horizontal=True):
             for item in (HOME, *main_items()):
-                if item.name == "My Stocks":
-                    _draw_list(INSIGHTS, "insights", "insights_menu", {INSIGHTS: MENU[INSIGHTS]}, pages, current, here)
                 with st.container(key="open_page" if PART_OF.get(here, here) in (item.name, item.page) else f"page_{item.page}", width="content"):
                     st.page_link(pages[item.page], label=item.name, icon=":material/home:" if item is HOME else None, query_params=item.params or None)
                     st.html(f'<div class="hint" aria-hidden="true"><span>{item.icon}</span><p>{item.about}</p></div>')  # shows while a mouse rests on the name
-        _draw_list("More", "more", "menu", {title: items for title, items in MENU.items() if title != INSIGHTS}, pages, current, here)
+                if item is HOME:
+                    _draw_insights(pages, current, here)
+        _draw_more(pages, current, here)
         with st.container(key="country"), st.container(key=f"country_{country_choice.current().code}"):
             country_choice.draw()
         with st.container(key="all_pages"):
             with st.popover("Menu", type="tertiary", icon=":material/menu:", key=f"menu_on_{current.url_path}"):
                 with st.container(key="full_menu"):
                     account.draw_in_menu(pages)
-                    _draw_links({"Main Pages": [HOME, *main_items()], **MENU}, pages, here)
-        account.draw_in_bar(pages)
+                    _draw_insights_row(pages, here)
+                    _draw_links({"Main Pages": [HOME, *main_items()], **{title: items for title, items in MENU.items() if title != INSIGHTS}}, pages, here)
         page_look.draw_site_switch()
+        account.draw_in_bar(pages)

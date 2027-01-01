@@ -31,8 +31,9 @@ GROWS = {
     "industries": ("All of Industry Sales", "The main finding, and one industry in full."),
     "shares": ("The Highest Risk List and All Details", "The rating of any company, and the full record of how often our ratings would have been right."),
     "offers": ("All of Companies Being Bought", "The list of open offers, and one offer in full."),
-    "loans": ("All of Private Loans", "The main finding, and one loan in full."),
+    "loans": ("All of Private Market", "The main finding, and one fund in full."),
     "bosses": ("All Companies Side by Side", "The main finding, and the answer for each company on its own stock page."),
+    "funds": ("All of Fund Reports", "The summary of any fund: how it has done, what it costs and its largest holdings."),
     "growth": ("All of Is This Growth Realistic?", "The main finding, and one example in full."),
 }
 

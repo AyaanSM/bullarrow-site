@@ -33,11 +33,12 @@ function sideTable(funds, owned, common, allOdds) {
     const { years, of } = common, long = years.length, name = (text, more) => el("span", {}, text, more ? el("small", {}, more) : null);
     // [what, [figure or null of each fund], how it is written, what stands below it, which is best: 1 the highest, -1 the lowest, 0 none]
     const rows = [
-        ["Our Grade"],
+/*G*/        ["Our Grade"],
         ["Grade, and How Many Such Funds Kept Up", funds.map((fund) => fund.grade || null), letter, (at, value) => allOdds[funds[at].plain ? "index" : funds[at].kind][value][0] + " of 100" + (funds[at].plain ? " index funds" : ""), 0],
-        ["Change of Manager", funds.map((fund) => fund.managers ? (fund.leaves ? "Yes" : "None named") : null), (value) => value, null, 0],
+/*g*/        /*V["Who Runs It"],V*/
+        ["Change of Manager", funds.map((fund) => fund.managers ? (fund.leaves ? "Yes" : "None named") : fund.plain ? "Not needed: an index decides" : null), (value) => value, null, 0],
         ["What It Costs"],
-        ["Yearly Fee", funds.map((fund) => fund.fees.at(-1)?.[1] ?? -fund.signs[0][1]), (value) => percent(value, 2), (at, value) => "$" + Math.round(value * 10000) + " on $10,000", -1],
+        ["Yearly Fee", funds.map(costOf), (value) => percent(value, 2), (at, value) => "$" + Math.round(value * 10000) + " on $10,000", -1],
         ["What It Returned"],
         long > 1 ? ["Average Year, " + years[0] + " to " + years.at(-1), of.map(averageYear), (value) => percent(value), null, 1] : null,
         ["Left After Taxes, Ten Years", funds.map((fund) => (fund.taxes?.[0] === 10 ? fund.taxes[2] : null)), (value) => percent(value), null, 1],
@@ -48,8 +49,10 @@ function sideTable(funds, owned, common, allOdds) {
         long > 4 ? ["Yearly Ups and Downs", of.map(swing), (value) => "±" + (value * 100).toFixed(0) + " pts", null, -1] : null,
         ["What It Owns"],
         ["Companies", owned.map((one) => one?.fund?.count ?? null), many, null, 0],
+        ["Largest Ten Holdings", owned.map((one) => one?.fund?.held?.length ? one.fund.held.slice(0, 20).reduce((all, it, at) => all + (at % 2 ? it : 0), 0) : null), (value) => percent(value, 0), null, 0],
+        ["Fund Size", owned.map((one) => one?.fund?.size || null), money, null, 0],
         ["Largest Sector", owned.map((one) => Object.entries(one?.fund?.sectors ?? {}).sort((a, b) => b[1] - a[1])[0] ?? null), (value) => percent(value[1], 0), (at, value) => value[0], 0],
-        ["Overlap With the S&P 500", owned.map((one) => one?.fund?.held?.length ? one.fund.name === one.market.name ? 1 : inCommon(one.fund.held, one.market.held).reduce((all, it) => all + it[1], 0) : null), (value) => percent(value, 0), null, 0],
+        ["Overlap With the S&P 500", owned.map((one) => one?.fund?.held?.length ? !one.market ? null : one.fund.name === one.market.name ? 1 : inCommon(one.fund.held, one.market.held).reduce((all, it) => all + it[1], 0) : null), (value) => percent(value, 0), null, 0],
         ["Holdings Replaced a Year", funds.map((fund) => fund.signs[3][1] === null ? null : -fund.signs[3][1]), (value) => percent(value, 0), null, 0],
     ].filter(Boolean);
     const line = ([what, values, write, below, best]) => {
@@ -85,7 +88,7 @@ function sideBySide(found) {
     document.title = "Compare Funds: BullArrow"; $("all").hidden = false;
     const chips = el("div", { className: "chips" }, funds.map((fund, at) => el("span", { className: "chip" }, el("i", { className: "dot", css: { background: LINES[at] } }), el("a", { href: "?fund=" + encodeURIComponent(names[at]), onclick: (event) => { event.preventDefault(); open(names[at]); } }, el("b", {}, callOf(fund)), fund.ticker ? el("small", {}, fund.name) : null), el("button", { type: "button", ariaLabel: "Take out " + fund.name, onclick: () => drop(at) }, "×"))), field);
     if (funds.length < 2) return show(el("p", { className: "kick" }, "Compare up to three funds"), el("h1", {}, funds.length ? "Add a Fund to Hold Against " + callOf(funds[0]) : "Which Funds Do You Want to Compare?"), chips);
-    const grown = common.of.map((values) => values.reduce((all, one) => all * (1 + one), 1)), fees = funds.map((fund) => fund.fees.at(-1)?.[1] ?? -fund.signs[0][1]), most = grown.indexOf(Math.max(...grown)), least = fees.indexOf(Math.min(...fees)), time = " Over " + word(long) + (long === 1 ? " Year" : " Years");
+    const grown = common.of.map((values) => values.reduce((all, one) => all * (1 + one), 1)), fees = funds.map(costOf), most = grown.indexOf(Math.max(...grown)), least = fees.indexOf(Math.min(...fees)), time = " Over " + word(long) + (long === 1 ? " Year" : " Years");
     const [grewMost, costsLeast] = funds.length === 2 ? [" Grew More", " Costs Less"] : [" Grew Most", " Costs Least"];
     const title = !long ? callOf(funds[least]) + costsLeast : most === least ? callOf(funds[most]) + grewMost + " and" + costsLeast + time : callOf(funds[most]) + grewMost + time + ", " + callOf(funds[least]) + costsLeast;
     const other = most === least ? grown.indexOf(Math.min(...grown)) : least, points = (value) => Math.abs(value * 100).toFixed(1) + " points", shown = (value) => Math.round(value * 1000) / 1000, yearly = long ? shown(averageYear(common.of[most])) - shown(averageYear(common.of[other])) : 0, dearer = Math.round((fees[most] - fees[other]) * 10000), deeper = long ? shown(Math.min(...common.of[other])) - shown(Math.min(...common.of[most])) : 0;
@@ -93,6 +96,6 @@ function sideBySide(found) {
     const left = [most, other].map((at) => (long === 10 && funds[at].taxes?.[0] === 10 ? shown(funds[at].taxes[2]) : null)), after = left.includes(null) || other === most ? "" : " After the highest federal taxes, " + (left[0] > left[1] ? "it was ahead by " + points(left[0] - left[1]) + "." : left[0] < left[1] ? callOf(funds[other]) + " was ahead by " + points(left[1] - left[0]) + "." : "both returned the same.");
     show(el("p", { className: "kick" }, word(funds.length) + " funds side by side"), el("h1", {}, title), trade ? el("p", { className: "say lead" }, trade + after) : null, chips, el("div", { className: "grid" },
         long ? block("w7", "What $10,000 Became", say("Over the " + word(long).toLowerCase() + (long === 1 ? " year" : " years") + " that all of them have, after fees."), growthOfAll(funds, common)) : block("w7", "No Year in Common", say("These funds have no full calendar year that all of them can show.")), sameBlock(funds, owned),
-        block("w12", "Figure by Figure", sideTable(funds, owned, common, found[0].odds), note("Bold is the lowest cost, the highest return or the mildest fall of its row. Past returns don’t tell which will do better from here, and this is information, not advice. The fee is that of the cheapest share class. After taxes: what the highest federal rate left of the average year, before selling; it doesn’t count inside a retirement account. Returns are for whole calendar years, from the prospectuses at the SEC."))));
+        block("w12", "Figure by Figure", sideTable(funds, owned, common/*G*/, found[0].odds/*g*/), note("Bold is the lowest cost, the highest return or the mildest fall of its row. Past returns don’t tell which will do better from here, and this is information, not advice. The fee is that of the class most people can buy. After taxes: what the highest federal rate left of the average year, before selling; it doesn’t count inside a retirement account. Returns are for whole calendar years, from the prospectuses at the SEC."))));
 }
 `;

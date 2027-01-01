@@ -10,7 +10,7 @@
 //   /admin/data/...             questions to the data service, before programs may ask, see data_admin.js
 //   /admin/check-up             a check-up of funds and portfolios, see check_up.js
 //   /admin/takeovers            takeovers with their odds, see odds.js
-//   /admin/fund-reports         a grade and a report for every US stock fund, see fund_report.js
+//   /admin/fund-reports         leads to /fund-reports, which everybody can open and where only admins see the grades, see fund_report.js
 //   /admin/pages                the pages for admins that stand under Insights in the site's menu, see startAdminPages in site.js
 //   /admin/overview, /posts, /records, /file, and POST /admin/post, /add, /numbers, /network     the other tabs, see desk.js
 //
@@ -18,11 +18,12 @@
 // log (admin_store.js) before it shows an account or changes anything: without the log neither works. Auth0 has the accounts, and its application
 // Delete accounts needs read:users, update:users and delete:users. privacy_view.py says all this to members, so a change here may need one there.
 
+import { framed } from "./admin_frame.js";
 import { PAGE } from "./admin_page.js";
 import { aboutEmails } from "./alerts.js";
 import { checkUp, checkUpPage } from "./check_up.js";
 import { desk } from "./desk.js";
-import { fundReport, fundReportPage } from "./fund_report.js";
+import { fundReport, fundReportPage, openReport, openReportPage } from "./fund_report.js";
 import { historyFiles } from "./history_files.js";
 import { bothOf, homeOf } from "./join.js";
 import { dataPage } from "./data_admin.js";
@@ -128,19 +129,24 @@ const WHY = {
     404: "This account doesn't exist any more.", 429: "Auth0 is busy. Try again in a few seconds.",
 };
 
-async function pageFor(env, url, page) {
+const ALONE = (once) => `default-src 'none'; script-src 'nonce-${once}'; style-src 'nonce-${once}'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+const FRAMED = (once) => `default-src 'none'; script-src 'self' 'nonce-${once}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; // the site's own code comes from files, and its rows have styles of their own
+
+/** A page with what a browser needs to trust it. frame is the file with the site's own bar and menu that it stands in, see admin_frame.js. open: for everybody, so search engines may list it. */
+async function pageFor(env, url, page, frame = "", open = false) {
     const font = await env.ASSETS.fetch(new URL("/live.json", url)).then((answer) => answer.json()).then((built) => built.assets.fonts.inter).catch(() => ""); // its name changes with its content
+    const inFrame = frame ? await env.ASSETS.fetch(new URL(frame, url)).then((answer) => (answer.status === 200 ? answer.text() : null)).then((text) => framed(page, text, !open)).catch(() => null) : null;
     const once = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-    return new Response(page.replaceAll("ONCE", once).replace("FONT", font), { headers: {
-        "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "same-origin", "strict-transport-security": "max-age=31536000", "x-content-type-options": "nosniff",
-        "content-security-policy": `default-src 'none'; script-src 'nonce-${once}'; style-src 'nonce-${once}'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    return new Response((inFrame ?? page).replaceAll("ONCE", once).replace("FONT", font), { headers: {
+        "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...(!open && { "x-robots-tag": "noindex" }), "referrer-policy": "same-origin", "strict-transport-security": "max-age=31536000", "x-content-type-options": "nosniff",
+        "content-security-policy": (inFrame ? FRAMED : ALONE)(once),
     } });
 }
 
-const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": fundReportPage, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
+const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": null, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
 
 // Under Insights, after the pages for everybody, each with an icon of its own: make_icons.py puts these in the font. One that isn't among PAGES yet is left out
-const LISTED = [["Company Financial History", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"], ["Fund Grades", "/admin/fund-reports", "grading"]];
+const LISTED = [["Company Financial History", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
 
 /** The answer to an address of the admins' page. null for every other address, and for everybody who isn't an admin. */
 export async function admin(request, env, context, url) {
@@ -148,7 +154,8 @@ export async function admin(request, env, context, url) {
     const who = await adminOf(request, env), what = url.pathname.slice("/admin/".length), reading = request.method === "GET";
     if (Object.hasOwn(PAGES, url.pathname)) {
         if (!reading) return null;
-        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname]());
+        if (who?.fresh && what === "fund-reports") return Response.redirect(new URL(`/fund-reports${url.search}`, url).href, 302); // the page for everybody, where an admin sees the grade too
+        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname](), url.pathname === "/admin" ? "" : "/admin/frame");
         const isOut = !/(^|;\s*)offherd_signed_in=1/.test(request.headers.get("cookie") ?? "");
         return who || isOut ? new Response(null, { status: 302, headers: { location: `/sign-in/google?back=${url.pathname}`, "cache-control": "no-store" } }) : null;
     }
@@ -183,4 +190,14 @@ export async function admin(request, env, context, url) {
         console.error(`Admin: ${error.message}`); // never with anything about a person
         return say({ error: WHY[error.status] ?? "That didn't work. Try again in a moment." }, error.status === 404 ? 404 : 502);
     }
+}
+
+const AGAIN = '<p class="note"><a href="/admin/fund-reports">Sign in again to see the grades</a></p>'; // for an admin who signed in more than a day ago
+
+/** Fund Reports, for everybody: an admin gets the page with the grades, and visitors the one without. null for every other address. */
+export async function openReports(request, env, url, tooMany) {
+    if (!/^\/fund-reports(\/|$)/.test(url.pathname) || request.method !== "GET" || !env.BACKUPS) return null;
+    if (url.pathname !== "/fund-reports") return (await tooMany(request, env)) ? "slower" : openReport(env, url, url.pathname.slice(1));
+    const who = await adminOf(request, env);
+    return pageFor(env, url, who?.fresh ? fundReportPage() : who ? openReportPage().replace("<main>", () => `<main>${AGAIN}`) : openReportPage(), "/fund-reports", true);
 }

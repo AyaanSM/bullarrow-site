@@ -22,6 +22,7 @@ The SEC asks automated tools to identify themselves: set SEC_USER_AGENT to your 
 "name email" before running this yourself.
 """
 
+import functools
 import json
 import os
 import sys
@@ -37,6 +38,7 @@ import requests
 import fall_odds
 import point_in_time as pit
 import screener_engine as screener
+import sec_filings
 import strategy_test
 import strategy_update
 import technical_engine as technical
@@ -48,6 +50,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 CACHE_DIR = BASE_DIR / ".cache"
 COMPANIES_FILE = DATA_DIR / "sp500_companies.csv"
+LATE_FILE = DATA_DIR / "late_reports.csv.gz"  # figures from reports that the SEC's file leaves out, for runs that can't open the reports themselves
 
 START = "2011-12-31"  # first rebalance date
 BENCHMARK = "SPY"
@@ -79,6 +82,9 @@ YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
 MEMBERS_URL = "https://raw.githubusercontent.com/fja05680/sp500/HEAD/"
 RETRY_WAITS = (0, 5, 20, 45)
 FEWEST_FOR_NEW = 0.95  # share of the index with data before a list counts that nobody has traded yet
+
+
+_found = {}  # {company number: what the SEC's file lacks}
 
 
 def download(url, headers, cache_name):
@@ -203,9 +209,28 @@ def _facts_of(cik):
         if text is None:
             return None
         path.parent.mkdir(parents=True, exist_ok=True)
-        pit.tidy_facts(json.loads(text)).to_csv(path, index=False)
+        facts = json.loads(text)
+        known = pit.tidy_facts(facts)
+        if os.environ.get("SEC_USER_AGENT"):  # the SEC's file leaves out reports of companies that file with their subsidiaries, mostly utilities
+            sec_filings._add_missing_reports(cik, facts)
+        with_late(cik, known, pit.tidy_facts(facts)).to_csv(path, index=False)
         (CACHE_DIR / raw_name).unlink()  # several MB each, and no longer needed
     return pd.read_csv(path, parse_dates=["start", "end", "filed"])
+
+
+@functools.cache
+def _late():
+    """The kept figures of late reports, by company."""
+    return dict(list(pd.read_csv(LATE_FILE, parse_dates=["start", "end", "filed"]).groupby("cik"))) if LATE_FILE.exists() else {}
+
+
+def with_late(cik, known, facts):
+    """All figures of a company, with those kept from late reports. known are those of the SEC's file, and what it lacks is kept for the next run."""
+    facts = pd.concat([part for part in (facts, _late().get(cik)) if part is not None])[pit.COLUMNS].drop_duplicates(ignore_index=True)
+    late = pd.concat([facts, known, known]).drop_duplicates(keep=False)
+    if len(late):
+        _found[cik] = late.assign(cik=cik)
+    return facts
 
 
 def load_companies(current):
@@ -349,6 +374,10 @@ def main():
     })
     print(f"Downloading {len(needed)} companies' filings from the SEC")
     filings = try_each(load_facts, needed, workers=3)
+
+    if _found:
+        pd.concat([_found[cik] for cik in sorted(_found)]).to_csv(LATE_FILE, index=False, compression={"method": "gzip", "mtime": 0})
+        print(f"{len(_found)} companies have figures from reports that the SEC's file leaves out")
 
     market = spy[1].pct_change()
     returns = {t: p[1].pct_change() for t, p in prices.items() if p}

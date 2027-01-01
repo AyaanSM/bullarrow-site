@@ -1,10 +1,11 @@
-// The tabs of the page Industry Sales beside its Overview: who has reported already, sales beside profit, every company beside its
+// The tabs of the page Industry Sales beside its Overview: the visitor's own stocks, the months that no company has reported yet, the last quarters side by side, who has reported already, sales beside profit, every company beside its
 // industry, and all quarters at once. industry_sales.py works out the numbers, and all of it is drawn here, so that a press takes no time.
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const VIEWS = [["overview", "Overview"], ["reported", "Just Reported", "New"], ["profit", "Sales and Profit", "Profit"], ["companies", "Winners and Losers", "Companies"], ["history", "15 Years"]]; // with a short name where all have to fit on a phone
+const VIEWS = [["overview", "Overview"], ["mine", "Your Stocks"], ["next", "Newest Months"], ["quarters", "Quarter by Quarter", "Quarters"], ["reported", "Just Reported", "Reported"], ["profit", "Sales and Profit", "Profit"], ["companies", "Winners and Losers", "Companies"], ["history", "15 Years"]];
 const FIRST = "Chips and Electronics", ROWS = 12, DAYS = 30;
 const safe = (text) => String(text).replace(/[&<>"]/g, (letter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[letter]);
+const versus = (one, other) => `<span class="in-long">${one} against ${other}</span><span class="in-narrow">${one}</span>`; // on a phone the text above the table says what with
 const middle = (values) => { const all = [...values].sort((a, b) => a - b), at = all.length >> 1; return all.length % 2 ? all[at] : (all[at - 1] + all[at]) / 2; };
 const signed = (value, digits = 0) => { const text = Math.abs(value).toFixed(digits); return +text ? `${value < 0 ? "−" : "+"}${text}` : text; };
 const percent = (value) => (value === null ? "–" : `${signed(value, Math.abs(value) < 0.95 ? 1 : 0)}%`);
@@ -22,11 +23,12 @@ const around = (quarter) => { const first = quarter[5] * 3 - 2; return `from mid
 const yearBefore = (quarter) => `${quarter.slice(0, 4) - 1}${quarter.slice(4)}`;
 const stock = (company) => `<a href="stock?stock=${encodeURIComponent(company.ticker)}" target="_self">${safe(company.name)}</a>`;
 const block = (title, note, inside, extra = "") => `<section class="in-b ${extra}"><h2>${title}</h2>${note ? `<p class="in-note">${note}</p>` : ""}${inside}</section>`;
-const table = (heads, rows, first = ROWS) => `<table data-first="${first}"><thead><tr>${heads.map((head) => `<th${head[1] ? ` class="${head[1]}"` : ""}>${head[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+const table = (heads, rows, first = ROWS) => `<table data-first="${first}"><thead><tr>${heads.map((head) => `<th${head[1] ? ` class="${head[1]}"` : ""}>${head[0]}${head[2] ? `<small>${head[2]}</small>` : ""}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
 
 function prepared(sent) {
     const data = { ...sent };
     data.companies = sent.companies.map(([ticker, name, industry, sales, growth, margin, marginBefore, part, taken, last, end]) => ({ ticker, name, industry: sent.industries[industry], sales, growth, margin, marginBefore, part, taken, last, end }));
+    data.early = (sent.early ?? []).map(([ticker, name, industry, end, filed, sales, growth, last]) => ({ ticker, name, industry: sent.industries[industry], end, filed, sales, growth, last }));
     data.fresh = sent.fresh.map(([ticker, name, industry, end, filed, sales, growth, last]) => ({ ticker, name, industry: sent.industries[industry], end, filed, sales, growth, last }));
     for (const one of data.fresh) { const own = data.companies.find((other) => other.ticker === one.ticker); if (own) { own.filed = one.filed; if (own.end < one.end) own.newer = one; } }
     data.named = data.industries.filter((one) => one.name !== "All Others");
@@ -40,7 +42,7 @@ function strip(data) {
     return `<dl class="in-strip"><div><dt><span class="in-long">Newest full quarter</span><span class="in-narrow">Quarter</span></dt><dd>${short(data.quarter)}</dd></div><div><dt>Newest report</dt><dd>${day(data.until)}</dd></div><div><dt><span class="in-long">Next: ${short(data.next)}</span><span class="in-narrow">${short(data.next).split(" ")[0]}</span></dt><dd>${data.came.toLocaleString("en-US")} of ${all.toLocaleString("en-US")} reported<small><span class="in-long">most should by ${day(late)}</span><span class="in-narrow">most by ${day(late).split(",")[0]}</span></small></dd></div></dl>`;
 }
 
-// ---------------------------------------------------------------- the overview: what stands out, and the visitor's own stocks
+// ---------------------------------------------------------------- the visitor's own stocks
 
 function mine() {
     const kept = (name) => { try { return JSON.parse(localStorage.getItem(`offherd:${name}`)); } catch { return null; } };
@@ -48,13 +50,42 @@ function mine() {
     return [...new Set([...(Array.isArray(portfolio?.lots) ? portfolio.lots.map((lot) => lot?.ticker) : []), ...(Array.isArray(watchlist) ? watchlist : [])])];
 }
 
-function yours(data) {
-    const own = mine().map((ticker) => data.companies.find((one) => one.ticker === ticker)).filter((one) => one && one.industry.name !== "All Others").map((one) => ({ ...one, gap: one.growth - one.industry.typical })).sort((a, b) => a.gap - b.gap);
-    if (!own.length) return "";
-    const behind = own.filter((one) => one.gap <= -1).length;
-    return block(behind ? `${behind} of Your ${own.length} ${own.length === 1 ? "Stock" : "Stocks"} Grew Slower Than ${own.length === 1 ? "Its" : "Their"} Industry` : `None of Your ${own.length === 1 ? "Stocks" : `${own.length} Stocks`} Grew Slower Than Its Industry`, `Sales of ${short(data.quarter)} against a year before.`,
-        table([["Your Stock"], ["Its Sales"], ["Its Industry"], ["Difference"]], own.map((one) => `<tr><td><button type="button" data-company="${safe(one.ticker)}">${safe(one.name)}</button><small>${one.industry.name}</small>${one.filed ? `<small class="in-fresh">${one.newer ? `Newer report ${day(one.filed, false)}: ${percent(one.newer.growth)}` : `New report ${day(one.filed, false)}`}</small>` : ""}</td><td>${colored(one.growth)}</td><td class="in-soft">${percent(one.industry.typical)}</td><td>${apart(one)}</td></tr>`), 6) + `<p class="in-end">From your portfolio and watchlist, without banks, insurers, property, funds and companies outside these ${data.named.length} industries.</p>`);
+// Which of the visitor's stocks reported since they last looked at them. kept: {seen: ms, now: {ticker: day of its newest report, or ""}, before: {seen, now} of the
+// visit before}. A stock that wasn't in their lists then isn't news. PAUSE away makes the next look a new visit, as in tools.js
+const PAUSE = 30 * 60e3;
+function sinceVisit(kept, reports, now) {
+    const old = kept?.now && typeof kept.now === "object" ? kept : null, before = !old ? null : now - old.seen > PAUSE ? { seen: old.seen, now: old.now } : old.before ?? null;
+    return { news: Object.keys(reports).filter((ticker) => typeof before?.now?.[ticker] === "string" && reports[ticker] > before.now[ticker]), last: before?.seen ?? null, next: { seen: now, now: reports, before } };
 }
+// opened: the visitor sees the tab. Until then the news stay new, and only a first visit is noted
+function visited(data, opened) {
+    const place = "offherd:industry-visit", known = new Set(data.companies.map((one) => one.ticker)), filed = Object.fromEntries(data.fresh.map((one) => [one.ticker, one.filed]));
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(place)); } catch { /* storage is refused, so every visit is the first */ }
+    const { news, last, next } = sinceVisit(kept, Object.fromEntries(mine().filter((ticker) => known.has(ticker) || filed[ticker]).map((ticker) => [ticker, filed[ticker] ?? ""])), Date.now());
+    if (opened || !kept) try { localStorage.setItem(place, JSON.stringify(next)); } catch { /* the same */ }
+    return { news: data.fresh.filter((one) => news.includes(one.ticker)).sort((a, b) => (a.filed < b.filed ? 1 : a.filed > b.filed ? -1 : b.sales - a.sales)), last, own: Object.keys(next.now).length };
+}
+const SHOWN = 4;
+function news(data) {
+    const { news: found, last, own } = visited(data, true);
+    if (!own || !last) return "";
+    const date = new Date(last), on = day(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, false), when = Date.now() - last > DAYS * 864e5 ? `in the last ${DAYS} days` : `since you last looked, on ${on}`;
+    if (!found.length) return `<p class="in-since">${own === 1 ? "Your stock hasn’t" : `None of your ${own} stocks has`} reported ${when}.</p>`;
+    const line = (one) => `<li><button type="button" data-company="${safe(one.ticker)}">${safe(one.name)}</button><span>${colored(one.growth)}</span><small>${day(one.filed, false)}${one.last === null ? "" : `, before ${percent(one.last)}`}</small></li>`;
+    return `<div class="in-since" role="status"><b>${found.length} of your stocks ${found.length === 1 ? "has" : "have"} reported ${when}</b><p>Sales against a year before, with the day of the report and the growth three months earlier.</p><ul>${found.slice(0, SHOWN).map(line).join("")}</ul>${found.length > SHOWN ? `<details><summary>${found.length - SHOWN} More</summary><ul>${found.slice(SHOWN).map(line).join("")}</ul></details>` : ""}</div>`;
+}
+
+function yours(data) {
+    const kept = mine(), own = kept.map((ticker) => data.companies.find((one) => one.ticker === ticker)).filter((one) => one && one.industry.name !== "All Others").map((one) => ({ ...one, gap: one.growth - one.industry.typical })).sort((a, b) => a.gap - b.gap);
+    const links = 'your <a href="portfolio" target="_self">Portfolio</a> or <a href="watchlist" target="_self">Watchlist</a>';
+    if (!own.length) return block(kept.length ? "None of Your Stocks Is in These Industries" : "Compare Your Stocks With Their Industries", kept.length ? `Banks, insurers, property, funds and companies outside these ${data.named.length} industries aren’t counted here. Add others to ${links}.` : `Add stocks to ${links}, and this tab shows which of them grow faster than their industry, and which have reported since you last looked.`, "");
+    const behind = own.filter((one) => one.gap <= -1).length, now = short(data.quarter), was = short(yearBefore(data.quarter)), told = news(data);
+    return `${told}${block(behind ? `${behind} of Your ${own.length} ${own.length === 1 ? "Stock" : "Stocks"} Grew Slower Than ${own.length === 1 ? "Its" : "Their"} Industry` : `None of Your ${own.length === 1 ? "Stocks" : `${own.length} Stocks`} Grew Slower Than Its Industry`, `Sales of ${months(data.quarter)} against a year before, beside the typical company of the industry. The largest gap first.`,
+        table([["Your Stock"], ["Sales Growth", "", versus(now, was)], ["Its Industry", "", versus(now, was)], ["Difference", "", "in points"]], own.map((one) => `<tr><td><button type="button" data-company="${safe(one.ticker)}">${safe(one.name)}</button><small>${one.industry.name}</small>${one.filed ? `<small class="in-fresh">${one.newer ? `Newer report ${day(one.filed, false)}: ${percent(one.newer.growth)}` : `New report ${day(one.filed, false)}`}</small>` : ""}</td><td>${colored(one.growth)}</td><td class="in-soft">${percent(one.industry.typical)}</td><td>${apart(one)}</td></tr>`), 15) + `<p class="in-end">From your portfolio and watchlist, which only your browser knows. Banks, insurers, property, funds and companies outside these ${data.named.length} industries aren’t here.${told ? "" : " When you come back, you see here which of them have reported in between."}</p>`)}`;
+}
+
+// ---------------------------------------------------------------- what stands out, on the overview
 
 function overview(data) {
     const now = (values) => values.at(-1), was = (values) => values.at(-5), rows = Object.entries(data.heat.rows).filter(([, values]) => now(values) !== null && was(values) !== null);
@@ -68,7 +99,63 @@ function overview(data) {
         taker && [`${parts(taker.part - taker.taken)} → ${parts(taker.part)}`, "The Biggest Gain of Share", `${safe(taker.name)}’s share of all sales in ${taker.industry.name}, ${short(yearBefore(data.quarter))} and ${short(data.quarter)}.`, `data-company="${safe(taker.ticker)}"`],
         data.fresh.length >= 10 && [`${up} of ${data.fresh.length}`, `The Last ${DAYS} Days`, `companies that reported since ${day(data.since, false)} sold more than a year before.`, 'data-to="reported"'],
     ].filter(Boolean);
-    return `${yours(data)}<h2 class="in-over">What Stands Out</h2><div class="in-cards">${cards.map(([figure, title, text, to]) => `<button type="button" ${to}><span>${title}</span><b>${figure}</b><small>${text}</small></button>`).join("")}</div>`;
+    return `<h2 class="in-over">What Stands Out</h2><div class="in-cards">${cards.map(([figure, title, text, to]) => `<button type="button" ${to}><span>${title}</span><b>${figure}</b><small>${text}</small></button>`).join("")}</div>`;
+}
+
+// ---------------------------------------------------------------- the quarter that companies haven't reported yet: official monthly sales, and who is early
+
+const exact = (value) => (value === null ? "–" : `${signed(value, 1)}%`), listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+const change = (value) => `<span class="${value >= 1 ? "in-up" : value <= -1 ? "in-down" : ""}">${signed(value, 1)}</span>`;
+const CLOSENESS = ["Weak", "Partly", "Close"];
+function ahead(data) {
+    const { early, monthly } = data, now = short(data.quarter), then = short(data.next), quarterMonths = [0, 1, 2].map((at) => MONTHS[(data.next[5] - 1) * 3 + at]), late = new Date(Date.UTC(+data.next.slice(0, 4), data.next[5] * 3, 47)).toISOString().slice(0, 10);
+    const line = (one, gap = +(one.at(-1) - one.at(-3)).toFixed(1)) => ({ before: one.at(-3), out: one.at(-2), sum: one.at(-1), gap });
+    const rows = (monthly?.industries ?? []).map(([name, counted, ...rest]) => ({ name, counted, close: rest.at(-1), ...line(rest.slice(0, 3)) })).sort((a, b) => b.sum - a.sum), stores = (monthly?.stores ?? []).map(([name, ...rest]) => ({ name, ...line(rest) })).sort((a, b) => b.sum - a.sum);
+    const most = Math.max(0, ...[...rows, ...stores].map((one) => one.out.length)), known = quarterMonths.slice(0, most), faster = rows.filter((one) => one.gap >= 1).length, slower = rows.filter((one) => one.gap <= -1).length;
+    const heads = (first) => [[first], [now.split(" ")[0], "", "whole quarter"], ...known.map((month) => [month.slice(0, 3), "in-wide", data.next.slice(0, 4)]), [`Since ${quarterMonths[0].slice(0, 3)}`, "", "months that are out"], ["Change", "", "in points"]];
+    const cells = (one) => `<td class="in-soft">${exact(one.before)}</td>${known.map((_, at) => `<td class="in-wide">${exact(one.out[at] ?? null)}</td>`).join("")}<td><b>${exact(one.sum)}</b><small class="in-narrow">${one.out.length === 1 ? `${known[0].slice(0, 3)} only` : `${one.out.length} months`}</small></td><td>${change(one.gap)}</td>`;
+    const lead = `Only ${data.came} of ${data.companies.length.toLocaleString("en-US")} companies have reported ${months(data.next)}. Most will by ${day(late)}.`;
+    const industry = (name) => rows.find((one) => one.name === name), facts = [["Stores", "stores, without car dealers and gas stations"], ["Restaurants", "restaurants and bars"], ["Machinery", "machinery factories"], ["Wholesale", "wholesalers"]].map(([name, text]) => [industry(name), text]).filter(([one]) => one).map(([one, text]) => [exact(one.sum), `${text}, ${one.out.length === 1 ? known[0] : `${known[0]} to ${known[one.out.length - 1]}`}. Before: ${exact(one.before)}`]);
+    const until = (kind) => (monthly?.days?.[kind] ? day(monthly.days[kind]) : "");
+    const title = faster > slower ? `${faster} of ${rows.length} Industries Have Sped Up Since ${quarterMonths[0]}` : slower > faster ? `${slower} of ${rows.length} Industries Have Slowed Since ${quarterMonths[0]}` : `As Many Industries Speed Up as Slow Down Since ${quarterMonths[0]}`;
+    const up = early.filter((one) => one.growth > 0).length;
+    const top = rows.length ? block(title, `${lead} But the US Census Bureau asks stores, factories and wholesalers every month what they sold. ${listed(known)} ${known.length > 1 ? "are" : "is"} out, against the same months a year before.`, `<div class="in-facts">${facts.map(([figure, text]) => `<div><b>${figure}</b><span>${text}</span></div>`).join("")}</div>`)
+        : block(`${months(data.next)}: No Official Monthly Sales Yet`, `${lead} The US Census Bureau’s first figures for ${quarterMonths[0]} come in the middle of ${quarterMonths[1]}. This page adds them the same day.`, "");
+    return `${top}
+        ${rows.length ? block(`Official Monthly Sales, by Industry`, `Sales against a year before. <b>Change</b> is the difference to ${months(data.quarter)}: green is faster, red is slower. <b>Link</b> says how closely our listed companies’ growth has gone with these figures since 2011, without the pandemic.`, table([...heads("Industry"), ["Link", "in-wide", "to listed companies"]], rows.map((one) => `<tr><td><button type="button" data-open="${safe(one.name)}">${one.name}</button><small>${one.counted}</small>${one.close === null ? "" : `<small class="in-narrow">Link: ${CLOSENESS[one.close].toLowerCase()}</small>`}</td>${cells(one)}<td class="in-wide${one.close === 2 ? "" : " in-soft"}">${one.close === null ? "–" : CLOSENESS[one.close]}</td></tr>`), 99) + `<p class="in-end"><b>Before you rely on it:</b> these are surveys, and the Census Bureau corrects them in later months. They count all US businesses, private ones too, but not what American companies sell abroad. They are in dollars, so higher prices count as higher sales, as with oil and metals. ${data.named.length - rows.length} of our industries, such as software and hospitals, have no monthly figures.</p>`) : ""}
+        ${stores.length ? block("Stores, by Kind", `Sales against a year before, ${listed(known)}.`, table(heads("Kind of Store"), stores.map((one) => `<tr><td>${one.name}</td>${cells(one)}</tr>`), 99)) : ""}
+        ${early.length ? block(`${early.length === 1 ? "1 Company Has" : `${early.length} Companies Have`} Reported ${then} Already`, `Their quarters ended after mid-${MONTHS[data.next[5] * 3 - 2]}, so most of their days are in ${months(data.next)}. ${up} of ${early.length} sold more than a year before. New ones are added every night.`, table([["Company"], ["Quarter Ended"], ["Sales", "in-wide", "in that quarter"], ["Sales Growth", "", "against a year before"], ["Quarter Before", "", "its growth then"]], early.map((one) => `<tr><td>${stock(one)}<small>${safe(one.industry.name)}</small></td><td>${day(one.end, false)}</td><td class="in-wide">${money(one.sales)}</td><td>${colored(one.growth)}</td><td class="in-soft">${percent(one.last)}</td></tr>`), 15)) : ""}
+        ${rows.length ? `<p class="in-note in-last">Source: US Census Bureau, monthly surveys of retail trade (${until("stores")}), manufacturers’ shipments (${until("factories")}) and wholesale trade (${until("wholesale")}), adjusted for the season and trading days. The growth is our calculation. The Census Bureau doesn’t endorse this page. Company figures: reports to the SEC.</p>` : ""}`;
+}
+
+// ---------------------------------------------------------------- the last quarters side by side
+
+const SPAN = 8, HALF = 4, WORDS = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven"];
+const warmth = (value) => (!value ? "" : value >= 15 ? "g3" : value >= 7 ? "g2" : value > 0 ? "g1" : value > -5 ? "r1" : value > -15 ? "r2" : "r3");
+function paced(data) {
+    return Object.keys(data.heat.rows).map((name) => {
+        const values = data.heat.growth[name].slice(-SPAN), step = (at) => (values.at(at) === null || values.at(at - 1) === null || values.at(at - 1) === undefined ? null : +(values.at(at) - values.at(at - 1)).toFixed(1));
+        let run = 0; // quarters in a row that were faster (or slower) than the one before, by a point or more
+        const way = Math.sign(step(-1) ?? 0);
+        while (run < SPAN - 1 && step(-1 - run) !== null && step(-1 - run) * way >= 1) run += 1;
+        return { name, values, moved: step(-1), run: run * way };
+    }).filter((one) => one.moved !== null).sort((a, b) => b.moved - a.moved);
+}
+function quarters(data) {
+    const rows = paced(data), heads = data.heat.quarters.slice(-SPAN), faster = rows.filter((one) => one.moved >= 1), slower = rows.filter((one) => one.moved <= -1), all = data.heat.growth["All Companies"].slice(-SPAN), old = (at) => (at < heads.length - HALF ? "in-old" : "in-new4");
+    const longest = [...rows].sort((a, b) => Math.abs(b.run) - Math.abs(a.run) || Math.abs(b.moved) - Math.abs(a.moved))[0], many = Math.abs(longest.run);
+    const title = many >= 3 ? `${longest.name}: ${longest.run > 0 ? "Faster" : "Slower"} ${WORDS[many]} Quarters in a Row` : `${faster.length} Industries Speed Up, ${slower.length} Slow Down`;
+    const word = (one) => (Math.abs(one.run) >= 2 ? `${one.run > 0 ? "faster" : "slower"} ${WORDS[Math.abs(one.run)].toLowerCase()} quarters in a row` : one.moved >= 1 ? "faster" : one.moved <= -1 ? "slower" : "about the same");
+    const row = (name, values, moved, text) => `<tr><td>${data.heat.rows[name] ? `<button type="button" data-open="${safe(name)}">${name}</button>` : name}<small>${text}</small><small class="in-narrow">${signed(moved, 1)} points</small></td>${values.map((value, at) => `<td class="${warmth(value)} ${old(at)}">${exact(value)}</td>`).join("")}<td class="in-wide">${change(moved)}</td></tr>`;
+    const total = +(all.at(-1) - all.at(-2)).toFixed(1), facts = [[`${faster.length} of ${rows.length}`, `industries grew faster in ${short(data.quarter)} than in the quarter before`], [`${slower.length} of ${rows.length}`, "grew more slowly"], [`${exact(all.at(-2))} → ${exact(all.at(-1))}`, `the typical company of all, ${short(heads.at(-2)).split(" ")[0]} and ${short(heads.at(-1))}`]];
+    return {
+        html: `${block(title, `Each quarter’s typical sales growth against the same quarter a year before, so that a strong holiday season doesn’t look like speeding up.`, `<div class="in-facts">${facts.map(([figure, text]) => `<div><b>${figure}</b><span>${text}</span></div>`).join("")}</div>`)}
+        ${block("The Last Eight Quarters, Side by Side", `The biggest change from ${short(heads.at(-2)).split(" ")[0]} to ${short(heads.at(-1))} first, in percentage points.`, `<div class="in-swap in-narrow">${[["", "Newest Four"], ["old", "Four Before"]].map(([part, text]) => `<button type="button" data-part="${part}" aria-pressed="${!part}">${text}</button>`).join("")}</div><div class="in-eight"><table class="in-grid"><thead><tr><th>Industry</th>${heads.map((quarter, at) => `<th class="${old(at)}">${short(quarter).split(" ")[0]}<small>${quarter.slice(0, 4)}</small></th>`).join("")}<th class="in-wide">Change<small>in points</small></th></tr></thead><tbody>${row("All Companies", all, total, "all industries together")}${rows.map((one) => row(one.name, one.values, one.moved, word(one))).join("")}</tbody></table></div><p class="in-end">Typical is the company in the middle. “Faster” and “slower” mean by one point or more. In small industries one company can move it by that much. This is what companies reported. It doesn’t say how the next quarter will be. Older quarters are in <button type="button" class="in-word" data-to="history">15 Years</button>.</p>`)}`,
+        wire(box) {
+            const eight = box.querySelector(".in-eight");
+            for (const button of box.querySelectorAll("[data-part]")) button.onclick = () => { eight.classList.toggle("old", button.dataset.part === "old"); for (const other of box.querySelectorAll("[data-part]")) other.setAttribute("aria-pressed", String(other === button)); };
+        },
+    };
 }
 
 // ---------------------------------------------------------------- the newest reports
@@ -79,14 +166,15 @@ function reported(data) {
     const up = fresh.filter((one) => one.growth > 0).length, both = fresh.filter((one) => one.last !== null), upLast = both.filter((one) => one.last > 0).length, faster = both.filter((one) => one.growth > one.last).length;
     const share = Math.round((up / fresh.length) * 100), before = Math.round((upLast / Math.max(both.length, 1)) * 100);
     const say = Math.abs(share - before) < 3 ? "Three months earlier it was about the same." : share > before ? "That is more than three months earlier." : "That is fewer than three months earlier.";
+    const calendar = new Date(Date.UTC(+data.quarter.slice(0, 4), data.quarter[5] * 3, 7)).toISOString().slice(0, 10), newerThan = fresh.filter((one) => one.end > calendar).length;
     const groups = data.named.map((industry) => ({ industry, own: fresh.filter((one) => one.industry === industry) })).filter(({ own }) => own.length >= 5).sort((a, b) => b.own.length - a.own.length);
     const facts = [[`${share}%`, "sold more than a year before"], [`${before}%`, "of the same companies did so three months earlier"], [percent(middle(fresh.map((one) => one.growth))), "typical sales growth in a year"], [`${faster} of ${both.length}`, "grew faster than three months earlier"]];
-    const list = (own) => table([["Company"], ["Quarter Ended", "in-wide"], ["Reported"], ["Sales", "in-wide"], ["Sales Growth"], ["Three Months Earlier"]], own.map((one) => `<tr><td>${stock(one)}<small>${safe(one.industry.name)}</small><small class="in-narrow">quarter to ${day(one.end, false)}</small></td><td class="in-wide">${day(one.end)}</td><td>${day(one.filed, false)}</td><td class="in-wide">${money(one.sales)}</td><td>${colored(one.growth)}</td><td class="in-soft">${percent(one.last)}</td></tr>`), 15);
+    const list = (own) => table([["Company"], ["Quarter Ended", "in-wide"], ["Reported"], ["Sales", "in-wide", "in that quarter"], ["Sales Growth", "", "against a year before"], ["Three Months Earlier", "", "growth in the quarter before"]], own.map((one) => `<tr><td>${stock(one)}<small>${safe(one.industry.name)}</small><small class="in-narrow">quarter to ${day(one.end, false)}</small></td><td class="in-wide">${day(one.end)}</td><td>${day(one.filed, false)}</td><td class="in-wide">${money(one.sales)}</td><td>${colored(one.growth)}</td><td class="in-soft">${percent(one.last)}</td></tr>`), 15);
     return {
-        html: `${block(`${share}% of the ${fresh.length.toLocaleString("en-US")} Newest Reports Show Higher Sales`, `Reports to the SEC ${since}, each against the same months a year before. ${say}`,
+        html: `${block(`${share}% of the ${fresh.length.toLocaleString("en-US")} Newest Reports Show Higher Sales`, `<b>What this is:</b> the companies that sent the SEC a quarterly report in the last ${DAYS} days, ${since}. ${newerThan} of them closed their quarter after ${MONTHS[data.quarter[5] * 3 - 1]}, so this is fresher than the Overview. Each is compared with the same months a year before. ${say}`,
             `<div class="in-facts">${facts.map(([figure, text]) => `<div><b>${figure}</b><span>${text}</span></div>`).join("")}</div>
             ${groups.length > 1 ? `<p class="in-end"><b>Not a fair sample of all companies.</b> The largest groups are ${groups[0].industry.name} (${groups[0].own.length}) and ${groups[1].industry.name} (${groups[1].own.length}). New reports are added every night.</p>` : ""}`)}
-        ${groups.length > 1 ? block("Industries With Five or More New Reports", "How many of these companies sold more than a year before, now and three months earlier.", table([["Industry"], ["Three Months Earlier"], ["Now"], ["Typical Growth"]], groups.map(({ industry, own }) => { const known = own.filter((one) => one.last !== null); return `<tr><td><button type="button" data-open="${safe(industry.name)}">${industry.name}</button></td><td class="in-soft">${known.filter((one) => one.last > 0).length} of ${known.length}</td><td><b>${own.filter((one) => one.growth > 0).length} of ${own.length}</b></td><td>${colored(middle(own.map((one) => one.growth)))}</td></tr>`; }), 99)) : ""}
+        ${groups.length > 1 ? block("Industries With Five or More New Reports", "How many of these companies sold more than a year before.", table([["Industry"], ["Quarter Before", "", "three months earlier"], ["Newest Quarter", "", `reported since ${day(data.since, false)}`], ["Typical Growth", "", "newest quarter, a year"]], groups.map(({ industry, own }) => { const known = own.filter((one) => one.last !== null); return `<tr><td><button type="button" data-open="${safe(industry.name)}">${industry.name}</button></td><td class="in-soft">${known.filter((one) => one.last > 0).length} of ${known.length}</td><td><b>${own.filter((one) => one.growth > 0).length} of ${own.length}</b></td><td>${colored(middle(own.map((one) => one.growth)))}</td></tr>`; }), 99)) : ""}
         ${block("Who Just Reported", "The newest report first. A press release can come some days earlier. “Three months earlier” is the company’s growth in its quarter before.", `<label class="in-pick">Industry <select><option value="">All ${fresh.length}</option>${data.industries.map((industry) => [industry, fresh.filter((one) => one.industry === industry).length]).filter(([, count]) => count).map(([industry, count]) => `<option value="${safe(industry.name)}">${industry.name} (${count})</option>`).join("")}</select></label><div data-list>${list(fresh)}</div>`)}`,
         wire(box) { const pick = box.querySelector("select"); pick.onchange = () => { box.querySelector("[data-list]").innerHTML = list(fresh.filter((one) => !pick.value || one.industry.name === pick.value)); fold(box); }; },
     };
@@ -111,7 +199,7 @@ function profit(data, open) {
     }
     return {
         html: `${block(title, `${months(data.quarter)} against ${months(yearBefore(data.quarter))}. ${say}`, `<div class="in-map"></div><p class="in-key">Each dot is an industry, larger for more companies. <b>Right:</b> its typical company sells more. <b>Up:</b> it keeps more of each $100 of sales than a year before. Press one to see its companies.</p>`)}
-        ${block("What the Typical Company Keeps of Each $100 of Sales", "Operating profit: what is left after the costs of the business, before interest and taxes. The biggest improvement first.", table([["Industry"], ["Sales Growth"], ["Keeps of $100"], ["Change in a Year, $"], ["Companies That Keep More", "in-wide"]], rows, 99) + `<p class="in-end">Typical is the company in the middle. ${data.named.reduce((sum, one) => sum + one.n - one.known, 0)} of ${data.named.reduce((sum, one) => sum + one.n, 0).toLocaleString("en-US")} companies don’t state an operating profit and aren’t counted here.${missing.length ? ` That leaves too few in ${missing.join(" and ")}.` : ""}</p>`)}`,
+        ${block("What the Typical Company Keeps of Each $100 of Sales", "Operating profit: what is left after the costs of the business, before interest and taxes. The biggest improvement first.", table([["Industry"], ["Sales Growth", "", versus(short(data.quarter), short(yearBefore(data.quarter)))], ["Keeps of $100", "", short(data.quarter)], ["Change, $", "", `against ${short(yearBefore(data.quarter))}`], ["Companies That Keep More", "in-wide", `than in ${short(yearBefore(data.quarter))}`]], rows, 99) + `<p class="in-end">Typical is the company in the middle. ${data.named.reduce((sum, one) => sum + one.n - one.known, 0)} of ${data.named.reduce((sum, one) => sum + one.n, 0).toLocaleString("en-US")} companies don’t state an operating profit and aren’t counted here.${missing.length ? ` That leaves too few in ${missing.join(" and ")}.` : ""}</p>`)}`,
         wire(box) { map(box.querySelector(".in-map"), seen, open); },
     };
 }
@@ -170,7 +258,7 @@ function companies(data, asked) {
     const sides = mixed || !won.length || !lost.length ? "" : block(`${safe(won[0].name)} Gained the Most Share, ${safe(lost[0].name)} Lost the Most`, `Of every $100 sold by the ${own.length} listed companies in ${industry.name}: ${short(data.quarter)} against ${short(yearBefore(data.quarter))}.`,
         `<div class="in-sides"><div><h3>Gained Share</h3>${won.map(line).join("")}</div><div><h3>Lost Share</h3>${lost.map(line).join("")}</div></div><p class="in-end">A company can lose share and still grow. Buying another company counts as a gain.</p>`);
     const orders = { growth: (one) => one.growth, sales: (one) => one.sales, margin: (one) => one.margin ?? -1e9 };
-    const list = (order) => table([["Company"], ["Sales", "in-wide"], ["Sales Growth"], ["Against Industry"], ["Keeps of $100"], ["A Year Before", "in-wide"]], [...own].sort((a, b) => orders[order](b) - orders[order](a)).map((one) => `<tr${one === found ? ' class="on"' : ""}><td>${stock(one)}${ended(one)}</td><td class="in-wide">${money(one.sales)}</td><td>${colored(one.growth)}</td><td>${apart(one)}</td><td>${kept(one.margin)}</td><td class="in-wide in-soft">${kept(one.marginBefore)}</td></tr>`));
+    const list = (order) => table([["Company"], ["Sales", "in-wide", short(data.quarter)], ["Sales Growth", "", versus(short(data.quarter), short(yearBefore(data.quarter)))], ["Against Industry", "", "in points"], ["Keeps of $100", "", short(data.quarter)], ["Kept of $100", "in-wide", short(yearBefore(data.quarter))]], [...own].sort((a, b) => orders[order](b) - orders[order](a)).map((one) => `<tr${one === found ? ' class="on"' : ""}><td>${stock(one)}${ended(one)}</td><td class="in-wide">${money(one.sales)}</td><td>${colored(one.growth)}</td><td>${apart(one)}</td><td>${kept(one.margin)}</td><td class="in-wide in-soft">${kept(one.marginBefore)}</td></tr>`));
     return {
         html: `<div class="in-ask"><label class="in-pick">Industry <select>${data.industries.map((one) => `<option${one === industry ? " selected" : ""}>${one.name}</option>`).join("")}</select></label></div>${answer}${sides}
         ${block(`Every Listed Company in ${industry.name}`, `${months(data.quarter)} against ${months(yearBefore(data.quarter))}. The typical one grew ${percent(industry.typical)}. “Against Industry” is the difference to it. Companies with less than $25 million in sales a quarter aren’t in here.`, `<label class="in-pick">Sort by <select data-sort><option value="growth">Sales Growth</option><option value="sales">Sales</option><option value="margin">Keeps of $100</option></select></label><div data-list>${list("growth")}</div><p class="in-end">${months(data.quarter)} means quarters that ended ${around(data.quarter)}, as most of their days are in these months. Where one didn’t end with the calendar’s quarter, its last day is given. Growth can also come from buying another company, and a fall from selling a part.</p>`)}`,
@@ -183,6 +271,20 @@ function companies(data, asked) {
 
 // ---------------------------------------------------------------- all quarters at once
 
+const look = { table: false, growth: false, every: false }; // how the visitor left the 15 years
+function grid(data) {
+    const { quarters, all, rows, growth } = data.heat, end = quarters.length - 1, spots = quarters.map((_, at) => end - at).filter((at) => look.every || (end - at) % 4 === 0);
+    const tone = (value) => (value === null ? "" : look.growth ? warmth(value) : value >= 90 ? "g3" : value >= 75 ? "g2" : value >= 60 ? "g1" : value > 40 ? "" : value > 25 ? "r1" : value > 10 ? "r2" : "r3");
+    const values = (name) => (look.growth ? growth[name] : rows[name] ?? all), say = (value) => (value === null ? "–" : look.growth ? `${signed(value, 1)}%` : `${value}%`);
+    const names = Object.keys(rows).sort((a, b) => (values(b).at(-1) ?? -1e9) - (values(a).at(-1) ?? -1e9));
+    return `<table class="in-grid"><thead><tr><th>Industry</th>${spots.map((at) => `<th>${short(quarters[at]).split(" ")[1]}<small>${short(quarters[at]).split(" ")[0]}</small></th>`).join("")}</tr></thead><tbody>${["All Companies", ...names].map((name) => `<tr><td>${rows[name] ? `<button type="button" data-open="${safe(name)}">${name}</button>` : name}</td>${spots.map((at) => `<td class="${tone(values(name)[at])}">${say(values(name)[at])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function sheet(data) {
+    const { quarters } = data.heat, now = short(quarters.at(-1)).split(" ")[0], option = (value, text, on) => `<option value="${value}"${on ? " selected" : ""}>${text}</option>`;
+    return `<div class="in-picks"><label class="in-pick">Show <select data-look="growth">${option("", "Companies That Sold More, %", !look.growth)}${option("1", "Typical Sales Growth", look.growth)}</select></label><label class="in-pick">Quarters <select data-look="every">${option("", `${now} of Each Year`, !look.every)}${option("1", "Every Quarter", look.every)}</select></label></div>
+        <div class="in-roll" tabindex="0" role="region" aria-label="Table of 15 years">${grid(data)}</div><p class="in-end">Each column is a quarter against the same quarter a year before, the newest first. ${look.growth ? "Typical is the growth of the company in the middle." : "The percentage counts companies, not how fast they grew."} A dash means too few companies.</p>`;
+}
+
 function history(data) {
     const { quarters, rows } = data.heat, every = innerWidth <= 640 ? 4 : 2;
     const tone = (value) => (value === null ? "none" : value >= 90 ? "u3" : value >= 75 ? "u2" : value >= 60 ? "u1" : value > 40 ? "flat" : value > 25 ? "d1" : value > 10 ? "d2" : "d3");
@@ -191,23 +293,15 @@ function history(data) {
     const lowest = names.map((name) => { const values = rows[name], low = Math.min(...values.filter((value) => value !== null)); return { name, low, at: values.indexOf(low) }; }).filter((one) => !quarters[one.at].startsWith("2020")).sort((a, b) => a.low - b.low)[0];
     const say = (name, at) => { const value = (rows[name] ?? data.heat.all)[at]; return `<b>${name}, ${months(quarters[at])}:</b> ${value === null ? "too few companies" : `${value}% sold more than a year before`}${rows[name] ? `<button type="button" data-open="${safe(name)}">See Its Companies</button>` : ""}`; };
     const line = (name, values) => `<div data-row="${safe(name)}"${rows[name] ? "" : ' class="in-all"'}><b>${name}</b><div>${cells(values)}</div><em>${values.at(-1)}%</em></div>`;
+    const swap = `<div class="in-swap">${[["picture", "Picture"], ["table", "Table"]].map(([as, text]) => `<button type="button" data-as="${as}" aria-pressed="${(as === "table") === look.table}">${text}</button>`).join("")}</div>`;
     return {
-        html: `${block("When Whole Industries Shrank, and When They Came Back", `Each box is a quarter, ${short(quarters[0])} to ${short(quarters.at(-1))}. Green: most companies sold more than a year before. Red: most sold less. Press a box to read it. Marked: the worst outside the pandemic.`,
-            `<p class="in-key in-tones"><span>Sold more:</span>${[["d3", "up to 10%"], ["d2", "to 25%"], ["d1", "to 40%"], ["flat", "about half"], ["u1", "from 60%"], ["u2", "from 75%"], ["u3", "from 90%"], ["none", "empty: too few"]].map(([kind, text]) => `<span><i class="${kind}"></i>${text}</span>`).join("")}</p><p class="in-read" aria-live="polite">${say(lowest.name, lowest.at)}</p><div class="in-heat" style="--n:${quarters.length}"><div class="in-years"><span></span><div>${years.map((year) => `<em>${year}</em>`).join("")}</div><em>${short(quarters.at(-1)).slice(0, 7)}</em></div>${line("All Companies", data.heat.all)}${names.map((name) => line(name, rows[name])).join("")}</div>`)}
+        html: `${block("When Whole Industries Shrank, and When They Came Back", look.table ? `${short(quarters[0])} to ${short(quarters.at(-1))}, for all companies and each industry. Green: most sold more than a year before. Red: most sold less.` : `Each box is a quarter, ${short(quarters[0])} to ${short(quarters.at(-1))}. Green: most companies sold more than a year before. Red: most sold less. Press a box to read it. Marked: the worst outside the pandemic.`,
+            `${swap}${look.table ? `<div data-sheet>${sheet(data)}</div>` : `<p class="in-key in-tones"><span>Sold more:</span>${[["d3", "up to 10%"], ["d2", "to 25%"], ["d1", "to 40%"], ["flat", "about half"], ["u1", "from 60%"], ["u2", "from 75%"], ["u3", "from 90%"], ["none", "empty: too few"]].map(([kind, text]) => `<span><i class="${kind}"></i>${text}</span>`).join("")}</p><p class="in-read" aria-live="polite">${say(lowest.name, lowest.at)}</p><div class="in-heat" style="--n:${quarters.length}"><div class="in-years"><span></span><div>${years.map((year) => `<em>${year}</em>`).join("")}</div><em>${short(quarters.at(-1)).slice(0, 7)}</em></div>${line("All Companies", data.heat.all)}${names.map((name) => line(name, rows[name])).join("")}</div>`}`)}
         ${data.get ? block("Take the Numbers With You", `Every quarter since ${quarters[0].slice(0, 4)}: how many companies, how many sold more, and the typical growth. One industry per file, for Excel.`, `<label class="in-pick">Industry <select data-file>${["All Companies", ...Object.keys(rows)].map((name) => `<option>${name}</option>`).join("")}</select></label><div class="in-get"></div>`) : ""}`,
-        wire(box) {
-            const read = box.querySelector(".in-read"), first = [...box.querySelectorAll("[data-row]")].find((row) => row.dataset.row === lowest.name);
-            let on = null;
-            const mark = (cell) => { on?.classList.remove("on"); on = cell; on.classList.add("on"); };
-            mark(first.querySelector("div").children[lowest.at]);
-            // Where in the row, not which box: on a phone a box is thinner than a finger
-            box.querySelector(".in-heat").onpointermove = box.querySelector(".in-heat").onpointerdown = (event) => {
-                const boxes = event.target.closest("[data-row] > div");
-                if (!boxes) return;
-                const { left, width } = boxes.getBoundingClientRect(), at = Math.max(0, Math.min(quarters.length - 1, Math.floor(((event.clientX - left) / width) * quarters.length)));
-                mark(boxes.children[at]);
-                read.innerHTML = say(boxes.parentElement.dataset.row, at);
-            };
+        wire(box, go) {
+            for (const button of box.querySelectorAll("[data-as]")) button.onclick = () => { look.table = button.dataset.as === "table"; go("history", { again: true }); };
+            box.addEventListener("change", ({ target }) => { if (target.dataset.look) { look[target.dataset.look] = !!target.value; box.querySelector("[data-sheet]").innerHTML = sheet(data); } });
+            if (!look.table) drawn(box);
             const pick = box.querySelector("[data-file]");
             if (!pick) return;
             const put = () => { box.querySelector(".in-get").innerHTML = data.get.replaceAll("-NAME", `-${pick.value.toLowerCase().replace(/[^a-z]+/g, "-")}`); };
@@ -215,6 +309,20 @@ function history(data) {
             put();
         },
     };
+    function drawn(box) {
+        const read = box.querySelector(".in-read"), first = [...box.querySelectorAll("[data-row]")].find((row) => row.dataset.row === lowest.name);
+        let on = null;
+        const mark = (cell) => { on?.classList.remove("on"); on = cell; on.classList.add("on"); };
+        mark(first.querySelector("div").children[lowest.at]);
+        // Where in the row, not which box: on a phone a box is thinner than a finger
+        box.querySelector(".in-heat").onpointermove = box.querySelector(".in-heat").onpointerdown = (event) => {
+            const boxes = event.target.closest("[data-row] > div");
+            if (!boxes) return;
+            const { left, width } = boxes.getBoundingClientRect(), at = Math.max(0, Math.min(quarters.length - 1, Math.floor(((event.clientX - left) / width) * quarters.length)));
+            mark(boxes.children[at]);
+            read.innerHTML = say(boxes.parentElement.dataset.row, at);
+        };
+    }
 }
 
 // ---------------------------------------------------------------- the frame
@@ -236,7 +344,7 @@ export default function ({ data: sent, parentElement: root }) {
     root.dataset.drawn = "1";
     const box = root.appendChild(document.createElement("div"));
     box.className = "in";
-    box.innerHTML = `<div class="in-tabs" role="tablist">${VIEWS.map(([key, name, brief]) => `<button type="button" role="tab" data-view="${key}" aria-label="${name}">${brief ? `<span class="in-long">${name}</span><span class="in-narrow">${brief}</span>` : name}${key === "reported" ? '<u class="in-new" hidden></u>' : ""}</button>`).join("")}</div><div class="in-now"></div><div class="in-view" role="tabpanel"></div>`;
+    box.innerHTML = `<div class="in-tabs" role="tablist">${VIEWS.map(([key, name, brief]) => `<button type="button" role="tab" data-view="${key}" aria-label="${name}">${brief ? `<span class="in-long">${name}</span><span class="in-narrow">${brief}</span>` : name}${key === "reported" || key === "mine" ? `<u class="in-new" data-new="${key}" hidden></u>` : ""}</button>`).join("")}</div><div class="in-now"></div><div class="in-view" role="tabpanel"></div>`;
     const inside = box.querySelector(".in-view");
     let data = null;
     const draw = () => {
@@ -248,14 +356,23 @@ export default function ({ data: sent, parentElement: root }) {
         inside.replaceChildren();
         if (!data && view === "overview") return;
         if (!data) { inside.innerHTML = '<p class="in-note">Loading the numbers…</p>'; return; }
-        const made = view === "overview" ? overview(data) : view === "reported" ? reported(data) : view === "profit" ? profit(data, (name) => go("companies", { industry: name })) : view === "companies" ? companies(data, { industry: asked.get("industry"), ticker: asked.get("company")?.toUpperCase() }) : history(data);
+        const made = view === "overview" ? "" : view === "mine" ? yours(data) : view === "next" ? ahead(data) : view === "quarters" ? quarters(data) : view === "reported" ? reported(data) : view === "profit" ? profit(data, (name) => go("companies", { industry: name })) : view === "companies" ? companies(data, { industry: asked.get("industry"), ticker: asked.get("company")?.toUpperCase() }) : history(data);
         const part = inside.appendChild(document.createElement("div"));
         part.innerHTML = made.html ?? made;
         made.wire?.(part, go);
+        const rest = document.querySelector(".st-key-signs .in-rest");
+        if (rest && view === "overview") { rest.innerHTML = overview(data); rest.onclick = press; }
+        mark(view);
         if (view === "overview") shorten();
         fold(part);
     };
-    const go = (view, { industry, ticker } = {}) => {
+    const mark = (view) => {
+        const badge = box.querySelector('[data-new="mine"]'), count = view === "mine" ? 0 : visited(data).news.length;
+        badge.textContent = count;
+        badge.hidden = !count;
+    };
+    const go = (view, { industry, ticker, again } = {}) => {
+        if (again) { draw(); return; }
         const address = new URL(location.href);
         for (const key of ["view", "industry", "company"]) address.searchParams.delete(key);
         if (view !== "overview") address.searchParams.set("view", view);
@@ -266,11 +383,12 @@ export default function ({ data: sent, parentElement: root }) {
         draw();
         if (box.getBoundingClientRect().top < 0) box.scrollIntoView();
     };
-    box.addEventListener("click", (event) => {
+    const press = (event) => {
         const { view, open, company, to } = event.target.closest("[data-view], [data-open], [data-company], [data-to]")?.dataset ?? {};
         if (view ?? to) go(view ?? to);
         else if (open ?? company) go("companies", { industry: open, ticker: company });
-    });
+    };
+    box.addEventListener("click", press);
     // Back and Forward between the tabs of this page. The site's own answer would load the page again
     addEventListener("popstate", function back(event) {
         if (!box.isConnected) { removeEventListener("popstate", back, true); return; }
@@ -313,7 +431,7 @@ export default function ({ data: sent, parentElement: root }) {
         };
         field.oninput = () => field.setCustomValidity("");
     };
-    const ready = (found) => { data = prepared({ ...found, get: sent.get }); const count = box.querySelector(".in-new"); count.textContent = data.fresh.length; count.hidden = !data.fresh.length; search(); draw(); };
+    const ready = (found) => { data = prepared({ ...found, get: sent.get }); const tab = short(data.next).split(" ")[0], newest = box.querySelector('[data-view="next"]'); newest.innerHTML = `<span class="in-long">${tab} So Far</span><span class="in-narrow">${tab}</span>`; newest.setAttribute("aria-label", `${months(data.next)} So Far`); const count = box.querySelector('[data-new="reported"]'); count.textContent = data.fresh.length; count.hidden = !data.fresh.length; search(); draw(); };
     draw();
     if (!sent.file) return ready(sent);
     fetch(sent.file).then((answer) => { if (!answer.ok) throw new Error(answer.status); return answer.json(); }).then(ready).catch(() => { inside.innerHTML = '<p class="in-note">The numbers couldn’t be loaded. Please load the page again.</p>'; });

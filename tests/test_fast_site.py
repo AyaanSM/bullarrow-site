@@ -23,7 +23,7 @@ import watchlist_view
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "/a-folder"
-LEFT_OUT = {"industry-sales", "realistic-growth", "boss-pay", "takeovers", "private-loans", "new-share-risk", "company-worries", "what-happens-next", "screener", "top-investors", "options", "watchlist", "compare", "returns", "backtest", "listings", "methodology", "privacy", "terms"}  # not built here, to save time
+LEFT_OUT = {"insights", "fund-reports", "industry-sales", "realistic-growth", "boss-pay", "takeovers", "private-loans", "new-share-risk", "company-worries", "what-happens-next", "screener", "top-investors", "options", "watchlist", "compare", "returns", "backtest", "listings", "methodology", "privacy", "terms"}  # not built here, to save time
 
 
 # build.py with the prices of data/ only. While the market is open the newest ones change between two builds, which a test then takes for a mistake

@@ -23,7 +23,6 @@ LIGHT = {
     "good": "#7de8ca", "bad": "#f3b4b4", "shadow": "rgba(0, 0, 0, .2)",
     "link": "#111111",  # links in tables and text, underlined under the mouse. Green is only for what rose or is good.
     **MAP, "on_tag": "#ffffff", "tag_up": "#08804f", "tag_down": "#cf2b2b", "tag_flat": "#444444", "tag_call": "#1d4ed8", "tag_put": "#b45309",  # filled tags, such as today's change
-    "pro": "#2b55c8", "pro_tint": "#e8eefc",  # the word Insights and the mark of BullArrow Pro, and nothing else. Blue says neither good nor bad
     "call": "#1d4ed8", "put": "#b45309",  # options. Not green and red: nobody knows who bought, so neither is good or bad news
     "watch": "#855600", "watch_mark": "#e0a100", "watch_back": "#ffe9ae",  # what is worth a look: words, a dot or an edge, and the back of a label. Red is for losses and serious flags
 }
@@ -36,7 +35,6 @@ DARK = {
     "good": "#2f7d63", "bad": "#7f4747", "shadow": "transparent",
     "link": "#eceeee",
     **MAP, "on_tag": "#ffffff", "tag_up": MAP["map_up"], "tag_down": MAP["map_down"], "tag_flat": MAP["map_flat"], "tag_call": MAP["map_call"], "tag_put": MAP["map_put"],
-    "pro": "#8fb0ff", "pro_tint": "#1d2a47",
     "call": "#8ab4ff", "put": "#f0b35a",
     "watch": "#e6b94f", "watch_mark": "#d9a520", "watch_back": "#4a3a10",
 }
@@ -107,7 +105,7 @@ def style(c):
   --opening: 2.25rem;       /* 36px, bold: only the line at the top of Home */
   --story: 1.5rem;          /* 24px, bold: only on Home, for the stories */
   --block-title: 1.125rem;  /* 18px, semi-bold (600): titles of blocks, and numbers that stand alone */
-  --bar-text: .9375rem;     /* 15px, medium (500): the top bar and its menus */
+  --bar-side: 2.5rem; --bar-text: .9375rem;     /* 15px, medium (500): the top bar and its menus */
   --text: .9375rem;         /* 15px: normal text, buttons, labels and boxes to type in */
   --table: .9375rem;        /* 15px, on phones too: tables, lists of numbers and the labels beside them */
   --small: .8125rem;        /* 13px: notes, dates, units and sources */
@@ -149,7 +147,7 @@ h2, h3 {{letter-spacing: -.01em;}}
 /* BullArrow Pro · Free for Now, beside the title of a part that will be paid later. See blocks.grow_mark */
 :is(.block-head, .tl-head):has(> .free-now) > :is(h1, h2) {{display: inline; vertical-align: middle;}}
 .free-now {{position: relative; display: inline-block; vertical-align: middle; margin-left: .75rem; font-size: var(--small); line-height: 1.5; color: {c["ink"]};}}
-.free-now summary {{position: relative; display: flex; align-items: center; gap: .4rem; min-height: 1.75rem; padding: 0 .65rem; border-radius: 6px; background: {c["pro_tint"]}; color: {c["pro"]}; font-size: var(--small); font-weight: 500; white-space: nowrap; list-style: none; cursor: pointer;}}
+.free-now summary {{position: relative; display: flex; align-items: center; gap: .4rem; min-height: 1.75rem; padding: 0 .65rem; border-radius: 6px; background: {c["tint"]}; color: {c["ink"]}; font-size: var(--small); font-weight: 500; white-space: nowrap; list-style: none; cursor: pointer;}}
 .free-now summary::-webkit-details-marker {{display: none;}} .free-now summary::before {{content: ""; position: absolute; inset: -.5rem 0;}}
 .free-now summary::after {{content: "i"; box-sizing: border-box; width: 1.35rem; height: 1.35rem; margin: 0 -.2rem; border: 1.4px solid; border-radius: 50%; line-height: 1.2rem; text-align: center; transform: scale(.7); opacity: .7;}}
 .free-now > div {{position: absolute; z-index: 20; top: 2.3rem; left: 0; box-sizing: border-box; width: min(20.6rem, calc(100vw - 4.5rem)); padding: 1rem 1.1rem; background: {c["surface"]}; border: 1px solid {c["edge"]}; border-radius: 12px; font-size: var(--text); font-weight: 400;}}
@@ -174,7 +172,7 @@ h2, h3 {{letter-spacing: -.01em;}}
 [data-testid="stHeader"] :is(button, button *) {{pointer-events: auto;}}
 /* The "running" sign would cover the menu button while a page loads */
 [data-testid="stStatusWidget"] {{position: fixed; top: auto; bottom: calc(var(--bottom-bar) + 1rem); right: 1.2rem;}}
-.st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: var(--bar-full); padding: 0 max(2.5rem, var(--side-right)) 0 max(2.5rem, var(--side-left)); z-index: 999980;
+.st-key-top_bar {{position: fixed; inset: 0 0 auto 0; height: var(--bar-full); padding: 0 max(var(--bar-side), var(--side-right)) 0 max(var(--bar-side), var(--side-left)); z-index: 999980;
   background: {c["surface"]}; border-bottom: 1px solid {c["line"]}; flex-wrap: nowrap; gap: clamp(.6rem, 1.2vw, 1.4rem);}}
 /* The app's owner sees extra buttons on Streamlit Cloud. They sit in a corner, so that the bar is the same for everyone. */
 [data-testid="stToolbarActions"]:not(:empty) {{position: fixed; bottom: calc(var(--bottom-bar) + 1rem); left: 1rem; background: {c["surface"]};
@@ -237,8 +235,16 @@ h2, h3 {{letter-spacing: -.01em;}}
 :is(.st-key-menu, .st-key-insights_menu) a p > span {{display: block; margin-top: .1rem; color: {c["muted"]} !important; font-size: var(--small); font-weight: 400;}}
 [data-testid="stPopoverBody"]:has(:is(.st-key-menu, .st-key-insights_menu)) {{padding: 1.1rem 1rem 1.2rem;}}
 .menu-group {{color: {c["muted"]}; font-size: var(--small); padding: 0 .5rem; margin-bottom: .3rem;}}
-.menu-group.deep b {{margin-right: .35rem; color: {c["pro"]}; font-size: var(--text); font-weight: 600;}} .menu-group.deep span {{display: inline-block; padding: .15rem .55rem; border-radius: 6px; background: {c["pro_tint"]}; color: {c["pro"]}; font-weight: 500; white-space: nowrap;}}
-.menu-group.deep p {{margin: .35rem 0 .2rem; font-size: var(--small); line-height: 1.4;}}
+/* Insights: our logo and its name on top, then its pages in columns, under the question that they answer */
+.st-key-insights_menu {{width: 100%; gap: 1.1rem 1.75rem;}} .st-key-insights_menu > div {{flex: 1 1 0; min-width: 0;}} .st-key-insights_menu > div:first-child {{flex: 1 1 100%;}} .st-key-insights_menu > div:nth-child(4) {{flex: 2 1 1.75rem;}}
+.st-key-insights_menu > div > div:has(.menu-group) {{grid-template-columns: minmax(0, 1fr); align-content: start;}} .st-key-insights_menu > div:nth-child(4) > div:has(.menu-group) {{grid-template-columns: repeat(2, minmax(0, 1fr));}}
+.st-key-insights_menu .menu-group {{margin: 0 0 .35rem; padding: 0 0 .5rem; border-bottom: 1px solid {c["line"]}; font-weight: 600;}}
+.st-key-insights_menu a {{width: auto; margin: 0 -.6rem; padding: .6rem;}} .st-key-insights_menu a p {{font-weight: 600;}} .st-key-insights_menu a p > span {{line-height: 1.4;}} .st-key-insights_menu a p > span strong {{color: {c["ink"]}; font-weight: 600;}} .st-key-insights_menu a :is(.icon, [data-testid="stIconMaterial"]) {{display: none;}}
+.st-key-insights_head {{flex-wrap: nowrap; justify-content: space-between;}} .st-key-insights_head > * {{width: auto !important; flex: none !important;}} .st-key-insights_head > :last-child {{margin-left: auto;}} .st-key-insights_head a, .st-key-insights_head a:hover {{margin: 0; padding: .3rem 0; background: none !important;}} .st-key-insights_head a p {{font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;}}
+.menu-brand {{display: flex; align-items: center; gap: .7rem; white-space: nowrap; line-height: 1.3;}} .menu-brand i {{width: 127px; height: 18px; background: url("{logo_url}") center / contain no-repeat;}} .menu-brand b {{padding-left: .7rem; border-left: 1px solid {c["edge"]}; font-size: var(--block-title); font-weight: 600;}} .menu-brand span {{padding: .15rem .55rem; border-radius: 6px; background: {c["tint"]}; font-size: var(--small); font-weight: 500;}} .menu-promise {{margin: .45rem 0 0 !important; font-size: var(--small); line-height: 1.4; color: {c["muted"]};}}
+/* On a phone one line leads to its front page */
+.st-key-insights_row a, .st-key-insights_row [class*="st-key-open_page"] a {{position: relative; padding: .7rem 2.2rem .7rem .8rem; border: 1px solid {c["edge"]}; background: none;}} .st-key-insights_row a p {{white-space: normal !important; font-weight: 600 !important;}} .st-key-insights_row a p > span {{display: block; margin-top: .1rem; font-size: var(--small); font-weight: 400; color: {c["muted"]} !important;}}
+.st-key-insights_row a::after {{content: ""; position: absolute; right: 1rem; top: 50%; width: .5rem; height: .5rem; margin-top: -.3rem; border: solid {c["ink"]}; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);}} .st-key-full_menu > :has(> .st-key-insights_row), .st-key-insights_row > * {{grid-column: 1 / -1;}}
 
 /* Titles */
 .page-title {{font-size: var(--page-title); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;
@@ -306,7 +312,7 @@ h2, h3 {{letter-spacing: -.01em;}}
 /* On a computer the bar has two rows: the logo and a wide search in the middle, then the main pages under it. search_box/page.js sets
    data-scrolled while someone reads on. The pages then go until they scroll back up, unless More is open or the keyboard is on them. */
 @media (min-width: 1241px) {{
-  :root {{--bar-full: 6.15rem; --row: 3.65rem; --links: 2.45rem; --pad: .75rem;}}
+  :root {{--bar-side: clamp(1.5rem, 9vw - 6.5rem, 2.5rem); --bar-full: 6.15rem; --row: 3.65rem; --links: 2.45rem; --pad: .75rem;}}
   :root[data-scrolled]:not(:has(.st-key-top_bar :is(.st-key-more, .st-key-insights) [aria-expanded="true"], .st-key-main_pages a:focus-visible)) {{--bar: var(--row);}}
   .st-key-top_bar {{height: var(--bar); flex-wrap: wrap; align-content: flex-start; row-gap: 0; transition: height .2s;}}
   .st-key-top_bar > * {{height: var(--row); display: flex; flex-direction: column; justify-content: center;}}
@@ -342,8 +348,10 @@ h2, h3 {{letter-spacing: -.01em;}}
   /* The open page, marked like the open tab of a page */
   .st-key-main_pages .st-key-open_page a:not(.st-key-insights_menu *) p, :is(.st-key-open_page_more, .st-key-open_page_insights) [data-testid="stPopoverButton"] p {{color: {c["ink"]}; font-weight: 600;}}
   :is(.st-key-main_pages .st-key-open_page a:not(.st-key-insights_menu *), :is(.st-key-open_page_more, .st-key-open_page_insights) [data-testid="stPopoverButton"])::after {{content: ""; position: absolute; inset: auto var(--pad) 0; height: 3px; background: {c["accent"]};}}
-  .st-key-insights [data-testid="stPopoverButton"]:is(*, :hover, :focus, :active, [aria-expanded="true"]), .st-key-insights .st-key-open_page_insights [data-testid="stPopoverButton"] p {{color: {c["pro"]};}}
-  .st-key-top_bar .st-key-insights .st-key-open_page_insights [data-testid="stPopoverButton"]::after {{background: {c["pro"]};}}
+  /* Insights stands out by a gray back, which gets an edge on its own pages */
+  .st-key-insights [data-testid="stPopoverButton"]:is(*, :hover, :focus, :active, [aria-expanded="true"]) {{margin: 0 clamp(0rem, 2vw - 1.7rem, .2rem); padding: 0 .6rem; color: {c["ink"]}; isolation: isolate;}}
+  .st-key-insights [data-testid="stPopoverButton"]::before {{content: ""; position: absolute; z-index: -1; inset: calc(50% - 1.05rem) 0; border-radius: 10px; background: {c["stripe2"]};}} .st-key-insights [data-testid="stPopoverButton"]:is(:hover, [aria-expanded="true"])::before {{background: {c["line"]};}}
+  .st-key-insights .st-key-open_page_insights [data-testid="stPopoverButton"]::before {{box-shadow: inset 0 0 0 1.5px {c["accent"]};}} .st-key-insights .st-key-open_page_insights [data-testid="stPopoverButton"]::after {{display: none;}}
 }}
 .st-key-bottom_bar {{display: none;}}
 /* With less room, one menu holds every page and the direct links go */
@@ -389,7 +397,6 @@ h2, h3 {{letter-spacing: -.01em;}}
   .st-key-full_menu > div:first-child {{border-top: 0; padding-top: 0;}}
   /* Two equal columns, because the longest name is on the left in one country and on the right in the other */
   .st-key-full_menu > div > div:has(.menu-group) {{display: grid; grid-template-columns: minmax(0, 1fr) var(--second, 50%); gap: 0;}}
-  .st-key-full_menu > div > div:has(.menu-group.deep) {{grid-template-columns: minmax(0, 1fr);}} /* its names are too long for half a phone */
   .st-key-full_menu [data-testid="stElementContainer"]:has(.menu-group) {{grid-column: 1 / -1;}}
   .st-key-full_menu a {{min-height: 2.75rem; padding: .3rem .35rem; gap: .6rem;}}
   .st-key-full_menu a p {{font-size: var(--bar-text); white-space: nowrap;}}

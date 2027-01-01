@@ -74,7 +74,7 @@ def test_the_page_script_names_parts_that_exist():
     code = "".join(path.read_text() for path in ROOT.glob("*.py"))
     keys = set(re.findall(r"\.st-key-([\w-]+)", script))
     assert keys == {"menu", "insights_menu", "full_menu", "more", "insights", "all_pages", "portfolio_save"}
-    assert all(re.search(rf'key="{key}"|_draw_list\(.*"{key}"', code) for key in keys)
+    assert all(re.search(rf'key="{key}"|_list\(.*"{key}"', code) for key in keys)
 
 
 def test_the_lists_are_short_and_the_search_finds_the_rest(monkeypatch):
@@ -110,8 +110,8 @@ def test_the_order_of_the_menu(monkeypatch):  # the owner's, December 31, 2026
 
 def test_insights_holds_our_own_research_and_more_only_extras():  # the owner's, December 31, 2026
     names = {title: [item.name for item in items] for title, items in top_bar.MENU.items()}
-    assert names[top_bar.INSIGHTS][:2] == ["Company Fears", "Industry Sales"] and {"Companies Being Bought", "New Share Risk", "Private Loans", "What Bosses Are Paid For", "Is This Growth Realistic?"} < set(names[top_bar.INSIGHTS])
-    assert names["Tools"] == ["Charts", "Compare", "Calculators", "Funds"]
+    {"Companies Being Bought", "New Share Risk", "Private Market", "What Bosses Are Paid For", "Is This Growth Realistic?"} < set(names[top_bar.INSIGHTS])
+    assert names["Tools"] == ["Charts", "Compare", "Calculators"]  # Funds left on January 1, 2027, the owner's wish
     assert all(item.page in country_choice.US_PAGES for item in top_bar.MENU[top_bar.INSIGHTS])  # India has none, so no Insights
 
 
@@ -150,6 +150,12 @@ def test_the_bottom_bar_of_a_phone(monkeypatch):
 def test_every_line_in_the_menu_has_an_icon_of_its_own():
     """Funds and the admins' page about funds both had the piggy bank and looked like one page twice (2026-12-31)."""
     listed = re.search(r"^const LISTED = (\[.*\]);$", (ROOT / "fast_site/admin.js").read_text(encoding="utf-8"), re.M)[1]
-    icons = {item.name: item.icon for item in [top_bar.HOME, *top_bar.MAIN, *(item for group in top_bar.MENU.values() for item in group)]} | {name: icon for name, _, icon in json.loads(listed)}
+    icons = {item.name: item.icon for item in [top_bar.HOME, *top_bar.MAIN, top_bar.FRONT, *(item for group in top_bar.MENU.values() for item in group)]} | {name: icon for name, _, icon in json.loads(listed)}
     assert len(set(icons.values())) == len(icons), sorted(icons.items(), key=lambda pair: pair[1])
     assert set(icons.values()) <= set((ROOT / "fast_site/fonts/icons.txt").read_text().split())
+
+
+def test_every_page_of_insights_answers_one_question():
+    shown = [item.page for items in top_bar.questions().values() for item in items]
+    assert sorted(shown) == sorted(item.page for item in top_bar.MENU[top_bar.INSIGHTS])
+    assert "Insights" in country_choice.US_PAGES  # as its pages

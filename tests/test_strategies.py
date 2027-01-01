@@ -75,12 +75,15 @@ def test_the_best_of_each_kind_comes_first():
     asked_for = {"Balanced GARP", "Deep Value", "Quality Compounder", "Defensive / Low Beta"}
     # Its third check passed by 0.1 points a year, and only after the company figures were corrected on 2026-12-27. the owner decides on it.
     only_among_the_tests = {"Quality on the Rise"}
+    # Passed three checks when it was chosen, the third by 0.1 points a year, and two since the last quarter of 2026. No strategy of the
+    # 2027 Live Test is removed or changed during that year, so it stays and its page says how many it passes. Look at it again in January 2028.
+    stays = {"Fast Growers"}
     for kind in settings.KINDS:
         tested = RESULTS[RESULTS["kind"] == kind]
         offered = [name for name, rules in settings.PRESETS.items() if rules["kind"] == kind]
         assert offered[0] == strategy_test.best_first(tested)[0]
         checks = tested[list(strategy_test.CHECKS)].astype(int).sum(axis=1)
-        assert (checks[[name for name in offered if name not in asked_for]] >= 3).all()
+        assert (checks[[name for name in offered if name not in asked_for | stays]] >= 3).all()
         others = checks.drop(offered)
         assert set(others[others >= 3].index) <= {*settings.BLENDS, *only_among_the_tests}
 

@@ -108,6 +108,13 @@ def with_lists(lists, holdings, names, now):
     return pd.concat([lists, pd.DataFrame(new, columns=LIST_COLUMNS)], ignore_index=True) if new else lists
 
 
+def without_lists(lists, now):
+    """The quarter ends of the test whose lists should be there by now: the quarterly update runs in the night after."""
+    ends = pd.date_range(STARTS - pd.Timedelta(days=7), ENDS, freq="D")
+    ends = [day for day in ends if us_holidays.trades_on(day) and STARTS <= strategy_update.next_day(day) <= ENDS and strategy_update.next_day(day).quarter != day.quarter]
+    return [f"{day:%Y-%m-%d}" for day in ends if now >= pd.Timestamp(day, tz="UTC") + pd.Timedelta(hours=31) and f"{day:%Y-%m-%d}" not in set(lists["picked"])]
+
+
 # ---------------------------------------------------------------- the values
 
 def finished(closes, now):
@@ -218,9 +225,10 @@ def main(fetch=_from_yahoo):
     if len(kept) > len(lists):
         kept.to_csv(LISTS, index=False)
         print(f"{len(kept) - len(lists)} lists kept. They buy at the close of {kept['buys'].iloc[-1]}")
+    if late := without_lists(kept, now):
+        print(f"No lists of {', '.join(late)}. They must be saved before the next close to buy on time")
     if kept.empty:
-        print("No list of the test yet")
-        return 0
+        return int(bool(late))
     prices = lambda name: finished(pd.read_csv(DATA / name, index_col=0, parse_dates=True), now)
     stocks = json.loads(STOCKS.read_text()) if STOCKS.exists() else {}
     whole, stocks, traded = with_days(kept, days, stocks, trades, with_others(prices("prices.csv"), kept, stocks, fetch), prices("fund_prices.csv")[backtest.BENCHMARK])
@@ -229,7 +237,7 @@ def main(fetch=_from_yahoo):
         traded.to_csv(TRADES, index=False, float_format="%.2f")
         STOCKS.write_text(json.dumps(stocks, separators=(",", ":"), sort_keys=True))
         print(f"{len(whole) - len(days)} values added, through {whole['day'].iloc[-1]}")
-    return 0
+    return int(bool(late))
 
 
 if __name__ == "__main__":

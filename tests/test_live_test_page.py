@@ -76,9 +76,10 @@ def test_every_strategy_has_its_page(made):
 def test_the_full_lists_are_for_members(made, monkeypatch):
     held = made(29).set_index("name").at[ONE, "tickers"].split()
     links = lambda: set(re.findall(r'stock\?stock=([^"&]+)', _open(live=ONE)))
-    assert links() == set(held)
+    with_page = lambda some: set(some) & set(live_test_page._names().index)  # a second share class, such as FOX, has none and stands there without a link
+    assert links() == with_page(held) and all(f">{ticker}<" in _open(live=ONE) for ticker in held)
     monkeypatch.setattr(members, "_shown", lambda: (False, True))
-    assert links() == set(held[: live_test_page.FIRST])  # the first by its rule, not those that gained the most
+    assert links() == with_page(held[: live_test_page.FIRST])  # the first by its rule, not those that gained the most
     assert "See Every Trade" in _open(live=ONE)
 
 

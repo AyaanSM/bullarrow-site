@@ -287,6 +287,8 @@ def draw_style(c):
   :root:has(.st-key-landing) .st-key-country :is(select, input) {{color: transparent !important;}} :root:has(.st-key-landing) .st-key-country option {{color: {c["ink"]};}}
   :root:has(.st-key-landing) .st-key-main_pages .st-key-open_page a::after {{bottom: .6rem;}} /* as close to it as in the lower row of the other pages */
 }}
+@media (min-width: 1360px) {{:root:has(.st-key-landing) {{--pad: clamp(.2rem, 3.6vw - 2.68rem, .75rem);}}}} /* from here on the button for light or dark stands in the bar too */
+@media (min-width: 1241px) and (max-width: 1279px) {{:root:has(.st-key-landing) .st-key-top_bar {{gap: .6rem;}} :root:has(.st-key-landing) .st-key-top_bar > :has(> .st-key-more) {{margin-left: -.5rem;}}}}
 @media (max-width: 1240px) {{:root:has(.st-key-landing) .st-key-top_bar > :has(> .st-key-country) {{margin-left: auto;}} :root:has(.st-key-landing) .st-key-top_bar > :has(> .st-key-all_pages) {{margin-left: 0;}}}}
 @media (max-width: 820px) {{
   /* Our research first, then the market and the other stories, and the headlines last. Whoever has saved stocks sees these before all else */

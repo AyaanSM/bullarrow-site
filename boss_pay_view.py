@@ -11,6 +11,7 @@ import streamlit as st
 
 import blocks
 import boss_pay as rules
+import boss_years_view
 import home_stories
 import tool_data as data
 import tool_look
@@ -238,8 +239,9 @@ def table_html(found, names):
 def main_html(found):
     said = [pay for pay in found if any(goal.bar for goal in pay.goals)]
     with_bonus = [pay for pay in found if pay.bonus == pay.bonus]
+    low, whole = sum(bool(pay.lowered) for pay in said), sum(pay.bonus >= 100 for pay in with_bonus)
     held, _ = rules.average(found, rules.SHARES)
-    parts = ((f"{sum(bool(pay.lowered) for pay in said)} of {len(said)}", "had at least one bonus goal set below last year’s result"), (f"{sum(pay.bonus >= 100 for pay in with_bonus)} of {len(with_bonus)}", "got their full planned bonus or more"),
+    parts = ((f"{100 * low / len(said):.0f}%", f"set a bonus goal below last year’s result ({low} of {len(said)} companies)"), (f"{100 * whole / len(with_bonus):.0f}%", f"paid the full planned bonus or more ({whole} of {len(with_bonus)})"),
              (f"{dict(held).get('Staying', 0):.0f}%", "of a boss’s shares need no goal, only time (average, without options)"))
     return '<div class="bp bp-main">' + "".join(f"<span><b>{number}</b><small>{words}</small></span>" for number, words in parts) + "<p><small>A lower goal isn’t proof of an easy one. We count only companies whose letters give these numbers.</small></p></div>"
 
@@ -259,18 +261,22 @@ def _counted(found):
     return "".join(f"<p><b>{bold}</b> {text}</p>" for bold, text in lines)
 
 
-def _lead(found):
-    said = f"The goals behind each boss’s bonus and shares, at {len(found)} large US companies."
-    paid = [pay for pay in found if pay.bonus == pay.bonus]
-    return f"{said} Most got their full bonus or more." if sum(pay.bonus >= 100 for pay in paid) > len(paid) / 2 else said
-
-
 def draw_page(c):
     tool_look.draw_styles(c)
     draw_style(c)
     stocks = data.scan_table()
     found = [pay for pay in rules.every(pd.Timestamp.now(tz="America/New_York").date()) if pay.ticker in stocks.index]
-    tool_look.head(TITLE, _lead(found) if found else "", grows="bosses")
+    tool_look.head(TITLE, boss_years_view.lead(), grows="bosses")
+    boss_years_view.draw_style(c)
+    boss_years_view.draw_tabs({pay.ticker: (pay.boss + _until(pay), _hangs_on(pay) + (f"<p>{_write(pay.note)}</p>" if pay.note == pay.note and pay.note else "")) for pay in found})
+    with st.container(key="by_big"):
+        st.html(boss_years_view.big_html())
+    with st.container(key="by_goals"):
+        _draw_goals(found, stocks)
+
+
+def _draw_goals(found, stocks):
+    """The tab with the goals behind bonuses and shares, for the companies whose letters were read."""
     if not found:
         st.info("The letters aren't here right now.")
         return

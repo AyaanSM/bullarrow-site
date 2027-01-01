@@ -22,7 +22,7 @@ import writing
 from writing import Site, save
 
 US_ONLY = {"country"}  # what an address for another country holds. Those stay on the Streamlit site.
-OWN = {"stock", "account", "scans", "smart-money", "smart-investors", "unusual-options", "owners", "filings", ""}  # pages that aren't made here, or that only lead to another one
+OWN = {"stock", "account", "scans", "smart-money", "smart-investors", "unusual-options", "owners", "filings", "fund-reports", ""}  # pages that aren't made here, or that only lead to another one
 ENDLESS = {"returns", "compare", "over-the-years", "charts", "watchlist", "portfolio", "company-worries"}  # what stands in their addresses is a visitor's own choice, and Company Fears reads its own
 LIVE_PAGES = {"markets", "stories"}  # live.py draws these again as prices change, but of the single stories only those that came after the site was built
 TOGETHER = ("mk_period", "mk_more")  # on the lists of big movers, which take every stock's price, so a browser can't work out what two presses show

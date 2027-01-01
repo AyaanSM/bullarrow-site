@@ -164,10 +164,14 @@ def local(moment, country):
     return pd.Timestamp(moment).tz_convert(country.zone)
 
 
+def this_year(country):
+    return pd.Timestamp.now(country.zone).year
+
+
 def stamp(moment, country):
     """The date and time of a story or a headline, as in "Dec 29, 1:02 PM ET". moment is in seconds, or a time with its zone."""
     then = local(pd.Timestamp(moment, unit="s", tz="UTC") if isinstance(moment, (int, float)) else moment, country)
-    year = "" if then.year == pd.Timestamp.now(country.zone).year else f", {then.year}"
+    year = "" if then.year == this_year(country) else f", {then.year}"
     return f"{then:%b} {then.day}{year}, {then:%I:%M %p}".replace(", 0", ", ") + (" ET" if country is US else " IST")
 
 

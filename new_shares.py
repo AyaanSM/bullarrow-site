@@ -18,12 +18,21 @@ COVER = "EntityCommonStockSharesOutstanding"
 AVERAGES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted", "WeightedAverageNumberOfDilutedSharesOutstanding")
 OPERATING = ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations")
 CASH = ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash")
-INVESTED = ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "AvailableForSaleSecuritiesCurrent")
+INVESTED = ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "AvailableForSaleSecuritiesCurrent", "DebtSecuritiesCurrent",
+            "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent", "HeldToMaturitySecuritiesCurrent", "DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+            "OtherShortTermInvestments", "EquitySecuritiesFvNiCurrent", "TradingSecuritiesCurrent", "InvestmentsCurrent")
+WITHIN_A_YEAR = ("AvailableForSaleSecuritiesDebtMaturitiesWithinOneYearFairValue", "AvailableForSaleSecuritiesDebtMaturitiesNextRollingTwelveMonthsFairValue")  # from the notes, for a balance sheet that has one line for all securities
+TOGETHER = ("CashCashEquivalentsAndShortTermInvestments",)
+FAR_APART = 20  # times as much plain cash as cash with equivalents, which should include it: the second is a mistake or a part
+THOUSANDS = (900, 1100)  # times as much with restricted cash: the figure was filed in thousands
+EQUITY = ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest")
 MORE = ("AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount", "ClassOfWarrantOrRightOutstanding")  # shares that warrants, options and convertible papers could still add
-TAGS = (*MORE, COVER, *AVERAGES, *OPERATING, *CASH, *INVESTED, "Assets", "StockholdersEquity", "NetIncomeLoss", "ProfitLoss")
+TAGS = (*MORE, COVER, *AVERAGES, *OPERATING, *CASH, *INVESTED, *WITHIN_A_YEAR, *TOGETHER, *EQUITY, "Assets", "NetIncomeLoss", "ProfitLoss")
 FRESH = 200  # days since the newest report, at most
 LEAST_ASSETS = 5e6
+TWICE = 2  # as many shares promised as there are, from where on a figure with three zeros too many is looked for
 YEAR = datetime.timedelta(days=365)
+LEFT_OUT = 0.9  # an average this far below the count says that many shares aren't in it
 SAME = 0.1  # a restated count this near to the old one is no split
 START, END, FILED, VALUE, REPORT = range(5)
 
@@ -37,7 +46,7 @@ class Company:
         self.figures = {tag: sorted(rows, key=lambda row: row[FILED]) for tag, rows in figures.items()}
         self.filed = {tag: [row[FILED] for row in rows] for tag, rows in self.figures.items()}
         self.filings = sorted(filings)
-        self.by_report = {}
+        self.by_report, self.splits = {}, {}
         for tag in AVERAGES:
             for row in self.figures.get(tag, ()):
                 self.by_report.setdefault(row[REPORT], {})[tag, row[START], row[END]] = row[VALUE]
@@ -59,6 +68,11 @@ class Company:
 
     def split(self, day, later):
         """How a later report restates share counts that were known on the first day: 0.1 after a one-for-ten reverse split, 1.0 without any, None when no figure is in both."""
+        if (day, later) not in self.splits:
+            self.splits[day, later] = self._split(day, later)
+        return self.splits[day, later]
+
+    def _split(self, day, later):
         old_cover, new = self.cover(day), self.cover(later)
         if not old_cover or not new:
             return None
@@ -66,7 +80,13 @@ class Company:
         for (tag, start, end), value in self.by_report.get(new[2], {}).items():
             old = [row for row in self.known(tag, day) if row[START] == start and row[END] == end and row[VALUE] > 0]
             if old and value > 0 and old[-1][VALUE] <= 2 * old_cover[0]:  # more would be from before a split that the cover already has
-                ratios.append((old[-1][FILED], value / old[-1][VALUE]))
+                ratio = value / old[-1][VALUE]
+                if abs(ratio - 1) > SAME and old[-1][FILED] < old_cover[3]:  # a split between that older report and the cover is in both counts, so it is no split here
+                    since = self.split(old[-1][FILED], day)
+                    if not since:
+                        continue
+                    ratio /= since
+                ratios.append((old[-1][FILED], ratio))
         if not ratios:
             return None
         ratio = statistics.median(ratio for filed, ratio in ratios if filed == max(ratios)[0])
@@ -80,6 +100,11 @@ class Company:
         split = self.split(day, later)
         return new[0] / (old[0] * split) if split else None
 
+    def growth_after(self, day):
+        """The same over a year that starts with the first count filed after the day, so that no share sold before it is in. None while the second count isn't there."""
+        first, last = (next((row[FILED] for row in self.figures.get(COVER, ()) if row[FILED] > when), None) for when in (day, day + YEAR))
+        return self.growth(first, last) if first and last and 300 <= _days(first, last) <= 430 else None
+
     def average_growth(self, day):
         """The same from the average counts of the newest quarter and of the one a year before, both as the newest report has them, so without splits."""
         cover, found = self.cover(day), []
@@ -89,6 +114,18 @@ class Company:
                 if other == tag and before > 0 and start and first and abs(_days(last, end) - 365) <= 12 and abs(_days(start, end) - _days(first, last)) <= 12:
                     found.append((end, -_days(start, end), value / before))
         return max(found)[2] if found else None
+
+    def uncounted(self, day):
+        """How many of today's shares a company leaves out of its earnings per share, as with stock that its managers must still earn. None when there are few.
+
+        Only shares that were there before the newest quarter began: newer ones are merely too new for its average."""
+        cover = self.cover(day)
+        quarters = [(end, start, value) for (tag, start, end), value in self.by_report.get(cover[2], {}).items() if tag == AVERAGES[0] and start and 80 <= _days(start, end) <= 100] if cover else []
+        if not quarters or self.split(day - YEAR, day) != 1:
+            return None
+        _, start, average = max(quarters)
+        before = [row[VALUE] for row in self.known(COVER, day) if row[END] <= start + datetime.timedelta(days=20)]
+        return cover[0] - average if before and average < LEFT_OUT * min(before[-1], cover[0]) else None
 
     def yearly(self, tags, day, end):
         """The sum of the four quarters up to end, from the year so far, the year before and its same part."""
@@ -117,6 +154,19 @@ class Company:
                 return found[-1]
         return None
 
+    def cash(self, day, end):
+        """Cash and what can be turned into it within a year, or None when no cash is reported. Companies file it under many names, and some file a zero or a wrong unit under the usual one."""
+        cash = self.at(CASH, day, end)
+        if cash is None:
+            return None
+        usual, restricted, plain = (self.at((tag,), day, end) or 0 for tag in CASH)
+        if plain > FAR_APART * max(usual, 0):
+            cash = max(cash, plain)
+        elif usual > 0 and THOUSANDS[0] <= restricted / usual <= THOUSANDS[1]:
+            cash = usual * 1000
+        invested = max((self.at((tag,), day, end) or 0) for tag in INVESTED) or self.at(WITHIN_A_YEAR, day, end) or 0
+        return max(cash + invested, self.at(TOGETHER, day, end) or 0)
+
     def filed_since(self, day, since, forms, item=""):
         """[(filed, form, report, document)] of the filings after since, up to day."""
         first, last = bisect.bisect_right(self.filings, (since, "~")), bisect.bisect_right(self.filings, (day, "~"))
@@ -124,13 +174,24 @@ class Company:
 
     def more(self, day):
         """How many shares warrants, options and convertible papers could still add, as last reported within 400 days. None if nothing was."""
-        found = []
+        found, cover = [], self.cover(day)
         for tag in MORE:
             rows = [row for row in self.known(tag, day) if _days(row[END], day) <= 400]
             if rows:
                 newest = max(row[END] for row in rows)
-                found.append(max(row[VALUE] for row in rows if row[END] == newest))
+                row = max((row for row in rows if row[END] == newest), key=lambda row: row[VALUE])
+                value = self._thousandfold(self.known(tag, day), row[VALUE], cover[0]) if cover else row[VALUE]
+                split = self.split(row[FILED], day) if cover and value > cover[0] else None  # shares merged since are still counted one by one in it
+                found.append(value * split if split and split < .7 else value)
         return max(found) if found else None
+
+    @staticmethod
+    def _thousandfold(rows, value, shares):
+        """Without the three zeros too many that some reports have: then it is over twice all shares, ends in them, and no other report has anything near it that doesn't."""
+        limit = TWICE
+        while value > limit * shares and value % 1000 == 0 and not any(row[VALUE] % 1000 and row[VALUE] > value / 30 for row in rows):
+            value, limit = value // 1000, TWICE / 4  # once that is found, a second time is likely
+        return value
 
     def sales(self, day):
         """The filings of the past year that offer shares or say that some were sold: a plan (S-3), a sale to the public (S-1), its terms (424B5, 424B4) and a private one (8-K, item 3.02)."""
@@ -147,14 +208,13 @@ class Company:
         total = self.at(("Assets",), day, end)
         if _days(end, day) > FRESH + 95 or not total or total < LEAST_ASSETS:
             return None
-        operating, cash = self.yearly(OPERATING, day, end), self.at(CASH, day, end)
+        operating, cash = self.yearly(OPERATING, day, end), self.cash(day, end)
         if operating is None or cash is None:
             return None
-        cash += max((self.at((tag,), day, end) or 0) for tag in INVESTED)
         ago, before = day - YEAR, day - 2 * YEAR
         splits = [self.split(before, ago), self.split(ago, day)]
         profit = self.yearly(("NetIncomeLoss", "ProfitLoss"), day, end)
-        return {"end": end, "report": cover[2], "shares": cover[0], "counted": cover[1], "assets": total, "equity": self.at(("StockholdersEquity",), day, end), "profit": profit, "operating": operating, "cash": cash,
+        return {"end": end, "report": cover[2], "shares": cover[0], "counted": cover[1], "assets": total, "equity": self.at(EQUITY, day, end), "profit": profit, "operating": operating, "cash": cash,
                 "months": cash / -operating * 12 if operating < 0 else None, "grown": self.growth(ago, day), "more": self.more(day), "grown2": self.growth(before, ago), "reverse": any(split is not None and split < .7 for split in splits),
                 "takedowns": len(self.filed_since(day, ago, ("424B5", "424B4"))), "resales": len(self.filed_since(day, ago, ("424B3",))),
                 "shelf": len(self.filed_since(day, day - 3 * YEAR, ("S-3",))), "s1": len(self.filed_since(day, ago, ("S-1",))),

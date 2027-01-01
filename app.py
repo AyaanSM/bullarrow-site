@@ -28,8 +28,10 @@ import company_worries_view
 import countries
 import company_signs_view
 import country_choice
+import fund_reports_view
 import growth_view
 import indian_market_view
+import insights_view
 import indian_markets
 import market_names
 import look
@@ -69,6 +71,7 @@ from returns_view import draw_returns_page
 from scans_view import draw_scans, draw_stock_scans
 from settings import BRAND, CORRELATION_LIMIT, TAGLINE
 from smart_money_view import draw_smart_investors
+import top_bar
 from top_bar import draw_tabs, draw_top_bar
 from usage import GOATCOUNTER_CODE, count_event, send_events
 from watchlist_view import draw_watchlist, watch_button
@@ -308,6 +311,14 @@ def takeovers_page():
     takeovers_view.draw_page(COLORS)
 
 
+def insights_page():
+    insights_view.draw_page(COLORS, top_bar.questions(), PAGES, top_bar.GROWING)
+
+
+def fund_reports_page():
+    fund_reports_view.draw_page(COLORS)
+
+
 def industry_sales_page():
     company_signs_view.draw_page(COLORS)
 
@@ -381,11 +392,13 @@ PAGES = {
     "Over the Years": st.Page(years_page, title="Over the Years", url_path="over-the-years"),
     "Compare": st.Page(compare_page, title="Compare", url_path="compare"),
     "What Happens Next": st.Page(what_next_page, title="Risk Monitor", url_path="what-happens-next"),
+    "Insights": st.Page(insights_page, title=insights_view.TITLE, url_path="insights"),
     "Company Fears": st.Page(worries_page, title="Company Fears", url_path="company-worries"),
     "New Share Risk": st.Page(new_shares_page, title="New Share Risk", url_path="new-share-risk"),
     "What Bosses Are Paid For": st.Page(boss_pay_page, title=boss_pay_view.TITLE, url_path="boss-pay"),
     "Companies Being Bought": st.Page(takeovers_page, title="Companies Being Bought", url_path="takeovers"),
     "Private Loans": st.Page(private_loans_page, title="Private Loans", url_path="private-loans"),
+    "Fund Reports": st.Page(fund_reports_page, title="Fund Reports", url_path="fund-reports"),
     "Calculators": st.Page(calculators_page, title="Calculators", url_path="calculators"),
     "Industry Sales": st.Page(industry_sales_page, title=company_signs_view.TITLE, url_path="industry-sales"),
     "Realistic Growth": st.Page(growth_page, title=growth_view.TITLE, url_path="realistic-growth"),

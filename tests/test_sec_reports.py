@@ -102,3 +102,10 @@ def test_added_once_a_day_and_only_with_contact_details(tmp_path, monkeypatch, a
     count = len(asked)
     assert first["end"].max() == pd.Timestamp(newest)
     assert sec_filings.load_facts(92122).equals(first) and len(asked) == count
+
+
+def test_a_report_with_only_its_number_of_shares_is_missing_too():
+    facts = companyfacts()
+    whole = sec_reports.missing(facts, RECORD, TODAY)
+    facts["facts"]["dei"] = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"end": "2026-06-30", "val": 1, "accn": report.number, "form": report.form, "filed": report.filed} for report in whole]}}}
+    assert whole and sec_reports.missing(facts, RECORD, TODAY) == whole

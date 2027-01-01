@@ -15,7 +15,7 @@
     "run_worker_first": [
       "/", "/stories", "/stories/*", "/markets", "/markets/*", "/live/*", "/pieces/live-*", "/closes-of", "/prices/*", "/closes/*", "/filed/*", "/tables/*", "/in/tables/*",
       "/in", "/in/", "/in/stories", "/in/stories/*", "/in/markets", "/in/markets/*", "/in/live/*", "/in/pieces/live-*", "/in/closes-of", "/in/prices/*", "/in/closes/*",
-      "/sign-in/*", "/callback", "/sign-out", "/account/me", "/account/lists", "/account/emails", "/account/password", "/account/downloads", "/account/sign-out-everywhere", "/account/join", "/account/separate", "/account/delete", "/admin", "/admin/*", "/data/*", "/company-watch", "/company-watch/*", "/emails/*", "/go/*", "/visit", "/visitors", "/backup", "/backup/*",
+      "/sign-in/*", "/callback", "/sign-out", "/account/me", "/account/lists", "/account/emails", "/account/password", "/account/downloads", "/account/sign-out-everywhere", "/account/join", "/account/separate", "/account/delete", "/admin", "/admin/*", "/fund-reports", "/fund-reports/*", "/data/*", "/company-watch", "/company-watch/*", "/emails/*", "/go/*", "/visit", "/visitors", "/backup", "/backup/*",
       "/stock/*", "/screener*", "/top-investors*", "/options*", "/strategies*", "/backtest*", "/portfolio*",
       "/in/stock/*", "/in/screener*", "/in/top-investors*", "/in/options*", "/in/strategies*", "/in/portfolio*"
     ]
