@@ -16,6 +16,7 @@ import streamlit as st
 
 import blocks
 import new_shares
+import share_prices
 import tool_data as data
 
 ROOT = Path(__file__).resolve().parent
@@ -276,22 +277,20 @@ def company(ticker, one, stock, closes, split, name, model, made):
     paths = {*(sale[3] for sale in sales), *(each[1] for each in deals["after"])}
     details = {
         "h": past, "hs": counts, "x": closes, "q": sorted(([row[0], row[2], path] for row, path in zip(pro["counts"], deals["reports"])), reverse=True), "sg": deals["pushes"], "sc": deals["what_if"], "d": {path: "The company may sell shares or other securities" if path in wrong else _trade_words(_before_split(words[path], path, one, split)) for path in paths if path in said},
-        "ql": deals["lasts"] and deals["lasts"][1], "qa": deals["room"] and deals["room"][1], "qd": deals["drip"] and deals["drip"][3], "wl": _adjusted(deals.get("rights"), newer), "nt": NOTES.get(ticker, UNCOUNTED) if one["uncounted"] and (one["grown"] or 1) >= 1.05 else None,
+        "ql": deals["lasts"] and deals["lasts"][1], "qa": deals["room"] and deals["room"][1], "qd": deals["drip"] and deals["drip"][3], "wl": _adjusted(deals.get("rights"), newer), "am": [[day, shares, money, derived, path.split("/", 1)[1]] for day, shares, money, derived, path in (deals.get("market") or [])[::-1]], "nt": NOTES.get(ticker, UNCOUNTED) if one["uncounted"] and (one["grown"] or 1) >= 1.05 else None,
     }
     return line, details
 
 
 def months(saved):
     """Month's ends with closes of five years, and the closes."""
-    import share_deals  # works with several processes, which a browser doesn't have, and the browser reads this file too
-    closes = share_deals.months(saved["companies"])
+    closes = share_prices.months(saved["companies"])
     return closes[closes.index >= pd.Timestamp(saved["made"]) - pd.DateOffset(years=SHOWN, days=5)]
 
 
 def files(saved):
     """{name: content} of all the tool asks for: one line for each company in list.json, its details in one of the drawers, and a year of the test. A company with two stocks is in it once, with the larger."""
-    import share_deals
-    model, industries, splits, closes = json.loads(MODEL.read_text()), data.company_industries(), share_deals.splits(), months(saved)
+    model, industries, splits, closes = json.loads(MODEL.read_text()), data.company_industries(), share_prices.splits(), months(saved)
     stocks = data.load("stocks").set_index("ticker")
     out = {"list.json": [], **{f"{number}.json": {} for number in range(DRAWERS)}}
     tidy = lambda price: None if pd.isna(price) else float(f"{price:.4g}")
