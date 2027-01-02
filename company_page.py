@@ -38,6 +38,7 @@ import scan_engine as scans
 import site_chart
 import stock_brief as brief
 import stock_case as case
+import filed_figures
 import filings_engine
 import financials_view
 import forensic_checks as forensic
@@ -153,6 +154,9 @@ def at_live_price(table, ticker):
         return table
     table, moved = table.copy(), now["price"] / before
     table.at[ticker, "price"] = now["price"]
+    if not 1 / filed_figures.LEAP < moved < filed_figures.LEAP:  # shares were merged since, and the company is worth what it was (Werewolf Therapeutics, December 2026)
+        table.loc[ticker, table.columns.intersection(filed_figures.OF_ONE_SHARE)] = np.nan
+        return table
     for column in ("marketCap", "trailingPE", "forwardPE", "priceToBook", "priceToSales"):
         table.at[ticker, column] *= moved
     table.at[ticker, "enterpriseValue"] += table.at[ticker, "marketCap"] * (1 - 1 / moved)

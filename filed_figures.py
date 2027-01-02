@@ -37,7 +37,10 @@ AGREE = (0.7, 1.4)  # the P/E from one share and the one from the whole company 
 STALE_PRICE = 0.01  # a price this far from the last close is an old one
 MOVING = ["price", "marketCap", "trailingPE", "forwardPE", "priceToBook", "priceToSales", "pegRatio", "dividendYield", "trailingEps", "forwardEps",
           "yearHigh", "allTimeHigh", "enterpriseValue", "evToEbitda"]  # what a new price changes, or a split
-SPLIT_SIZE = 0.25  # beyond this, the difference is probably a split, and what is a figure for one share is unknown
+OF_ONE_SHARE = ["trailingPE", "forwardPE", "priceToBook", "pegRatio", "dividendYield", "trailingEps", "forwardEps"]
+SPLIT_SIZE = 0.25  # beyond this, the difference is probably a split, and what is a figure for one share is unknown, unless the closes show that the price really moved
+SAVED_WITHIN, SAME_PRICE = 15, 0.02  # closes back to the day a price was saved, and how far it may lie from the close of its day
+LEAP = 5  # more than this in two weeks without a split on record is a merger of shares that the closes miss
 BETA_MONTHS, LEAST_MONTHS = 60, 36
 PAID_WITHIN = 14  # months
 OLD_FORECAST = 100  # days
@@ -130,16 +133,31 @@ def expected_earnings(estimates, today):
 YEAR_RANGE = 1.5  # how many times further than the year's closes a price within a day may lie
 
 
+def _close_when_saved(price, closes):
+    """Each stock's close on the day its figures were saved, in today's shares: the day whose closes are the saved prices of the most stocks."""
+    recent = closes.iloc[-SAVED_WITHIN:].reindex(columns=price.index)
+    same = ((recent / price - 1).abs() <= SAME_PRICE).sum(axis=1)
+    return recent.loc[same.idxmax()] if same.any() else pd.Series(np.nan, index=price.index)
+
+
 def _use_last_close(stocks, closes, apart=STALE_PRICE):
-    """Put a price right that is further than that from the last close, with the figures that depend on it."""
+    """Put a price right that is further than that from the last close, with the figures that depend on it.
+
+    Closes are in today's shares, and a saved price isn't after a split. So a saved price that was the close of its day moved for real, by any
+    amount. After a split the company's value moved from that day's close, and what is a figure for one share is blank.
+    """
     last = closes.iloc[-1].reindex(stocks.index)
-    ratio = last / stocks["price"].where(stocks["price"] > 0)
+    price = stocks["price"].where(stocks["price"] > 0)
+    ratio, then = last / price, _close_when_saved(price, closes)
     old = (ratio - 1).abs() > apart
-    split = old & ((ratio - 1).abs() > SPLIT_SIZE)
+    believed = (last / then).between(1 / LEAP, LEAP)
+    split = old & ((ratio - 1).abs() > SPLIT_SIZE) & ~(believed & ((then / price - 1).abs() <= SAME_PRICE))
+    for name in ("marketCap", "priceToSales"):
+        stocks.loc[split & believed, name] *= last / then
     for name in ("marketCap", "trailingPE", "forwardPE", "priceToBook", "priceToSales", "pegRatio"):
         stocks.loc[old & ~split, name] *= ratio
     stocks.loc[old & ~split, "dividendYield"] /= ratio
-    stocks.loc[split, ["trailingPE", "forwardPE", "priceToBook", "pegRatio", "dividendYield", "trailingEps", "forwardEps"]] = np.nan
+    stocks.loc[split, OF_ONE_SHARE] = np.nan
     stocks.loc[old, "price"] = last
     top = closes.max().reindex(stocks.index)
     for name in ("yearHigh", "allTimeHigh"):
