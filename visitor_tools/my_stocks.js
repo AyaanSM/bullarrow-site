@@ -40,7 +40,7 @@
 
   const WAITING = 'offherd:waiting', MOST = 50;
   const MEASURES = {
-    pe: { name: 'P/E', ask: 'P/E under', of: (one) => one.pe, met: (value, limit) => value < limit, write: (value) => value.toFixed(1), say: (limit) => `P/E under ${limit}`, none: 'No profit expected' },
+    pe: { name: 'Forward P/E', ask: 'Forward P/E under', of: (one) => one.pe, met: (value, limit) => value < limit, write: (value) => value.toFixed(1), say: (limit) => `Forward P/E under ${limit}`, none: 'No profit expected' },
     growth: { name: 'Sales Growth', ask: 'Sales grow over', unit: '%', over: true, of: (one) => (one.growth === null ? null : 100 * one.growth), met: (value, limit) => value > limit, write: (value) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(0)}%`, say: (limit) => `Sales grow over ${limit}%`, none: 'Not known' },
     price: { name: 'Price', ask: 'Price under $', of: (one) => one.p, met: (value, limit) => value < limit, write: cents, say: (limit) => `Price under $${limit}`, none: 'Not known' },
     cash: { name: 'Cash', say: () => 'Brings in more cash than it spends', none: 'Not known' },
@@ -162,7 +162,7 @@
       const waiting = limits(), set = rows.filter((one) => waiting[one.t]).map((one) => [one, state(one, waiting[one.t], told)]).sort((a, b) => (b[1][2] === true) - (a[1][2] === true)), count = set.filter(([, its]) => its[2]).length;
       const cheap = rows.filter((one) => one.pe !== null).sort((a, b) => a.pe - b.pe), top = Math.max(...cheap.slice(0, CARD).map((one) => one.pe));
       return `<div class="three">${own.example ? '' : set.length ? card('What You’re Waiting For', count, `of ${set.length} met`, set.slice(0, CARD).map(([one, its]) => `<button type="button" data-tab="Waiting For">${logo(one.t)}<span>${safe(its[0])}</span>${met(its[2])}</button>`).join(''))
-        : card('What You’re Waiting For', '', '', '<p class="m">Such as a P/E under 20 or a price under $100. You see here when it is met.</p><button type="button" class="bt" data-tab="Waiting For">Set a Condition</button>')}${soon()}
+        : card('What You’re Waiting For', '', '', '<p class="m">Such as a forward P/E under 20 or a price under $100. You see here when it is met.</p><button type="button" class="bt" data-tab="Waiting For">Set a Condition</button>')}${soon()}
         ${cheap.length ? card('What $1 of Profit Costs', cents(cheap[0].pe), safe(`at ${cheap[0].n}, for next year`), cheap.slice(0, CARD).map((one) => `<div class="pe">${logo(one.t)}<span class="hb"><i style="width:${100 * one.pe / top}%"></i></span><b>${cents(one.pe)}</b></div>`).join('')) : ''}</div>`;
     }
     const why = rows.filter((one) => one.y), true1 = why.filter((one) => one.ok === 'Y').length, checked = why.filter((one) => 'NMY'.includes(one.ok || '-')).length, place = 'NXM?Y';
