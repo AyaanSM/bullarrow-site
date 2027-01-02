@@ -29,6 +29,7 @@ MAX_AGE = 550  # days; a last report older than this means the company stopped f
 MILLION = 1e6
 LONGEST_QUARTER = 125  # days; 17 weeks and a little room
 LONGEST_GAP = 220  # days between two quarters of a company that moved its fiscal year, as up to four months belong to neither
+ROOM = 0.01  # of total assets, for rounding
 SAME_EPS = 0.03, 0.1  # dollars and a share: two ways to work out earnings per share that are closer than one of these agree
 FOUR_QUARTERS = (245, 295)  # days from the end of the first of four quarters in a row to the end of the last
 RESTATED = 0.05  # a bigger change to last year's months means that the company sold or bought a business
@@ -120,6 +121,7 @@ BALANCES = {
     "minority": ("MinorityInterest",),
     "liabilities": ("Liabilities",),
 }
+PARTS_OF_ASSETS = ("currentAssets", "cash", "receivables", "inventory", "property", "goodwill", "intangibles", "leased", "shortInvestments", "longInvestments", "allInvestments", "loans")
 # Paid-in capital is one line at some companies and two at others.
 PAID_IN = ("CommonStocksIncludingAdditionalPaidInCapital",)
 PAID_IN_PARTS = (("CommonStockValue",), ("AdditionalPaidInCapital", "AdditionalPaidInCapitalCommonStock"))
@@ -508,6 +510,24 @@ def _shares(known, end, measure, splits):
     return np.nan
 
 
+def _of_one_company(row):
+    """A balance sheet without what can't be: a part larger than all assets.
+
+    It comes from a filing slip, or from a company that went public through an empty shell, as its years before hold the shell's
+    assets beside its own cash. One such part is left out. With two, or more equity than assets, nothing on the sheet can be trusted.
+    """
+    most = row["assets"] * (1 + ROOM)
+    wrong = [name for name in PARTS_OF_ASSETS if row[name] > most]
+    if len(wrong) > 1 or wrong and row["equity"] > most:
+        wrong = [*BALANCES, "paidIn", "debt"]
+    return row | dict.fromkeys(wrong, np.nan)
+
+
+def _below_zero(known, tags, end, value):
+    """Whether a quarter's sales or costs are below zero and no report says so. The year and the nine months are then mostly two versions of the accounts."""
+    return value < 0 and not any(f.val < 0 and f.start is not None and abs(f.end - end) <= pit.TOLERANCE and 75 <= f.end - f.start <= 105 for tag in tags for f in known.get(tag, []))
+
+
 def fourth_eps(known, end, row, stated, splits=()):
     """(earnings per share of a fiscal year's last quarter, whether two ways to work it out agree).
 
@@ -738,6 +758,10 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
             row |= _flows(source, end, measure)
             if kind == YEAR or kind == QUARTER and end in latest + newer[-1:]:
                 row |= _balances(known, end)
+                row = _of_one_company(row)
+            if kind == QUARTER and not known.get("NoninterestIncome"):  # a bank's can be below zero in truth, after it sells bonds at a loss
+                for name, tags in (("revenue", history.REVENUE), ("costOfSales", FLOWS["costOfSales"])):
+                    row[name] = np.nan if _below_zero(source, tags, end, row[name]) else row[name]
             row["shares"] = _shares(known, end, history.yearly if kind == YEAR else quarter, splits)
             for name, tags in (("eps", pit.EPS), ("epsContinuing", pit.EPS_CONTINUING)):
                 row[name] = _per_share(source, tags, end, measure, splits)
