@@ -34,7 +34,7 @@ ALIKE, DOUBLED = 0.1, 200  # how far the pay of a pair may lie apart, and what $
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one. Its base is the look of Company Fears."""
+    """The page as one tool. Its base is the look of Company Fears."""
     folder = ROOT / "visitor_tools"
     return (folder / "pay.js").read_text().replace('"/* pay.css */"', json.dumps((folder / "fears.css").read_text() + (folder / "pay.css").read_text()))
 
@@ -186,7 +186,10 @@ def draw_style(c):
 
 
 def draw_tabs(goals, read=None):
-    """The tabs above the page. The script shows one of the parts at a time."""
+    """The tabs above the page. The script shows one of the parts at a time. With NEXT it starts the tool in pay.js, and the written parts
+    below are for browsers without scripts, and for the older page if the tool doesn't load."""
+    if NEXT:
+        st.html("<style>@media (scripting: enabled) {.block-container:not(.older) :is(.tl-head, .st-key-by_big, .st-key-by_goals) {display: none;}}</style>")
     _part(key="boss_years", data={"file": SAVE(goals, read), **({"next": NEXT()} if NEXT else {})} if SAVE else {"files": files(goals)})
 
 

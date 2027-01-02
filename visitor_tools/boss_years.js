@@ -72,9 +72,17 @@ function cardOf(ticker, one, { site, index = null, named = true, goals = false }
 
 // ---------------------------------------------------------------- the page
 
-export default function ({ data, parentElement }) {
+export default function older({ data, parentElement }) {
     if (parentElement.querySelector(".paytool")) return;
-    if (data.next && new URLSearchParams(location.search).has("new")) { import(data.next).then(({ default: run }) => run({ data, parentElement, tools: { safe, money, dollars, mine, yearOf, letterOf, middle, drawer, MONTHS } })).catch(console.error); return; }
+    if (data.next && parentElement.dataset.older === undefined) { // pay.js is the page. This older one stands in if it doesn't load
+        import(data.next).then(({ default: run }) => run({ data, parentElement, tools: { safe, money, dollars, mine, yearOf, letterOf, middle, drawer, MONTHS } })).catch((error) => {
+            console.error(error);
+            parentElement.dataset.older = "";
+            parentElement.closest(".block-container")?.classList.add("older");
+            older({ data, parentElement });
+        });
+        return;
+    }
     const site = data.site ?? data.file?.split("/bosspay/")[0] ?? "", box = Object.assign(document.createElement("div"), { className: "by" });
     parentElement.querySelector(".by")?.remove();
     parentElement.append(box);

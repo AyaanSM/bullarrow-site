@@ -1,4 +1,4 @@
-"""The new page What Bosses Are Paid For, visitor_tools/pay.js, which boss_years.js starts at ?new=1."""
+"""The page What Bosses Are Paid For, visitor_tools/pay.js, which boss_years.js starts."""
 
 import json
 import re

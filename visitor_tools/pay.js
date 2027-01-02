@@ -1,8 +1,9 @@
-// What Bosses Are Paid For as a tool: a picture to begin with, then the list, one company and its proof side by side. It stands at ?new=1 until it takes the
-// place of the older page in boss_years.js, which starts it. The figures come from boss_years_view.py and boss_pay_view.py. What is chosen stays in the browser.
+// What Bosses Are Paid For as a tool: a picture to begin with, then the list, one company and its proof side by side. boss_years.js
+// starts it. The figures come from boss_years_view.py and boss_pay_view.py. What is chosen stays in the browser.
 const STYLES = "/* pay.css */"; // put in by boss_years_view.py, with the look of Company Fears below it
 const TABS = [["big", "Big Picture"], ["companies", "Companies"], ["goals", "Bonus Goals", "Goals"], ["compare", "Compare"], ["mine", "My Stocks"]];
 const FIELDS = ["ticker", "name", "sector", "count", "pay", "became", "rivals", "second", "sales", "firstSales", "profit", "bosses", "boss", "from", "to", "filed", "only"]; // as in summary() of boss_years_view.py
+const OLDER = { one: "companies", all: "companies" }; // tabs of the page before January 2027, in links that people kept
 const STEP = 40, LARGE = 500, LISTED = 5, LEAST = 5, GAINED = 300, NEAR = 20, HIGH = 100, MOST = 100, BESIDE = 8; // LEAST: millions. Below this the boss is paid by another company, or lives from shares held before
 const KNOWN = ["WMT", "NKE", "SBUX", "INTC"], EXAMPLE = ["NKE", "SBUX", "INTC", "WMT", "KO", "CAT", "NVDA"], TOGETHER = ["PFE", "LLY", "MRK", "JNJ", "ABBV"], FIRST = "PFE", ONE_GOAL = "AAPL";
 const NAMED = ["NKE", "NVDA", "INTC", "AAPL", "CHTR", "GE", "MSFT", "GOOGL", "META", "DELL", "SMCI", "WMT", "KO", "DIS", "PYPL", "W", "WDAY", "ADBE", "CVX", "TGT", "F", "NFLX", "COST", "MCD", "JPM", "MU", "SBUX", "ORLY", "T", "BA", "CMCSA", "UPS"]; // logos on the map, as far as there is room
@@ -84,15 +85,16 @@ async function tool(data, host, root, tools) {
     const F = { companies: { ask: "", kind: "all", sector: "", sort: "sales", shown: STEP }, goals: { ask: "", kind: "lower", sort: "", whole: false }, pair: TODAY % READ.pairs.length };
     function place() {
         const asked = new URLSearchParams(location.search), company = (asked.get("company") ?? "").slice(0, 12).toUpperCase(), view = asked.get("view");
-        return { company, tab: company ? "companies" : TABS.some(([key]) => key === view) ? view : "big", with: (asked.get("with") ?? "").toUpperCase().split(",").filter((ticker) => at.has(ticker)) };
+        return { company, tab: company ? "companies" : TABS.some(([key]) => key === view) ? view : OLDER[view] ?? "big", with: (asked.get("with") ?? "").toUpperCase().split(",").filter((ticker) => at.has(ticker)) };
     }
-    const link = (wanted) => `?${new URLSearchParams({ new: 1, ...wanted })}`, goes = (wanted) => `data-go="${safe(link(wanted))}"`, company = (ticker) => goes({ company: ticker });
+    const link = (wanted) => `?${new URLSearchParams(wanted)}`, // "?" alone is Big Picture
+        goes = (wanted) => `data-go="${safe(link(wanted))}"`, company = (ticker) => goes({ company: ticker });
     let S = place(), turn = 0;
     const here = location.pathname, box = $("#w");
     function go(address, stay) {
-        if (address !== location.search) {
+        if ((address === "?" ? "" : address) !== location.search) {
             history.replaceState({ ...history.state, pay: true, at: scrollY }, "");
-            history.pushState({ ...history.state, at: 0 }, "", here + address);
+            history.pushState({ ...history.state, at: 0 }, "", here + (address === "?" ? "" : address));
         }
         S = place();
         draw();
