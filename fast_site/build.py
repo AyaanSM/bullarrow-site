@@ -37,6 +37,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OWN_RISKS = ROOT / ".cache" / "own-risks" / "own-risks.json.gz"  # private: the other repository makes it
+OWN_CHANGES = ROOT / ".cache" / "what-changed" / "what-changed.json.gz"  # private too
 sys.path[:0] = [str(HERE), str(ROOT)]
 
 import page_writer  # noqa: E402
@@ -92,6 +93,7 @@ import page_look  # noqa: E402
 import pages  # noqa: E402
 import price_bars  # noqa: E402
 import own_risks_view  # noqa: E402
+import my_stocks_view  # noqa: E402
 import portfolio_store  # noqa: E402
 import privacy_view  # noqa: E402
 import pulse_view  # noqa: E402
@@ -110,6 +112,7 @@ import terms_view  # noqa: E402
 import today_view  # noqa: E402
 import what_next_view  # noqa: E402
 import tool_data  # noqa: E402
+import watchlist_view  # noqa: E402
 import visits  # noqa: E402
 import visitor_tools  # noqa: E402
 import what_moves_view  # noqa: E402
@@ -205,6 +208,19 @@ def save_new_shares():
 
 
 dilution_view.SAVE = save_new_shares
+
+
+def save_own_changes():
+    """What changed at each company, in drawers that only own_changes.js here opens. Without the private file both pages stay as they were."""
+    made = json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))
+    drawers = {number: {} for number in range(dilution_view.DRAWERS)}
+    for ticker, entry in made["stocks"].items():
+        drawers[dilution_view.drawer(ticker)][ticker] = entry
+    largest = list(tool_data.scan_table()["marketCap"].nlargest(watchlist_view.QUICK).index)  # the example of an empty Watchlist
+    save("ownchanges/about.json", page_writer.as_json({"made": made["made"], "since": made["since"], "examples": [*(lot["ticker"] for lot in portfolio_store.example()[0]), *largest]}))
+    for number, entries in drawers.items():
+        save(f"ownchanges/{number}.json", page_writer.as_json(entries))
+    print(f"What changed at companies: {len(made['stocks']):,}", flush=True)
 
 
 def save_own_risks():
@@ -419,7 +435,7 @@ if (!location.search && (document.documentElement.dataset.account || {page_write
     code = [ASSETS["parts"]["page"], *([ASSETS["parts"]["code"]["chart"]] if path == "charts" else [])]
     hidden = "".join(f'<link rel="modulepreload" href="{address}">' for address in code) + (f'<link rel="preload" href="{ASSETS["parts"]["shared"]}" as="fetch" crossorigin>' if path == "charts" else "") + hidden
     # What is new on the Watchlist and which strategies a visitor follows are filled in by the browser
-    if scripts := {"watchlist": ("tools", "look", "watch", "follow"), "portfolio": ("since", "own_risks"), "strategies": ("follow", "baskets", "growth"), "backtest": ("growth",), "top-investors": ("theirs", "investors", "held"), "markets": ("moves", "day"), "options": ("options",), "takeovers": ("offers",), "boss-pay": ("bosses",), "funds": ("funds",)}.get(path):
+    if scripts := {"watchlist": ("tools", "look", "watch", "follow", "my_stocks"), "portfolio": ("since", "own_risks", "my_stocks"), "strategies": ("follow", "baskets", "growth"), "backtest": ("growth",), "top-investors": ("theirs", "investors", "held"), "markets": ("moves", "day"), "options": ("options",), "takeovers": ("offers",), "boss-pay": ("bosses",), "funds": ("funds",)}.get(path):
         hidden += "".join(f'<script src="{ASSETS["parts"]["code"][name]}" defer></script>' for name in scripts)
     if path in ("watchlist", "portfolio") and Site.accounts and Site.country is countries.US:
         hidden += f'<script type="module">import {{ offer }} from "{ASSETS["parts"]["emails"]}"; offer(document.querySelector("#page"));</script>'
@@ -647,6 +663,7 @@ def build_assets(symbols):
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
     code["since"] = named_by_content("since.js", visitor_tools.SINCE)
     code["own_risks"] = named_by_content("own_risks.js", visitor_tools.OWN_RISKS)
+    code["my_stocks"] = named_by_content("my_stocks.js", visitor_tools.MY_STOCKS)
     code["follow"] = named_by_content("follow.js", visitor_tools.FOLLOW)
     code["baskets"] = named_by_content("baskets.js", visitor_tools.BASKETS)
     code["growth"] = named_by_content("growth.js", visitor_tools.GROWTH)
@@ -808,6 +825,7 @@ def set_host(host, accounts):
     Site.follows, Site.accounts, privacy_view.HOST = host == "cloudflare", accounts, host
     browser_store.IN_ACCOUNTS = accounts
     own_risks_view.IS_ON = accounts and OWN_RISKS.exists()
+    my_stocks_view.IS_ON = accounts and OWN_CHANGES.exists()
     members.IN_FILES = accounts and LOCK_PAGES
     table_files.KEEP = (lambda ticker, files: writing.save(f"tables/{writing.file_name(ticker)}.bin", table_files.pack(files))) if members.IN_FILES else None
     page_writer.st.secrets = {"accounts": {"contact": os.environ.get("CONTACT", "")}}
@@ -952,7 +970,7 @@ def build(asked, started):
     companies = tool_data.scan_table()["company"]
     logos.save_all({ticker: companies[ticker] for ticker in stocks}, lambda name, data: save(name, data, shared=True))
     save("live.json", page_writer.as_json({
-        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "my_stocks": my_stocks_view.IS_ON, "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
     build_account()
     build_invitations()
@@ -990,6 +1008,8 @@ def build(asked, started):
     if Site.country is countries.US:  # its name until January 1, 2027
         if own_risks_view.IS_ON:
             save_own_risks()
+        if my_stocks_view.IS_ON:
+            save_own_changes()
         save("markets/part-market-health.html", MOVED.replace("{to}", f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}").replace("{usual}", "").replace("(location.search || \"\")", '""'))  # a part of Markets until January 2, 2027
         save("new-share-risk.html", MOVED.replace("{to}", f"{Site.base}/share-dilution-risk").replace("{usual}", ""))
     if Site.country.filings:  # pages of their own until December 30, 2026. What else a link brings, such as utm_source, follows the row

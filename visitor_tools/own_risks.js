@@ -131,7 +131,7 @@
       event.preventDefault();
       const ticker = to.closest('tr.mr-row')?.previousElementSibling?.querySelector('b')?.textContent.trim();
       if (ticker) openRisk.add(ticker);
-      all('.st-key-portfolio_view button, .st-key-portfolio_view [role="radio"]').find((one) => one.textContent.trim() === 'Risk')?.click();
+      all('.st-key-portfolio_view button, .st-key-portfolio_view [role="radio"]').find((one) => ['Risks', 'Risk'].includes(one.textContent.trim()))?.click();
     }
     const head = event.target.closest?.('[data-table="portfolio_table"] thead th');
     if (head) { all('tr.mr-row', head.closest('table')).forEach((row) => row.remove()); open.clear(); all('.mr-say', head.closest('table')).forEach((one) => one.setAttribute('aria-expanded', false)); } // rows are sorted without what is open between them
@@ -141,6 +141,6 @@
   const watch = new MutationObserver(() => { if (!busy) { busy = true; requestAnimationFrame(settle); } });
   watch.observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', pressed, true);
-  window.offherdOwnRisks = { stop: () => { watch.disconnect(); document.removeEventListener('click', pressed, true); } };
+  window.offherdOwnRisks = { ask, stop: () => { watch.disconnect(); document.removeEventListener('click', pressed, true); } };
   settle();
 })();

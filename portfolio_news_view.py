@@ -104,6 +104,14 @@ def _event_list(events, names, key, empty):
         st.button(f"Show {len(events) - len(shown)} More", key=f"{key}_more", on_click=lambda: st.session_state.update({key: True}))
 
 
+def draw_headlines(tickers):
+    """Headlines that name one of these companies."""
+    if headlines := data.news_about(tickers, today.now(), HEADLINES, days=NEWS_DAYS):
+        with blocks.block("pf_news", "In the News"):
+            today.headline_items(headlines)
+            today.credit_news()
+
+
 def draw_news(positions, names):
     """What happened at the companies a visitor owns and what comes next."""
     tickers = [ticker for ticker in positions.index if ticker in set(data.load("stocks")["ticker"])]
@@ -115,7 +123,6 @@ def draw_news(positions, names):
     if flags is not None:
         moved = stock_changes.besides(flags, data.load("prices"), tickers, day).assign(way="", url="", topic="", amount="", size=0.0, button="Open")
         events = pd.concat([part for part in (events, moved) if len(part)] or [events]).sort_values("day", ascending=False, kind="stable", ignore_index=True)
-    headlines = [] if in_india else data.news_about(tickers, today.now(), HEADLINES, days=NEWS_DAYS)
     left, right = st.columns(2)
     with left, blocks.block("pf_past", "New in Your Holdings", "From the past month, newest first.", fill=True):
         _event_list(events, names, "portfolio_past", "Nothing new from your companies in the past month.")
@@ -124,10 +131,8 @@ def draw_news(positions, names):
     with right, blocks.block("pf_coming", "Coming Up", "When your companies report their results" + ("." if in_india else " or pay a dividend."), fill=True):
         _event_list(news.coming(found, tickers, day), names, "portfolio_coming", "No date is known for your holdings yet.")
         st.caption("An expected day is a guess from past years.")
-    if headlines:
-        with blocks.block("pf_news", "In the News"):
-            today.headline_items(headlines)
-            today.credit_news()
+    if not in_india:
+        draw_headlines(tickers)
 
 
 def draw_dividends(paid, positions, names, dollars):
