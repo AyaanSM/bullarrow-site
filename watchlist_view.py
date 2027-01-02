@@ -18,11 +18,13 @@ import forensic_view
 import live_marks as live
 import market_board
 import members
+import my_stocks_view as mine
 import move_reasons
 import option_activity_view
 import own_warnings_view
 import portfolio_book as book
 import portfolio_health
+import portfolio_news
 import pulse_view
 import quick_look
 import scan_library as library
@@ -43,6 +45,7 @@ NEWS, RETURNS, OWN = "News", "Returns", "My Columns"
 GROUPS, COLUMNS = "watchlists", "watch-columns"  # what the browser calls the named lists and the visitor's own columns
 MOST_COLUMNS = 10
 FIRST_COLUMNS = ("Price", "1-Day Return", "1-Year Return vs SPY", "Forward P/E", "Revenue Growth", "Days to Results")  # until the visitor chooses
+VIEWS = mine.OVERVIEW, mine.CHANGES, mine.WAITING, mine.NUMBERS  # where the server says what changed
 WINDOW, TIMES = "watch_window", "watch_list_used"  # which window to open, "new" or "change", and how often something was picked in the menu of lists
 PERIODS = ("1-Month Return", "3-Month Return", "6-Month Return", "Return This Year", "1-Year Return", "3-Year Return", "5-Year Return", "10-Year Return")
 SETS = {  # tabs with columns. Valuation has a place of its own, and the others are in the menu More
@@ -281,8 +284,8 @@ def draw_own_columns(rows):
     blocks.metric_words(chosen, "What the Columns Mean")
 
 
-def draw_list(table, tickers, own=True, place=None):
-    """The tabs over the list. Overview has the prices and a quick look at each stock, and News what happened lately."""
+def draw_list(table, tickers, own=True, place=None, numbers=False):
+    """The tabs over the list. Overview has the prices and a quick look at each stock, and News what happened lately. With numbers, other parts of the page have both."""
     fresh, age = with_live_prices(table.loc[tickers])
     visit = country_choice.stored(NAME) if own else ""
 
@@ -290,15 +293,42 @@ def draw_list(table, tickers, own=True, place=None):
         quick_look.draw(fresh, left, news := news_of(left), age, pulse_view.this_day(), visit=visit, why=reasons(news))
 
     with blocks.block("list"):
-        scans_view.draw_own(fresh, "watchlist", draw_overview, data.load("prices"), {
+        scans_view.draw_own(fresh, "watchlist", None if numbers else draw_overview, data.load("prices"), {
             library.KEY_NUMBERS: lambda left: quick_look.draw(fresh, left, news_of(left), age, pulse_view.this_day(), numbers=True),
-            NEWS: lambda left: draw_changes(table, left, own), RETURNS: lambda left: draw_returns(fresh.loc[left]), "Valuation": SETS["Valuation"], OWN: lambda left: draw_own_columns(fresh.loc[left]),
+            **({} if numbers else {NEWS: lambda left: draw_changes(table, left, own)}), RETURNS: lambda left: draw_returns(fresh.loc[left]), "Valuation": SETS["Valuation"], OWN: lambda left: draw_own_columns(fresh.loc[left]),
             **{name: columns for name, columns in SETS.items() if name != "Valuation"}, **{name: library.COLUMN_SETS[name] for name in OTHERS},
         }, place)
         if len(tickers) > 1 and st.session_state.get("sc_last_columns_watchlist") != library.OVERVIEW:  # there they stand below the list
             with st.container(key="watch_next", horizontal=True):
                 data.link_to("Returns", "Compare Returns", hold=",".join(tickers[:10]))
                 data.link_to("Compare", "Compare Side by Side", stocks=",".join(tickers[:10]))
+
+
+def draw_changed(fresh, tickers, view, example=False):
+    """What changed at these companies, in the browser: see my_stocks_view.py. fresh has the newest prices."""
+    mine.draw_style()
+    mine.draw_own("watchlist", mine.watchlist_rows(fresh, tickers), mine.soon_of(portfolio_news.coming(pulse_view.events(portfolio_news.AHEAD_DAYS), tickers, pulse_view.this_day())), example)
+    for part in {mine.OVERVIEW: ("over", "cards"), mine.CHANGES: ("changes",), mine.WAITING: ("wait",)}[view]:
+        mine.draw_part(part)
+    if view == mine.CHANGES:
+        draw_lines(tickers)
+    mine.draw_script()
+
+
+def draw_lines(tickers):
+    """What no filing says, from the past month: large moves, new highs and lows, and busy options."""
+    flags, country = forensic_view.load_flags()[1], country_choice.current()
+    if flags is None:
+        return
+    news = changes.merged(stock_changes.besides(flags, data.load("prices"), tickers, pulse_view.this_day()), changes.busy_options(option_activity_view.saved_days(), tickers, functools.partial(countries.money, country=country)))
+    if news.empty:
+        return
+    news = news if "url" in news else news.assign(url="")
+    why, write, left = reasons(news), lambda text: html.escape(str(text), quote=True), {}
+    for row in news.itertuples():
+        left.setdefault(row.ticker, []).append(f'<p><b>{write(row.text)}</b> <time>{row.day:%b} {row.day.day}</time>{f"<small>{write(said)}</small>" if (said := why.get((row.ticker, f"{row.day:%Y-%m-%d}", row.text))) else ""}</p>')
+    with blocks.block("ms_lines", "Price Moves and Options", "From the past month."):
+        st.html(f'<ul class="ms-lines">{"".join(f"<li>{mine.who_html(ticker, mine.name_of(ticker))}<div>{chr(10).join(left[ticker][:3])}</div></li>" for ticker in tickers if ticker in left)}</ul>')
 
 
 def _plain(name):
@@ -383,7 +413,8 @@ def draw_watchlist(colors):
         place = buttons.container(key="watch_filter", width="content")
     if listed and not guest:
         intro.html(f'<p class="wl-count">{quick_look.summary(fresh, listed)}<span>. {html.escape(age)}</span></p>')
-        intro.html(company_map.own_html(fresh.rename(columns={"return1d": "change"}), note="A larger tile is a larger company. The stronger the color, the larger today's move."))
+        if not mine.is_on():
+            intro.html(company_map.own_html(fresh.rename(columns={"return1d": "change"}), note="A larger tile is a larger company. The stronger the color, the larger today's move."))
     shared = clean(st.query_params.get("stocks", "").upper().split(","), set(table.index))
     if shared and shared != current:
         intro.markdown("**This is a shared list.** Your own list hasn't changed.")
@@ -442,11 +473,26 @@ def draw_watchlist(colors):
             browser_store.say_where("list", f"{f'You can follow up to {FREE} stocks without an account. ' if members.has_outsiders() else ''}The list stays in this browser. {browser_store.CAN_VANISH}", "The list is saved in your account.")
     if not current:
         fresh, age = with_live_prices(table.loc[largest])
+        if mine.is_on():
+            st.html(f'<h2 class="block-title">An Example: the {QUICK} Largest Companies</h2>')
+            draw_changed(fresh, largest, mine.OVERVIEW, example=True)
+            strategy_update_view.draw_followed()
+            return
         with blocks.block("list", f"An Example: the {QUICK} Largest Companies"):
             quick_look.draw(fresh, largest, news := news_of(largest), age, pulse_view.this_day(), why=reasons(news))
         strategy_update_view.draw_followed()
         return
-    if listed:
+    if listed and mine.is_on():
+        if st.session_state.get("watch_view") not in VIEWS:
+            st.session_state["watch_view"] = st.session_state.get("watch_view_kept", mine.OVERVIEW)
+        # Kept apart from the buttons, which Streamlit forgets while another page is open
+        view = st.session_state["watch_view_kept"] = st.segmented_control("Show", VIEWS, required=True, key="watch_view", label_visibility="collapsed")
+        if view == mine.NUMBERS:
+            mine.draw_style()
+            draw_list(table, listed, place=place, numbers=True)
+        else:
+            draw_changed(fresh, listed, view)
+    elif listed:
         draw_list(table, listed, place=place)
         own_warnings_view.draw(listed, colors, named=True)
     else:

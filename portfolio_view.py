@@ -17,6 +17,7 @@ import home_stories
 import indian_markets
 import live_marks as live
 import market_board
+import my_stocks_view as mine
 import market_today
 import one_page_report
 import own_reasons_view
@@ -41,6 +42,7 @@ import tables
 import today_view
 import tool_data as data
 import visitor_tools
+import watchlist_view
 from screener_engine import flag_concentration_risk
 from today_view import REDRAW_EVERY
 
@@ -55,6 +57,8 @@ MOST_HOLDINGS = 30  # rows of the table at first, with a button for more
 MOST_NAMED = 4  # holdings named beside a sector
 NOTHING = {"value": 0.0, "change": None, "gain": None, "paid_count": 0}  # the totals of a portfolio in which everything was sold
 HOLDINGS, GROWTH, RISK, NEWS, REASONS = VIEWS = "Holdings", "Gains", "Risk", "News", "Reasons"
+RISKS = "Risks"
+NEW_VIEWS = mine.OVERVIEW, mine.CHANGES, HOLDINGS, GROWTH, REASONS, RISKS  # where the server says what changed, see my_stocks_view.py
 # What people open the page for comes first. On a phone the rest is a swipe away
 COLUMNS = "Ticker", "Name", "Value", "Shares", "Today", "Today's Gain", "Gain %", "Gain or Loss", "Price", "Cost", "Share of Money"
 UNDER = {"Ticker": "Name", "Value": "Shares", "Today": "Today's Gain", "Gain %": "Gain or Loss"}  # the second line of a cell
@@ -308,7 +312,8 @@ def _closes(lots):
     return {ticker: bars["close"] for ticker, bars in found.items() if len(bars)}
 
 
-def draw_facts(table, totals, found):
+def draw_facts(table, totals, found, strip=False):
+    """strip is for the row of My Stocks, which has room for the fourth fact on a phone too."""
     gains, back = found.gains, found.back
     facts = [_fact("Total Value", dollars(totals["value"]), now="value")]
     if totals["change"] is not None:
@@ -321,7 +326,10 @@ def draw_facts(table, totals, found):
     if back is not None and back.rate is not None and back.days >= top.returns.YEAR and back.market_rate is not None:  # for the room beside the chart on a computer
         signed = lambda rate: f"{'+' if rate >= 0 else chr(0x2212)}{abs(rate):.1%}"
         facts.append(f'<div class="pf-wide"><span>True Yearly Return</span><b class="{"pf-up" if back.rate > 0 else "pf-down"}">{signed(back.rate)}</b><small>{html.escape(found.index_name)}: {signed(back.market_rate)}</small></div>')
-    st.html(f'<div class="pf-facts">{"".join(facts)}</div>')
+    elif strip and back is not None and back.market_value is not None and back.market_value >= 0:
+        ahead = back.value - back.market_value
+        facts.append(_fact(f"Against the {html.escape(found.index_name)}", dollars(round(ahead), sign=True).split(".")[0], ahead, "Same money, same days"))
+    st.html(f'<div class="pf-facts{" ms-strip" if strip else ""}">{"".join(facts)}</div>')
 
 
 def _open_holding(key, tickers, known):
@@ -584,9 +592,7 @@ def draw_owned(lots, sales, stocks, example, colors, down):
         st.rerun()
     names, quotes, table = _priced(lots, sales, stocks)
     funds = store.fund_table()[0]
-    owned_prices = {ticker: float(price) for ticker, price in quotes["price"].dropna().items()}
-    # With dividends, as in the total at the top. Two gains that differ by them look like a mistake
-    table = book.with_dividends(table, top.returns.received(lots, owned_prices, {lot["ticker"]: data.load_payouts(lot["ticker"]) for lot in lots if not book.is_custom(lot) and lot["date"] and lot["cost"]}))
+    table = _with_dividends(table, lots, quotes)
     with blocks.block("holdings", "Holdings in This Example" if example else "Your Holdings"):
 
         def draw_overview(left):
@@ -752,6 +758,9 @@ def draw_portfolio(stocks, prices, limit, colors, on_save):
         if country_choice.current() is countries.US:
             visitor_tools.draw_report_script()
         visitor_tools.draw_script()
+    if mine.is_on() and any(not book.is_custom(lot) and lot["ticker"] in quotes.index for lot in lots):
+        draw_changed(lots, sales, stocks, prices, limit, example, colors, down)
+        return
     draw_worth(lots, sales, stocks, prices, example, colors, down)
     if not example:
         if st.session_state.get("portfolio_view") != NEWS:  # where the same lines are
@@ -787,6 +796,78 @@ def draw_portfolio(stocks, prices, limit, colors, on_save):
     else:
         names, _, table = _priced(lots, sales, stocks)
         own_news.draw_news(table, names)
+
+
+def draw_changed(lots, sales, stocks, prices, limit, example, colors, down):
+    """My Stocks around what changed: the name and the buttons, six views, and the chosen one."""
+    mine.draw_style()
+    names, quotes, table = _priced(lots, sales, stocks)
+    with blocks.block("ms_top"):
+        report = top.draw_head(stocks, names, quotes, lots, sales, example, adds=True)
+        if note := st.session_state.get(store.NOTE):
+            st.info(note.replace("$", "\\$"), icon=":material/info:")
+        if missing := sorted({lot["ticker"] for lot in lots} - set(table.index)):
+            st.caption(f"Not counted, because we have no price: {', '.join(map(countries.short, missing))}. You can edit your holdings and add your own price under Custom holdings.")
+        if report and len(table):
+            paid, funds = own_news.dividends(table, stocks, quotes), store.fund_table()[0]
+            with report:
+                draw_report_button(lots, table, names, stocks, funds, *health_of(lots, table, names, stocks, funds, prices), paid, example)
+    if st.session_state.get("portfolio_view_kept") not in NEW_VIEWS:
+        st.session_state["portfolio_view_kept"] = mine.OVERVIEW
+    if st.session_state.get("portfolio_view") not in NEW_VIEWS:
+        st.session_state["portfolio_view"] = st.session_state["portfolio_view_kept"]
+    view = st.segmented_control("Show", NEW_VIEWS, required=True, key="portfolio_view", label_visibility="collapsed")
+    st.session_state["portfolio_view_kept"] = view
+    if own_risks_view.is_on():
+        # The line that says how much money needs a look stands above the risks. The other views need only what it carries
+        own_risks_view.draw_line(table, names, {lot["ticker"] for lot in lots if book.is_custom(lot)}, _known_as, colors, down, example, shown=view == RISKS)
+    if view in (mine.OVERVIEW, mine.CHANGES, HOLDINGS):
+        saved = {ticker: {"why": why} for ticker, why in own_reasons_view.EXAMPLES.items()} if example else own_reasons_view.load()
+        draw_live(view, lots, sales, stocks, saved, example, colors, down)
+        mine.draw_script()
+    if view == HOLDINGS:
+        draw_owned(lots, sales, stocks, example, colors, down)
+    elif view == GROWTH:
+        draw_returns(lots, sales, stocks, example, colors, down)
+    elif view == REASONS:
+        own_reasons_view.draw(lots, names, stocks, example, colors, editor.start)
+    elif view == RISKS:
+        draw_health(*health_of(lots, table, names, stocks, store.fund_table()[0], prices), names)
+        draw_risk_check(lots, stocks, prices, limit, colors)
+        draw_try(lots, table, names, stocks, prices, colors, down)
+    elif view == mine.CHANGES:
+        companies = [ticker for ticker in table.index if ticker in set(stocks["ticker"])]
+        watchlist_view.draw_lines(companies)
+        own_news.draw_headlines(companies)
+
+
+@st.fragment(run_every=REDRAW_EVERY)
+def draw_live(view, lots, sales, stocks, saved, example, colors, down):
+    """What follows the market while it is open: the money, and what the browser needs to say what changed."""
+    names, quotes, table = _priced(lots, sales, stocks)
+    found = top.measure(lots, sales, quotes, _closes([*lots, *sales]))
+    _, totals = xray.measure_value(book.as_rows(lots), quotes)
+    table = _with_dividends(table, lots, quotes)
+    companies = [ticker for ticker in table.index if ticker in set(stocks["ticker"])]
+    mine.draw_own("portfolio", mine.portfolio_rows(table, names, lots, stocks, saved), mine.soon_of(portfolio_news.coming(pulse_view.events(portfolio_news.AHEAD_DAYS), companies, pulse_view.this_day())), example)
+    if view == mine.CHANGES:
+        mine.draw_part("changes")
+        return
+    draw_facts(table, totals or NOTHING, found, strip=True)
+    if view == HOLDINGS:
+        return
+    mine.draw_part("over")
+    with blocks.block("ms_money", f"Your Money Against the {found.index_name}"), st.container(key="ms_money"):
+        top.draw_over_time(found, lots, colors, dollars, not example and store.chosen() != book.ALL, example)
+        if moved := mine.moved_html(table, names, dollars):
+            st.html(moved)
+    mine.draw_part("cards")
+
+
+def _with_dividends(table, lots, quotes):
+    """With dividends, as in the total at the top. Two gains that differ by them look like a mistake."""
+    owned_prices = {ticker: float(price) for ticker, price in quotes["price"].dropna().items()}
+    return book.with_dividends(table, top.returns.received(lots, owned_prices, {lot["ticker"]: data.load_payouts(lot["ticker"]) for lot in lots if not book.is_custom(lot) and lot["date"] and lot["cost"]}))
 
 
 REASONS_METHOD = """
