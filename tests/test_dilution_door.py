@@ -34,3 +34,9 @@ def test_no_raw_code_on_the_page():
     """A ${...} between straight quotes reaches the visitor as it is written. That happened in Alerts."""
     code = (ROOT / "visitor_tools" / "dilution.js").read_text()
     assert not re.findall(r"""'<[^'`\n]*\$\{""", code)
+
+
+def test_nobody_is_called_out_of_cash():
+    """Credit, securities and newer money are not all in our figures: 11 of 25 companies called depleted had more."""
+    for name in ("visitor_tools/dilution.js", "fast_site/dilution_rows.js", "dilution_view.py"):
+        assert "deplet" not in (ROOT / name).read_text().lower(), name

@@ -217,6 +217,15 @@ def _in_thousands(deals, price):
     return deals
 
 
+UNCLEAR = re.compile(r"^Gave |No sum named")
+DEAL = "Private share deal. Open the filing for its terms"
+
+
+def _sure(words):
+    """Without a description that is often wrong: a check of 50 filings on January 2, 2027 found credit lines, warrants and units called shares given in a deal."""
+    return DEAL if UNCLEAR.search(words) else words
+
+
 def _trade_words(words):
     """A plan to sell small lots on the exchange under the name that professionals use."""
     return words.replace("of new shares bit by bit", "of new shares at the market (ATM)").replace("bit by bit", "at the market")
@@ -269,7 +278,7 @@ def company(ticker, one, stock, closes, split, name, model, made):
     sales = [[day, form, _asked(amount, said.get(path)), path, {"resale": 1, "both": 2}.get((said.get(path) or [0, 0])[1], 0)] for day, form, amount, path in one["sales"] if (said.get(path) or [0])[0] not in FIRST_VERSIONS]
     top = max([each for each in (*closes[-13:], price) if each and not pd.isna(each)], default=None)
     dear = {sale["path"] for sale in deals["sales"] if sale["kind"] in ("notes", "preferred") and top and (count := _notes_shares(sale, (said.get(sale["path"]) or [""])[0])) and sale["money"] / count > 3 * top}  # the shares of the extra notes that the banks may buy, not of all
-    words = {path: re.sub(r"can turn into [\d.]+[KMB] shares", "can turn into shares", said[path][0]) if path in dear else said[path][0] for path in said}
+    words = {path: re.sub(r"can turn into [\d.]+[KMB] shares", "can turn into shares", _sure(said[path][0])) if path in dear else _sure(said[path][0]) for path in said}
     wrong = {path for _, _, amount, path, _ in sales if amount and worth and worth > MID < amount > worth and (said.get(path) or [0, 0])[1] != "bit by bit"}  # no larger company sells more than it is worth: a sum of several lines of bonds was read. A plan to sell at the market has one line, and GameStop's was for $15 billion
     sales = _newest_program([[day, form, None if path in wrong else amount, path, kind] for day, form, amount, path, kind in sales], said)
     past, chance = [[day, true(chance), later] for day, chance, later, *_ in pro["past"]], true(one["chance"])
