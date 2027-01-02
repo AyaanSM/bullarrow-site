@@ -73,6 +73,7 @@ FLOWS = {
 # total has a name of the company's own, and then it says far too little.
 PARTIAL_SPENDING = {"PaymentsForCapitalImprovements", "PaymentsForConstructionInProcess", "PaymentsToAcquireOtherProductiveAssets",
                     "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsToAcquireOilAndGasProperty"}
+COSTS = ("costOfSales", "research", "selling", "depreciation")
 MOST_LEFT_OUT = 0.2  # of the spending on equipment. A line that leaves out more doesn't stand for the total
 # Used when the total has no tag of its own. The first part has to be there, the second is added if it is.
 PARTS = {
@@ -777,6 +778,10 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
     out[["eps", "epsContinuing"]] /= late
     out.loc[_other_shares(out, quoted_shares), ["shares", "eps", "epsContinuing"]] = np.nan
 
+    # A last quarter's costs below zero come from a year and nine months that were stated differently.
+    last = out["kind"].eq(QUARTER) & out["periodEnd"].isin(years)
+    for name in COSTS:
+        out[name] = out[name].mask(last & out[name].lt(0))
     amounts = [column for column in COLUMNS if column not in ("kind", "periodEnd", "isBank", "eps", "epsContinuing")]
     out[amounts] = (out[amounts].astype(float) / MILLION).round(3)
     out[["eps", "epsContinuing"]] = out[["eps", "epsContinuing"]].round(4)

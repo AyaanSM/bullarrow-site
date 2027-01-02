@@ -619,3 +619,13 @@ def test_sales_that_stand_out_from_steady_quarters():
     assert not statements.stands_out(2375, [2028, 2167, 2257])
     assert not statements.stands_out(900, [134, 377, 206])  # a business with seasons
     assert not statements.stands_out(900, [300, 310])
+
+
+def test_a_last_quarters_cost_below_zero_is_blank():
+    rows = []
+    for y in (2024, 2025):
+        rows += [year("Revenues", y, 1000e6), nine_months("Revenues", y, 700e6), year("CostOfRevenue", y, 300e6), nine_months("CostOfRevenue", y, 500e6), year("NetIncomeLoss", y, 90e6)]
+        rows += quarters("Revenues", y, [200e6, 240e6, 260e6]) + quarters("CostOfRevenue", y, [150e6, -20e6, 170e6])
+    found = statements.build(filed(*rows), "2026-03-01")
+    costs = found[found["kind"].eq(statements.QUARTER)].set_index("periodEnd")["costOfSales"]
+    assert np.isnan(costs["2025-12-31"]) and costs["2025-06-30"] == -20  # the second is as the company states it

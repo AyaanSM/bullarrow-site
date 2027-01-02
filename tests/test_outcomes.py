@@ -112,3 +112,49 @@ def test_expected_figures_stand_beside_a_year_ago():
     say = lambda **other: coming.expected_figures("JPM", pd.Timestamp("2027-01-14"), pd.DataFrame([row | other], index=["JPM"]), countries.US)
     assert say() == [(coming.PROFIT, "$5.81", "Was $4.63"), (coming.SALES, "$51.0B", "Up 11%")] and say(soonSales=46.1e9)[1][2] == "Unchanged"
     assert say(soonSalesAgo=float("nan"), soonEps=float("nan")) == [(coming.SALES, "$51.0B", "")] and say(soonEnd="2026-06-30") == [] and len(say(soonSales=float("nan"))) == 1
+
+
+@pytest.fixture
+def ours(monkeypatch):
+    table = pd.DataFrame([("Jobs added", "2026-11", 122., 10., 233., -6., "test"), ("Jobs added", "2026-12", 105., -5., 214., None, "2026-12-30"), ("Inflation", "2026-12", 3.3, 3.1, 3.5, None, "2026-12-30"), ("Core inflation", "2026-12", 3., 2.8, 3.2, None, "2026-12-30"),
+                          ("Retail sales", "2026-12", -.1, -.8, .7, None, "2027-01-15")], columns=["report", "month", "estimate", "low", "high", "actual", "made"])
+    monkeypatch.setattr(coming.estimates_view.data, "load", lambda name, country=None: table)
+
+
+JOBS_TIME, JOBS_NAME = pd.Timestamp("2027-01-08T13:30Z"), "Jobs Report: Jobs Added"
+
+
+def test_our_estimate_stands_beside_the_result_whether_it_was_close_or_not(ours):
+    assert coming.our_report(JOBS_NAME, JOBS_TIME) == "BullArrow estimate of Dec 30: 105,000 jobs added, likely 5,000 lost to 214,000 added."
+    assert coming.how_close(JOBS_NAME, JOBS_TIME, 143.) == "BullArrow estimate of Dec 30: 105,000 jobs added. That was 38,000 too low, inside its likely range of 5,000 lost to 214,000 added."
+    assert "That was 145,000 too high, outside its" in coming.how_close(JOBS_NAME, JOBS_TIME, -40.) and coming.how_close(JOBS_NAME, JOBS_TIME, None).endswith("105,000 jobs added.")
+    assert coming.how_close("Consumer Inflation (CPI)", pd.Timestamp("2027-01-13T13:30Z"), 3.3) == "BullArrow estimate of Dec 30: 3.3% in a year. That was exactly right, inside its likely range of 3.1% to 3.5%."
+    assert "0.3 points too low, outside" in coming.how_close("Consumer Inflation (CPI)", pd.Timestamp("2027-01-13T13:30Z"), 3.6)
+
+
+def test_an_estimate_counts_only_if_it_was_saved_before_the_day(ours):
+    for name, time in (("Retail Sales", "2027-01-15T13:30Z"), (JOBS_NAME, "2026-12-04T13:30Z"), (JOBS_NAME, "2027-02-05T13:30Z"), ("New Unemployment Claims", "2027-01-07T13:30Z")):
+        assert coming.our_report(name, pd.Timestamp(time)) == coming.how_close(name, pd.Timestamp(time), 1.) == ""
+
+
+def test_just_out_leads_with_the_report_that_we_estimated(ours):
+    at = int(JOBS_TIME.timestamp())
+    kept = [_report("Jobs Report: Unemployment Rate", 4.1, None, at), _report("Consumer Sentiment", None, None, at + 5400), _report("New Unemployment Claims", 190., None, at - 3600), _report(JOBS_NAME, 143., None, at)]
+    lines, _ = coming.just_out(kept, pd.Timestamp(at + 7200, unit="s", tz="UTC"), SIZES)
+    assert lines[0]["said"] == "143,000 jobs added." and "38,000 too low" in lines[0]["ours"] and lines[1]["ours"] == ""
+
+
+def test_the_next_report_named_is_one_that_we_estimated(ours):
+    event = lambda name, time: {"name": name, "time": time}
+    events = [event("Factory Activity (ISM)", "2027-01-05T15:00Z"), event("Jobs Report: Unemployment Rate", "2027-01-08T13:30Z"), event(JOBS_NAME, "2027-01-08T13:30Z"), event("Consumer Inflation Without Food and Energy", "2027-01-13T13:30Z"), event("Consumer Inflation (CPI)", "2027-01-13T13:30Z")]
+    chosen = lambda now, extra=(): (coming._next_report(sorted([*events, *extra], key=lambda one: one["time"]), pd.Timestamp(now)) or {}).get("name")
+    assert chosen("2027-01-02T07:00Z") == JOBS_NAME and chosen("2027-01-08T14:00Z") == "Consumer Inflation (CPI)" and chosen("2027-01-14T14:00Z") is None
+    assert chosen("2027-01-02T07:00Z", [event("Fed Minutes", "2027-01-06T19:00Z")]) == "Fed Minutes"
+    assert chosen("2026-12-20T07:00Z") == "Factory Activity (ISM)"  # too far ahead
+
+
+def test_our_estimate_of_a_profit_needs_the_same_count_and_an_earlier_day():
+    own = pd.DataFrame([("JPM", "2026-12-31", 5.85, "same", "2026-12-31"), ("DAL", "2026-12-31", 1.4, "reported", "2026-12-31"), ("WFC", "2026-12-31", 1.83, "same", "2027-01-14")], columns=["ticker", "quarterEnd", "eps", "profitKind", "made"])
+    say = lambda ticker, actual=None, table=own, day="2027-01-14": coming.our_results(ticker, pd.Timestamp(day, tz=countries.US.zone), table, countries.US, actual)
+    assert say("JPM") == "BullArrow estimate of Dec 31: $5.85 a share." and say("JPM", 5.6).endswith("That was $0.25 too high.") and say("JPM", 5.85).endswith("exactly right.")
+    assert say("DAL") == say("WFC") == say("XX") == say("JPM", day="2027-04-14") == say("JPM", table=own.drop(columns="made")) == say("JPM", table=coming.NONE) == ""

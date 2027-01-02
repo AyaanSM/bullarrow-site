@@ -459,8 +459,9 @@ def build_due():
         return save("due.json", "{}")
     estimates = tool_data.load("estimates").set_index("ticker")
     table = coming.due(market_today.stock_table(snapshot), today_view.now(), country, 100, 0)
+    own = tool_data.load("own_quarters", country) if country is countries.US else coming.NONE
     save("due.json", page_writer.as_json({
-        row["ticker"]: [home_stories.short_name(row["company"]), int(row["when"].timestamp()), coming.day_of(row), coming.expected_of(row["ticker"], row["day"], estimates, country)] for row in table.to_dict("records")}))
+        row["ticker"]: [home_stories.short_name(row["company"]), int(row["when"].timestamp()), coming.day_of(row), " ".join(filter(None, (coming.expected_of(row["ticker"], row["day"], estimates, country), coming.our_results(row["ticker"], row["day"], own, country))))] for row in table.to_dict("records")}))
 
 
 def build_own_news():
