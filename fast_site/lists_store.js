@@ -77,6 +77,26 @@ export class Lists extends DurableObject {
         return { lists, tables: this.ctx.storage.kv.get("tables") ?? null, watch: this.ctx.storage.kv.get("watch") ?? null };
     }
 
+    /** For the nightly copy (copies.js): everything that would be missed if this store were lost, or null if the account was deleted. gone is there if the same person has a new one. */
+    copy() {
+        const { kv } = this.ctx.storage, kept = this.look();
+        if (kv.get("gone") && !Object.keys(kept.lists).length && !kept.watch) return null;
+        return { ...kept, ...Object.fromEntries(["out", "blocked", "home", "partner", "gone"].map((name) => [name, kv.get(name) ?? null])) };
+    }
+
+    /** Puts a copy back, as a change that every browser then takes over. A list that the copy doesn't have stays. lost: only into a store that has nothing, and then with who is blocked or joined. */
+    async bringBack(copy, now, lost = false) {
+        const { kv } = this.ctx.storage;
+        if (!lost && this.home()) return false; // a joined account has its lists in the other one
+        if (lost && [...kv.list({ limit: 1 })].length) return false;
+        for (const [name, { rev, text }] of Object.entries(copy.lists)) kv.put(`list:${name}`, { rev: Math.max(rev, kv.get(`list:${name}`)?.rev ?? 0) + 1, text });
+        if (copy.watch) kv.put("watch", { rev: Math.max(copy.watch.rev, kv.get("watch")?.rev ?? 0) + 1, text: copy.watch.text });
+        if (!lost) return true;
+        for (const name of ["out", "blocked", "home", "partner", "tables"]) if (copy[name]) kv.put(name, copy[name]);
+        if (copy.home) await this.ctx.storage.setAlarm(Math.max(copy.home.since * 1000 + KEEP, now * 1000)); // its old lists go when they would have
+        return true;
+    }
+
     /** Whoever signed in up to now has to do it again. */
     signOut(now) { this.ctx.storage.kv.put("out", now); }
 

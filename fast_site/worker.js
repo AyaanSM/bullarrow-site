@@ -9,6 +9,7 @@ import { alerts, sendAlerts } from "./alerts.js";
 import { backups } from "./backups.js";
 import { tick } from "./clock.js";
 import { companyWatch } from "./company_watch.js";
+import { copyPeople } from "./copies.js";
 import { dataDoor } from "./data_door.js";
 import { decisions, isPost, links } from "./desk.js";
 import { dilution } from "./dilution.js";
@@ -115,7 +116,7 @@ async function pricesNow(env, context, url) {
 
 export default {
     async scheduled(event, env) {
-        const done = await Promise.allSettled([tick(env), sendAlerts(env)]); // neither waits for the other or stops it
+        const done = await Promise.allSettled([tick(env), sendAlerts(env), copyPeople(env)]); // none waits for another or stops it
         for (const { reason } of done) if (reason) throw reason; // Cloudflare lists the start as failed then
     },
     async fetch(request, env, context) {

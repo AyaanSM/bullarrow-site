@@ -14,9 +14,10 @@ import country_choice
 import tool_data
 from settings import BRAND
 
-UPDATED = "December 31, 2026"
+UPDATED = "January 2, 2027"
 PAGES_SINCE = "January 4, 2027"  # when opened pages and the posts that bring people begin to count. The same day as COUNTS_SINCE in fast_site/desk.js
 ADMINS_SINCE = "January 7, 2027"  # when the site's admins can open lists. The same day as LISTS_SINCE in fast_site/admin.js, and some days after this text is online
+COPIES_SINCE = "January 4, 2027"  # when the nightly copies of accounts begin. The same day as COPIES_SINCE in fast_site/copies.js, and after this text is online
 EMAILS_SINCE = ""  # the day when every member can turn on emails about their stocks, such as "January 12, 2027". Set it together with OPEN_TO in fast_site/alerts.js
 HOST = "streamlit"  # who runs the website. fast_site/build.py sets another one for its pages, which are drawn in the visitor's own browser
 HOSTS = {
@@ -79,8 +80,10 @@ def draw_privacy():
                 + ("We don't use your lists for anything else, except as the next point says, and we don't sell or share them.\n" if browser_store.IN_ACCOUNTS else "\n")
                 + (f"- **Who can open it:** the few people who run {BRAND}. They can see your account details, sign you out, and block or delete an account. From {ADMINS_SINCE}, they can also open, correct or remove your "
                    "portfolios, reasons and watchlists. They do any of this only to help you, to repair a fault or to stop misuse. Each time, we write down who did it, when, what they did and a code for the account, and keep that for about a year, also after an account is deleted.\n" if browser_store.IN_ACCOUNTS else "")
+                + (f"- **Backup copies:** from {COPIES_SINCE}, we copy your name, email address, when you joined, how you sign in, and your portfolios, reasons and watchlists once a night, so that a fault can't lose them for good. "
+                   f"The copies are kept in private, encrypted storage with Cloudflare, each for 30 days. Only the few people who run {BRAND} can get to them, and they use them only to bring back what was lost.\n" if browser_store.IN_ACCOUNTS else "")
                 + "- **How long:** until you delete it. "
-                + ("Deleting your account deletes your lists and both counts with it. Cloudflare can hold recovery copies for up to 30 days more. " if browser_store.IN_ACCOUNTS else "")
+                + (f"Deleting your account deletes your lists and both counts with it, and our copies too. Cloudflare can hold recovery copies for up to 30 days more. " if browser_store.IN_ACCOUNTS else "")
                 + "A cookie keeps you signed in for up to 30 days, or until you sign out."
                 + (" Another remembers for a year whether you used Google or email, only to mark that button the next time."
                    "\n- **If you join your Google and email accounts:** we remember that both open the same account. For 30 days we also keep the added account's old lists, so you can separate them again." if browser_store.IN_ACCOUNTS else "")
