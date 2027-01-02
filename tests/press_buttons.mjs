@@ -8,6 +8,7 @@ import http from "node:http";
 import path from "node:path";
 
 import { dilution } from "../fast_site/dilution.js";
+import { ownChanges } from "../fast_site/own_changes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [where] = process.argv.slice(2);
@@ -17,10 +18,10 @@ let address = where, server;
 if (!/^https?:/.test(where)) {
     const files = { ASSETS: { fetch: async (url) => new Response(await readFile(path.join(where, new URL(url).pathname))) } };
     server = http.createServer(async (asked, answer) => { // as Cloudflare does: /charts is charts.html
-        if (asked.url.startsWith("/newshares/")) { // the one part that asks the server, here as somebody with an account
+        if (/^\/(newshares|ownchanges)\//.test(asked.url)) { // the parts that ask the server, here as somebody with an account
             const url = new URL(asked.url, address), parts = [];
             for await (const part of asked) parts.push(part);
-            const found = await dilution(new Request(url, { method: asked.method, headers: { origin: url.origin }, body: asked.method === "POST" ? Buffer.concat(parts) : undefined }), files, url, async () => false);
+            const found = await (asked.url.startsWith("/newshares/") ? dilution : ownChanges)(new Request(url, { method: asked.method, headers: { origin: url.origin }, body: asked.method === "POST" ? Buffer.concat(parts) : undefined }), files, url, async () => false, async () => false);
             answer.writeHead(found.status, { "Content-Type": "application/json" });
             return answer.end(await found.text());
         }
@@ -56,6 +57,19 @@ const chart = async (page) => {
     await page.locator(".menu .chip").first().waitFor(); // the chosen one is on the chart
     await page.keyboard.press("Escape");
     for (const name of ["Dark Chart", "Light Chart"]) await page.getByRole("button", { name }).filter({ visible: true }).first().click(); // it turns, and names the way back
+};
+const ownList = async (page, views, names) => { // what changed at the companies of the example, and every tab
+    await page.locator(".mc h2, .block-title").first().waitFor();
+    if (!await page.locator(".mc-own").count()) return; // a site made without that file keeps the page it had
+    await page.locator(".mc .cr").nth(1).click();
+    for (const name of [...names, "Overview"]) {
+        const tab = page.locator(`.st-key-${views} button`).filter({ hasText: new RegExp(`^${name}`) });
+        await tab.click();
+        await page.waitForFunction(([views, name]) => document.querySelector(`.st-key-${views} button[aria-checked="true"]`)?.innerText.startsWith(name), [views, name]);
+        if (name === "Changes") await page.locator(".mc .ct tbody tr").first().waitFor();
+        const odd = /undefined|NaN|Traceback|\[object/.exec(await words(page));
+        if (odd) throw new Error(`${name} says ${odd[0]}`);
+    }
 };
 const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
     const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
@@ -129,6 +143,7 @@ const CHECKS = {
         const odd = /undefined|NaN|Traceback|\bnan\b/.exec(await page.locator("#page").innerText());
         if (odd) throw new Error(`Professional says ${odd[0]}`);
     },
+    "/portfolio": (page) => ownList(page, "portfolio_view", ["Changes", "Holdings", "Gains", "Reasons", "Risks"]),
     "/watchlist": async (page) => {
         await page.locator(".st-key-watch_add input").click();
         await page.keyboard.type("NVDA", { delay: 30 });

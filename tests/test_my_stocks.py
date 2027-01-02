@@ -33,3 +33,10 @@ def test_a_stock_is_never_called_better_without_an_answer():
     script = (ROOT / "visitor_tools/my_stocks.js").read_text()
     assert "stateOf" in script and "Nothing Found" in script
     assert not re.search(r"\b(buy|sell) (now|this|it)\b", script, re.I)
+
+
+def test_india_keeps_its_pages(monkeypatch):
+    monkeypatch.setattr(mine, "IS_ON", True)
+    for country, on in ((mine.countries.US, True), (mine.countries.INDIA, False)):
+        monkeypatch.setattr(mine.country_choice, "current", lambda country=country: country)
+        assert mine.is_on() is on
