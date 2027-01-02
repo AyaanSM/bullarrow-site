@@ -237,6 +237,22 @@ def first_versions(facts, known, year_end):
     return out
 
 
+def by_the_years_line(sales, known, ends, years, year_sales):
+    """The sales of quarters from the same line as their year's, or as the newest year's in a year that isn't over.
+
+    General Electric's year counts its insurance, and one of its quarters didn't.
+    """
+    sales = np.array(sales, dtype=float)
+    for at, end in enumerate(ends):
+        year = next((at for at, day in enumerate(years) if end <= day + pit.TOLERANCE), len(years) - 1)
+        lines = [tag for tag in history.REVENUE if abs(history.yearly(known.get(tag, []), years[year]) - year_sales[year]) <= history.EXACT * abs(year_sales[year])]
+        # Only as a report states it. Worked out from the year, it can hold a business that the quarter's own figure is without.
+        found = [f.val for tag in lines for f in known.get(tag, []) if f.start is not None and 75 <= f.end - f.start <= 105 and abs(f.end - end) <= pit.TOLERANCE]
+        if found and np.isfinite(sales[at]) and history._differ(np.array(found), sales[at]).all():
+            sales[at] = found[0]
+    return sales
+
+
 def fitting(first, latest, beside):
     """A fourth quarter's sales, worked out as first reported, or from the latest figures where only those fit the quarters beside it.
 
@@ -583,9 +599,11 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
         if kind == QUARTER:
             sales = history.revenue_series(known, ends, read, newest_sales, 4)
             fourths = {end: unchanged if end == years[-1] else ready(first_versions(facts, known, end)) for end in ends if end in years}
+            sales = by_the_years_line(sales, known, ends, years, year_sales)
             for end, lines in fourths.items():
                 at, mixed = ends.index(end), sales[ends.index(end)]
-                sales[at] = fitting(history.revenue_series(lines, ends, read, newest_sales, 4)[at], mixed, sales[max(at - 3, 0):at])
+                first = by_the_years_line(history.revenue_series(lines, ends, read, newest_sales, 4), lines, ends, years, year_sales)
+                sales[at] = fitting(first[at], mixed, sales[max(at - 3, 0):at])
         else:
             asked = years + ends if kind == LATEST else ends
             sales = history.revenue_series(source, asked, read, quoted_revenue if kind == LATEST or not latest else None)

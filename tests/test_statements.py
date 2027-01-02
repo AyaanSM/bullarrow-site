@@ -428,6 +428,33 @@ def test_a_fourth_quarter_takes_the_version_that_fits_the_quarters_beside_it():
     assert np.isnan(statements.fitting(-50, 2000, [300, 310, 290]))
 
 
+def test_a_brokers_sales_are_what_is_left_after_the_interest_it_pays():
+    rows = [year(tag, y, v) for y in YEARS for tag, v in (("Revenues", 1000e6), ("RevenuesNetOfInterestExpense", 800e6), ("InterestExpense", 200e6), (CONTRACTS, 600e6))]
+    known = pit.known_on(filed(*rows), "2027-01-01")
+    ends = [pit.day(f"{y}-12-31") for y in YEARS]
+    assert history.revenue_series(known, ends).tolist() == [800e6] * 4
+    # Where more than interest comes off, such as loans that went bad, the stated total stays.
+    other = pit.known_on(filed(*(year(*row[:1], int(row[2][:4]), 50e6) if row[0] == "InterestExpense" else row for row in rows)), "2027-01-01")
+    assert history.revenue_series(other, ends).tolist() == [1000e6] * 4
+
+
+def test_a_total_set_aside_still_fills_a_year_that_has_no_other():
+    rows = [year(CONTRACTS, y, v) for y, v in ((2023, 800e6), (2024, 900e6), (2025, 950e6))]
+    rows += [year("Revenues", y, v) for y, v in ((2022, 700e6), (2023, 800e6), (2024, 1100e6), (2025, 1200e6))]
+    known = pit.known_on(filed(*rows, *_sums({2024: 800e6, 2025: 850e6}, {2024: 100e6, 2025: 100e6})), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in YEARS]).tolist() == [700e6, 800e6, 900e6, 950e6]
+
+
+def test_a_quarter_comes_from_the_same_line_as_its_year():
+    """General Electric's total counts its insurance. One quarter of 2023 came from the line without it."""
+    quarter_of = lambda tag, value: (tag, "2025-07-01", "2025-09-30", "2025-11-01", value)  # noqa: E731
+    known = pit.known_on(filed(year(CONTRACTS, 2025, 3400e6), year("Revenues", 2025, 3700e6), quarter_of(CONTRACTS, 846e6), quarter_of("Revenues", 930e6)), "2027-01-01")
+    ends, years = [pit.day("2025-09-30")], [pit.day("2025-12-31")]
+    assert statements.by_the_years_line([846e6], known, ends, years, [3700e6]).tolist() == [930e6]
+    assert statements.by_the_years_line([846e6], known, ends, years, [3400e6]).tolist() == [846e6]
+    assert statements.by_the_years_line([800e6], known, ends, years, [9000e6]).tolist() == [800e6]  # the year comes from no single line
+
+
 def test_a_sum_below_zero_does_not_fill_a_year_without_sales():
     rows = [year("SalesRevenueNet", y, 900e6) for y in (2013, 2015, 2016, 2017)] + [year("Revenues", 2014, -116e6)]
     known = pit.known_on(filed(*rows), "2027-01-01")

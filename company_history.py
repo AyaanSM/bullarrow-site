@@ -23,6 +23,7 @@ PARTIAL = 0.5  # a revenue tag below this share of the total covers only part of
 AGREES = 0.2  # two revenue tags within this much of each other measure the same thing
 SAME_TOTAL = 0.02  # two sources that state the same total differ by less than this
 CONTRACTS = "RevenueFromContractWithCustomerExcludingAssessedTax"
+NET, INTEREST = "RevenuesNetOfInterestExpense", ("InterestExpense", "InterestExpenseOperating")
 RECENT = 4  # periods; what a company reports now decides how it is read
 # Banks tag their total in many ways, but nearly all of them report these two parts of it.
 BANK_REVENUE = ("InterestIncomeExpenseNet", "NoninterestIncome")
@@ -35,7 +36,7 @@ SUMS = (
     ("CostsAndExpenses", "OperatingIncomeLoss"), ("CostsAndExpenses", PRETAX), ("BenefitsLossesAndExpenses", PRETAX), ("OperatingExpenses", "OperatingIncomeLoss"),
     ("CostOfRevenue", "GrossProfit"), ("CostOfGoodsAndServicesSold", "GrossProfit"), ("CostOfGoodsSold", "GrossProfit"),
 )
-SUM_TAGS = {tag for pair in SUMS for tag in pair}
+SUM_TAGS = {tag for pair in SUMS for tag in pair} | set(INTEREST)
 EXACT = 0.002  # how far such a sum may be from the total
 # The tags that show when a fiscal year ends, besides revenue itself.
 TAGS = set(REVENUE + BANK_REVENUE + PIECES + pit.NET_INCOME + pit.OPERATING_INCOME + pit.OPERATING_CASH + pit.CAPEX)
@@ -150,8 +151,15 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
     others = [(values, proven[tag]) for tag, values in read.items() if tag != REVENUE[0]]
     for_it = sum((proven[REVENUE[0]] & np.logical_or.reduce([_differ(read[REVENUE[0]], values) for values, _ in others])).tolist())
     against = sum(np.logical_or.reduce([fits & _differ(read[REVENUE[0]], values) for values, fits in others]).tolist())
-    if against > for_it:
+    net, interest = read[NET], [by_period(tag) for tag in INTEREST]
+    # Stifel and Jefferies state their sales before and after the interest they pay. What is left after it is the one we show for banks.
+    after = [(net < read[REVENUE[0]]) & (np.abs(net + paid - read[REVENUE[0]]) <= 0.01 * read[REVENUE[0]]) for paid in interest]
+    after_interest = np.logical_or.reduce(after)[-RECENT:].sum() >= 2
+    set_aside = against > for_it or after_interest
+    if set_aside:
         series[REVENUE[0]] = np.full(len(ends), np.nan)
+    if after_interest:
+        series[CONTRACTS] = np.full(len(ends), np.nan)  # a part of both totals
     stated, pieces = series[REVENUE[0]], [by_period(tag) for tag in PIECES]
     for tag, values in series.items():
         # A tag far below the stated total, or below one of its own pieces, covers one line of business.
@@ -179,6 +187,13 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
         ratio = ratio[np.isfinite(ratio)]
         if (np.abs(ratio - 1) <= AGREES).all():
             total = np.where(np.isfinite(total) | (other < 0) & (measure is yearly), total, other)  # a year below zero is a part (Mohawk 2014)
+    if set_aside:
+        # It is still the total of a period without any other, where the two were the same in the closest period that has both.
+        both = np.flatnonzero(np.isfinite(total) & np.isfinite(read[REVENUE[0]]))
+        for at in np.flatnonzero(np.isnan(total) & np.isfinite(read[REVENUE[0]])) if len(both) else ():
+            near = both[np.abs(both - at).argmin()]
+            if not _differ(total[near], read[REVENUE[0]][near]):
+                total[at] = read[REVENUE[0]][at]
     # A year with a proof of its own is right whatever the others are, unless two different totals have one.
     right = np.array([np.where(fits, read[tag], np.nan) for tag, fits in proven.items()])
     low, high = np.fmin.reduce(right), np.fmax.reduce(right)

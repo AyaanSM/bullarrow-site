@@ -231,6 +231,7 @@ def from_facts(facts):
         by_end[id(rows)] = tag
     sales = history.revenue_series(whole, ends, measure)
     year_sales = dict(zip(years, history.revenue_series(whole, years)))
+    sales = statements.by_the_years_line(sales, whole, ends, years, list(year_sales.values()))
     year_shares = {year: statements._shares(whole, year, history.yearly, splits) for year in years}
     reads = [statements._flows(now, end, statements.quarter) | {"sales": total} for now, end, total in zip(known, ends, sales)]
     _by_one_line(reads, known, whole, ends, years, year_sales)
