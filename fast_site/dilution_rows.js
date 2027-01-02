@@ -122,7 +122,7 @@ export function ratings(C, D) {
     };
     const moved = (c) => c.wi && Math.abs(c.p - c.pr0) >= 0.01 && Math.round(c.p * 100) !== Math.round(c.pr0 * 100),
         stale = (c) => !!(c.un || (!(c.wi && c.wi[0]) && c.as > 0.05)),
-        open = (c) => c.m != null && c.m <= 0 && stale(c);
+        open = (c) => c.m != null && c.m <= 0 && (stale(c) || !!c.bo); // bo: it took on debt since its report, so nobody can say that its cash is gone (Lucid)
     const SG = ["losses", "cash", "debt", "size", "growth", "sale plans", "private sales", "promised shares", "reverse split", "listing notice"],
         whyd = (c) => {
             if (!c.wy || c.dp == null || Math.abs(c.dp) < 0.02) return "";
