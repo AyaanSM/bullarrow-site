@@ -22,7 +22,7 @@ TITLE = "Industry Sales"
 LEAD = "Which US industries sell more than a year ago, which sell less, and how each company compares."
 SOURCE = "Source: Quarterly reports to the SEC"
 SAVE = None  # fast_site/build.py puts in what saves the figures and gives their address. The Streamlit site sends them all with the page
-PROOF, NEXT = None, None  # the same for what stands behind each figure, and for the code of the new page, see script()
+PROOF, NEXT = None, None  # the same for what stands behind each figure, and for the code of the page, see script()
 _tabs = st.components.v2.component("offherd_industries", isolate_styles=False, js=(data.DATA_DIR.parent / "visitor_tools" / "industries.js").read_text())
 MONTHLY = Path(__file__).parent / "data" / "monthly_sales.csv"
 FILE = "INDUSTRY-"  # table_files.py keeps an industry's history under this and its name
@@ -53,7 +53,7 @@ TABS_STYLE = """<style>
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    """The page itself, which industries.js starts."""
     folder = data.DATA_DIR.parent / "visitor_tools"
     return (folder / "sales.js").read_text().replace('"/* sales.css */"', json.dumps((folder / "sales.css").read_text()))
 
@@ -278,6 +278,8 @@ def draw_page(colors):
     if rows is not None:
         red = market_board.FALLING["light" if colors["surface"] == "#ffffff" or colors["surface"].startswith("var") else "dark"]
         st.html(TABS_STYLE.format(**colors).replace("RED", red))
+        if NEXT:  # what stands below is for visitors without scripts, and for the page before, which industries.js draws when sales.js doesn't load
+            st.html("<style>@media (scripting: enabled) {body:not(:has(.in-tabs)) .st-key-signs {display: none;}}</style>")
         with st.container(key="industry_tabs"):
             _tabs(key="industry_tabs_part", data=({"file": SAVE(made)} if SAVE else made) | {"get": table_files.button(FILE + "NAME", "history")} | new)
     with st.container(key="signs"):
