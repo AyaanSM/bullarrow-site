@@ -119,7 +119,10 @@ def _changed(now, then):
 
 def _mixed(now, then):
     """True if one of two totals was corrected and the other wasn't."""
-    return bool(now and then and now[1] and then[1]) and _changed(now[0], then[0]) != _changed(now[1], then[1])
+    if not (now and then and now[1] and then[1]):
+        return False
+    whole = _changed(now[0], then[0])
+    return whole != _changed(now[1], then[1]) and not statements.same_basis(now[0], now[1], whole)
 
 
 def _lines(known, name, end, value):
@@ -149,6 +152,8 @@ def _flow(name, value, known, then, end, beside=()):
     if any(_mixed(a, b) for a, b in zip(now, before)):
         fits = statements.fitting(first, value, beside) if name == "sales" else first
         return fits, first, FIRST_VERSION if fits == first else database.WORKED_OUT if np.isfinite(fits) else database.STOPPED
+    if name == "sales" and lines and not then and any(found and found[1] for found in now) and statements.stands_out(value, beside):
+        return np.nan, np.nan, database.STOPPED  # BrightSpring Health 2023: the year was restated, and its first report isn't among the SEC's figures
     stated = bool(lines) and "pooled" not in lines and all(found and found[1] is None for found in now)
     return value, first, database.TAKEN if stated else database.WORKED_OUT
 
