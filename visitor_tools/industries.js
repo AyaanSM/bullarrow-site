@@ -339,13 +339,17 @@ function fold(box) {
     }
 }
 
-// What sales.js, the new page at ?new=1, shares with this one
+// What sales.js, the page itself since January 2, 2027, shares with this one. What is drawn below is the page before it, which only shows without sent.next or when sales.js doesn't load
 const TOOLS = { prepared, mine, visited, map, middle, safe, MONTHS };
 
 export default function ({ data: sent, parentElement: root }) {
     if (root.dataset.drawn) return;
     root.dataset.drawn = "1";
-    if (sent.next && new URLSearchParams(location.search).has("new")) { import(sent.next).then(({ default: run }) => run({ data: sent, parentElement: root, tools: TOOLS })).catch(console.error); return; }
+    if (sent.next) { import(sent.next).then(({ default: run }) => run({ data: sent, parentElement: root, tools: TOOLS })).catch((error) => { console.error(error); if (!root.querySelector(".sales")) older(sent, root); }); return; }
+    older(sent, root);
+}
+
+function older(sent, root) {
     const box = root.appendChild(document.createElement("div"));
     box.className = "in";
     box.innerHTML = `<div class="in-tabs" role="tablist">${VIEWS.map(([key, name, brief]) => `<button type="button" role="tab" data-view="${key}" aria-label="${name}">${brief ? `<span class="in-long">${name}</span><span class="in-narrow">${brief}</span>` : name}${key === "reported" || key === "mine" ? `<u class="in-new" data-new="${key}" hidden></u>` : ""}</button>`).join("")}</div><div class="in-now"></div><div class="in-view" role="tabpanel"></div>`;
