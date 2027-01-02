@@ -368,6 +368,8 @@ def _show_sources(reporter):
         if "2.02" in row[4]:
             _try(row[0], reporter._filing, row)
     _try("Figures", reporter.figures, now, outcomes.KEEP / 86400)
+    for text in dict.fromkeys(text for text, _ in RELEASES.values() if text):
+        print(f"# {text}: {len(_try(text, _get, text) or '')} letters", flush=True)
     for one in reporter.out:
         print(f"* {'' if one['id'] in named else 'older '}{pd.Timestamp(one['time'], unit='s')} {one}")
     rows = [row for row in reporter._newest("8-K", "exclude", int(time.time()) - 5 * 86400, True) if any(code in row[4] for code in ("1.01", "5.02"))]
