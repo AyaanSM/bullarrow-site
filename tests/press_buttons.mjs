@@ -448,8 +448,13 @@ const CHECKS = {
     },
     "/share-dilution-risk": async (page) => {
         if (!(await page.locator('[data-part="offherd_dilution"]').count())) return; // built without the private ratings
+        await page.locator(".dr .ov [data-zone]").first().waitFor();
+        await page.locator(".dr [data-play]").click(); // the circle of all shares grows again
+        await page.locator(".dr .ovd.run").waitFor();
+        await page.locator('.dr .ovz[data-zone="3"]').click(); // the companies of one level
         await page.locator(".dr .list tr[data-t]").first().waitFor();
-        await page.locator(".dr #q").fill("Apple");
+        await page.locator('.dr nav [data-v="ov"]').click();
+        await page.locator(".dr #ovq").fill("Apple");
         await page.keyboard.press("Enter");
         await page.locator(".dr .hd p", { hasText: "AAPL" }).waitFor();
         await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
@@ -458,7 +463,7 @@ const CHECKS = {
         if (page.viewportSize().width < 900) await page.locator(".dr [data-back]").click();
         await page.locator('.dr [data-g="2"]').click();
         await page.locator('.dr [data-g="2"][aria-pressed="true"]').waitFor();
-        await page.locator('.dr nav [data-v="cmp"]').click();
+        await page.locator('.dr .vws [data-v="cmp"]').click();
         await page.locator(".dr .cmp, .dr .alone .join").first().waitFor();
         if (await page.locator(".dr .alone").count()) return; // the site itself, without an account
         await page.locator(".dr #cq").fill("TSLA");
