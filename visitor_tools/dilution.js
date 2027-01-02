@@ -718,9 +718,12 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         if (!a.some((x) => x[1])) return "";
         const sum = a.reduce((t, x) => [t[0] + x[1], t[1] + x[2]], [0, 0]),
             cost = (n, v) => (n ? "$" + (v / n < 1 ? (v / n).toFixed(3) : (v / n).toFixed(2)) : "–");
-        return `<section><h3>${Q("room", "Sold at the Market")} <small>by quarter</small></h3><table class="sal"><thead><tr><th>Quarter to</th><th>Shares</th><th>Avg. Price</th><th>Raised</th><th title="Of all shares there are today">Of Shares</th></tr></thead><tbody>${a
+        // the newest report names no quarter of its own, only the business year so far: KYTX in September 2026
+        const so = c.dr && a[0][0] < c.end ? [c.dr[0] * c.kk, c.dr[1]] : null,
+            first = so ? `<tr><td><a target="_blank" rel="noopener" href="${src(c)}">${{ 3: "Three months", 6: "Six months", 9: "Nine months", 12: "Year" }[c.dr[2]]} to ${when(c.end)}</a><small>in all</small></td><td>${big(so[0])}</td><td>${cost(...so)}</td><td>${usd(so[1])}</td><td>${c.cnt ? `+${((so[0] / c.cnt) * 100).toFixed(1)}%` : "–"}</td></tr>` : "";
+        return `<section><h3>${Q("room", "Sold at the Market")} <small>by quarter</small></h3><table class="sal"><thead><tr><th>Quarter to</th><th>Shares</th><th>Avg. Price</th><th>Raised</th><th title="Of all shares there are today">Of Shares</th></tr></thead><tbody>${first}${a
             .map((x) => `<tr><td><a target="_blank" rel="noopener" href="${link(c, x[4])}">${when(x[0])}</a>${x[3] && x[1] ? "<small>worked out</small>" : ""}</td><td>${x[1] ? big(x[1]) : "None"}</td><td>${cost(x[1], x[2])}</td><td>${x[1] ? usd(x[2]) : "–"}</td><td>${x[1] && c.cnt ? `+${((x[1] / c.cnt) * 100).toFixed(1)}%` : "–"}</td></tr>`)
-            .join("")}${a.filter((x) => x[1]).length > 1 ? `<tr class="sumr"><td><b>Together</b></td><td><b>${big(sum[0])}</b></td><td><b>${cost(...sum)}</b></td><td><b>${usd(sum[1])}</b></td><td><b>+${((sum[0] / c.cnt) * 100).toFixed(1)}%</b></td></tr>` : ""}</tbody></table><p class="nt">Only quarters that its reports name are shown. Adjusted for splits. Raised is before or after costs, as each report says it.${a.some((x) => x[3] && x[1]) ? " “Worked out” is the difference between the sums of two reports." : ""}</p></section>`;
+            .join("")}${a.filter((x) => x[1]).length > 1 ? `<tr class="sumr"><td><b>${so ? "Quarters together" : "Together"}</b></td><td><b>${big(sum[0])}</b></td><td><b>${cost(...sum)}</b></td><td><b>${usd(sum[1])}</b></td><td><b>+${((sum[0] / c.cnt) * 100).toFixed(1)}%</b></td></tr>` : ""}</tbody></table><p class="nt">Only quarters that its reports name are shown. Adjusted for splits. Raised is before or after costs, as each report says it.${a.some((x) => x[3] && x[1]) ? " “Worked out” is the difference between the sums of two reports." : ""}</p></section>`;
     };
     const quiet = (c) => {
         const x = c.sd.find((x) => x[10] && days(x[0], MADE) < x[10]);
