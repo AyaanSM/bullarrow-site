@@ -76,14 +76,14 @@ const cases = {
         await second.signIn(google);
         await other.signIn(email, "/portfolio", "email");
         await later();
-        await one.go("/account");
+        await one.go("/account?view=security");
         await one.page.locator('[data-id="join"]').waitFor();
         await one.go(`/account?join=${await one.join(google, email)}`);
         await one.shows("Your email account has 1 portfolio and 1 watched stock.");
         const { ready: asked } = await one.about();
         await one.page.locator('[data-id="join_yes"]').click();
         await one.shows("Google and Email Now Open the Same Account");
-        await one.page.getByText("My Portfolio 2").first().waitFor();
+        await one.page.getByText("Your 2 portfolios").first().waitFor();
         const { names, lots } = await one.saved("portfolio"), watchlist = await one.saved("watchlist"), others = [await second.inAccount(), await other.inAccount()];
         await other.go("/portfolio"); // takes the lists off, as after Sign Out Everywhere
         await later();
@@ -318,7 +318,7 @@ const cases = {
         const one = await device({ portfolio: book(["NKE", 10]) }), two = await device();
         await one.signIn("ann");
         await two.signIn("ann");
-        await one.go("/account");
+        await one.go("/account?view=security");
         await one.page.getByText("Delete Your Account").click();
         await one.page.locator('[data-id="delete_sure"]').check();
         await one.page.locator('[data-id="delete_account"]').click();
@@ -337,7 +337,7 @@ const cases = {
         const one = await device({ portfolio: book(["NKE", 10]) }), lost = await device({ screens: [{ name: "Mine" }] });
         await one.signIn("ann");
         await lost.signIn("ann");
-        await one.go("/account");
+        await one.go("/account?view=security");
         await one.page.locator('[data-id="sign_out_everywhere"]').click();
         await one.page.getByRole("button", { name: "Cancel" }).click();
         await one.page.locator('[data-id="sign_out_everywhere"]').click();
@@ -356,11 +356,11 @@ const cases = {
         await me.go("/account");
         const signedOut = await ask(me, { method: "POST" });
         await google.signIn("ann");
-        await google.go("/account");
+        await google.go("/account?view=security");
         await google.page.locator('[data-id="sign_out_everywhere"]').waitFor();
         const others = [await google.page.locator('[data-id="password"]').count(), await ask(google, { method: "POST" })];
         await me.signIn("eve", "/watchlist", "email");
-        await me.go("/account");
+        await me.go("/account?view=security");
         const wrong = [await ask(me, { method: "GET" }), (await me.context.request.post(`${address}/account/password`, { headers: { origin: "https://evil.test" } })).status()];
         await me.page.locator('[data-id="password"]').click();
         await me.shows("Look in your inbox");
@@ -375,9 +375,11 @@ const cases = {
         await me.go("/account");
         const file = async (press) => { const [got] = await Promise.all([page.waitForEvent("download"), press.click()]); return got.suggestedFilename(); };
         const copy = (await file(page.locator('[data-id="copy"]'))).replace(/\d{4}-\d\d-\d\d/, "DAY"), again = await file(page.getByRole("button", { name: "Download Again" }));
-        const left = await page.locator(".ac-left").innerText();
-        const now = await page.locator(".ac-now").first().innerText();
-        await page.getByText("Kept Only in This Browser").click();
+        const left = await page.locator(".st-key-block_tables .ac-worth").innerText();
+        const now = await page.locator(".st-key-block_lists .ac-worth").innerText();
+        await page.getByRole("link", { name: "Security and Privacy" }).click();
+        const view = page.url().replace(address, ""), hidden = await page.locator(".st-key-block_lists").isHidden();
+        await page.getByText("Only in This Browser").click();
         await page.getByRole("button", { name: "Remove Saved Screens" }).click();
         const gone = await me.saved("screens");
         await page.getByRole("button", { name: "Undo" }).click();
@@ -387,10 +389,10 @@ const cases = {
         await page.locator(".toast", { hasText: "Removed" }).waitFor();
         const kept = await page.evaluate(() => Object.keys(localStorage).filter((one) => one.startsWith("offherd"))), cookies = (await me.context.cookies()).map(({ name }) => name).filter((one) => /way|look|country|visits/.test(one));
         await me.go("/account");
-        await page.getByRole("link", { name: /^Old / }).click();
+        await page.getByRole("link", { name: /^Your 2 portfolios/ }).click();
         await page.waitForURL(`${address}/portfolio`);
-        await page.getByRole("heading", { name: "Old" }).first().waitFor();
-        return { copy, again, left, now: /^\$[\d,.]+\n[+\u2212]\$[\d.]+ \([+\u2212][\d.]+%\)$/.test(now), gone, back, kept, cookies, lots: tickers((await me.inAccount()).portfolio), wrong };
+        const open = (await me.saved("portfolio")).open;
+        return { copy, again, left: left.split("\n"), view, hidden, open, now: /^Your 2 portfolios: Main and Old\n\$[\d,.]+\n[+\u2212]\$[\d.]+ \([+\u2212][\d.]+%\) last trading day$/.test(now), gone, back, kept, cookies, lots: tickers((await me.inAccount()).portfolio), wrong };
     },
     // The connection to the account fails: the page works as before, and the change goes there later
     async offline() {

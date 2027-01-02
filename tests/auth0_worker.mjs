@@ -37,17 +37,19 @@ function manage(url, { method, body }) {
     if (id && !people.has(id)) return new Response("{}", { status: 404 });
     if (method === "PATCH") Object.assign(people.get(id), JSON.parse(body));
     if (id) return Response.json(people.get(id));
-    const q = url.searchParams.get("q") ?? "", from = q.match(/^(\w+):\[(\S+) TO \*\]$/), words = [...q.matchAll(/\(email:\*?((?:\\.|[^*\\])+)\*/g)].map(([, word]) => word.replace(/\\/g, "").toLowerCase());
-    const found = [...people.values()].filter((one) => (from ? one[from[1]] >= from[2] : q === "blocked:true" ? one.blocked : words.every((word) => `${one.email} ${one.name}`.toLowerCase().includes(word)))).sort((one, other) => (one.created_at < other.created_at ? 1 : -1));
+    const q = url.searchParams.get("q") ?? "", from = q.match(/(\w+):\[(\S+) TO \*\]/), words = [...q.matchAll(/\(email:\*?((?:\\.|[^*\\])+)\*/g)].map(([, word]) => word.replace(/\\/g, "").toLowerCase());
+    const found = [...people.values()].filter((one) => (!from || one[from[1]] >= from[2]) && (!q.includes("blocked:true") || one.blocked) && (!q.includes("email_verified:false") || !one.email_verified) && words.every((word) => `${one.email} ${one.name}`.toLowerCase().includes(word))).sort((one, other) => (one.created_at < other.created_at ? 1 : -1));
     const size = Number(url.searchParams.get("per_page")), start = Number(url.searchParams.get("page") ?? 0) * size;
     return Response.json({ total: found.length, users: found.slice(start, start + size) });
 }
+const runs = {}; // how the jobs at GitHub went, as test_admin.py says
 const passwords = [], clock = Date.now;
 let ahead = 0; // seconds that the time here is ahead
 Date.now = () => clock() + ahead * 1000;
 let deleted = [], now = null; // now is the time for visitors.js, which test_visitors.py moves on
 globalThis.fetch = async (to, options) => {
     const url = new URL(to);
+    if (url.hostname === "api.github.com") return Response.json({ workflow_runs: runs[url.pathname.match(/workflows\/([\w-]+)\.yml/)[1]] ?? [] });
     if (url.hostname !== "auth0.test") return real(to, options);
     if (url.pathname.startsWith("/api/v2/users") && options.method !== "DELETE") return manage(url, options);
     if (options.method === "DELETE") { people.delete(decodeURIComponent(url.pathname.split("/").pop())); deleted.push(decodeURIComponent(url.pathname.split("/").pop())); return new Response(null, { status: 204 }); }
@@ -67,6 +69,7 @@ export default {
         if (url.pathname === "/test/ahead") return Response.json(ahead = Number(url.searchParams.get("by")));
         if (url.pathname === "/test/month-later") return env.LISTS.get(env.LISTS.idFromName(url.searchParams.get("id"))).later().then(() => Response.json("done"));
         if (url.pathname === "/test/people") return request.json().then((sent) => { sent.people?.forEach((one) => people.set(one.user_id, one)); allowed = sent.allowed ?? true; return Response.json(people.size); });
+        if (url.pathname === "/test/runs") return request.json().then((sent) => Response.json(Object.assign(runs, sent)));
         if (url.pathname === "/test/visits") return request.json().then((counts) => env.VISITORS.get(env.VISITORS.idFromName("all")).add(counts)).then(() => Response.json("done"));
         if (url.pathname.startsWith("/test/files/")) return env.FILES.put(url.pathname.slice("/test/files/".length), request.body).then(() => Response.json("done"));
         if (url.pathname === "/test/now") return Response.json(now = url.searchParams.get("at"));
@@ -78,6 +81,6 @@ export default {
         if (to) env = { ...env, EMAILS_OPEN_TO: to };
         const joining = request.headers.get("test-join-to");
         if (joining) env = { ...env, JOIN_OPEN_TO: joining };
-        return site.fetch(request, now ? { ...env, NOW: now } : env, context);
+        return site.fetch(request, { ...env, CLOCK_KEY: "clock", ...(now && { NOW: now }) }, context);
     },
 };

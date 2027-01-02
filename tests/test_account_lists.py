@@ -163,7 +163,7 @@ NKE, KO = ["NKE", 10], ["KO", 3]
         "address": "address", "confirm": "confirm", "confirmHere": "confirm", "old": "stopped", "oldHere": "stopped", "other": "other", "same": "same", "late": "late", "signedOut": "/account", "trying": [{"open": False}, {"open": True}],
         "press": [403, 403, 403, 403], "full": {"over": "63 stocks on your Watchlists, and 50 fit"}, "press_full": 409, "still": 33}),
     ("joinedAdmin", {"google": 200, "email": 404, "blocked": 403, "apart": 200, "watched": [[["STEL:customer"], True], [["STEL:customer"], False]]}),
-    ("page", {"copy": "bullarrow-lists-DAY.csv", "again": "KO-ratios.xlsx", "left": "4 of 5 left in " + time.strftime("%B", time.gmtime()), "now": True, "gone": None, "back": [{"name": "Mine"}], "kept": [], "cookies": [], "lots": [NKE, ["KO", 2, 1]], "wrong": []}),
+    ("page", {"copy": "bullarrow-lists-DAY.csv", "again": "KO-ratios.xlsx", "left": ["Left in " + time.strftime("%B", time.gmtime()), "4 of 5", "5 more on " + time.strftime("%B 1", time.gmtime(time.time() + 86400 * (32 - time.gmtime().tm_mday)))], "view": "/account?view=security", "hidden": True, "open": "all", "now": True, "gone": None, "back": [{"name": "Mine"}], "kept": [], "cookies": [], "lots": [NKE, ["KO", 2, 1]], "wrong": []}),
     ("offline", {"account": {"watchlist": ["KO"]}}),
     ("guarded", {"signedOut": 401, "elsewhere": 403, "wrong": [400] * 5, "twice": [200, 409], "account": {"watchlist": ["KO"]}}),
     ("emails", {"others": 0, "seen": [1, True, True]}),

@@ -10,29 +10,36 @@ const post = (path) => fetch(root + path, { method: "POST" }).catch(() => null);
 const home = (country) => countries?.[country] ?? base; // where a country's pages are
 
 const STYLE = `
-.ac-who {display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;} .ac-who > div {flex: 1 1 9rem; min-width: 0;}
-.ac-face {flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--c-accent); color: var(--c-surface); font-size: var(--number); font-weight: 600; line-height: 1;}
-.ac-who h1, .ac-who p {overflow-wrap: anywhere;} .ac-who p {margin: .15rem 0 0; color: var(--c-muted); font-size: var(--text); line-height: 1.45;}
 .ac {display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 100%;} .ac > section {min-width: 0;}
-.ac-half {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1rem 3.5rem; align-items: start;} .ac-half small {display: block;}
 .ac .block-note {margin-bottom: .6rem;} .ac .block-title + ul {margin-top: .6rem;}
 .ac ul {list-style: none; margin: 0; padding: 0;} .ac li {border-top: 1px solid var(--c-line);}
-.ac-list {display: grid; grid-template-columns: 15rem minmax(0, 1fr) 11rem auto; align-items: center; gap: .1rem 1.2rem; padding: .7rem 0; min-height: 60px; color: inherit; text-decoration: none; line-height: 1.4;}
-.ac-list:hover > span:first-child b {text-decoration: underline; text-underline-offset: 3px;} .ac-list b {display: block; font-weight: 600; overflow-wrap: anywhere;} .ac-list small {display: block; color: var(--c-muted); font-size: var(--small);}
-.ac-list .icon {font-size: 1.25rem; color: var(--c-muted);} .ac-total {display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .7rem; padding: .1rem 0 .8rem; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums;} .ac-total b {font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.3;} .ac-total:hover small {text-decoration: underline;} .ac-total small {color: var(--c-muted); font-size: var(--small);} :is(.ac-now, .ac-total) .up {color: var(--c-up);} :is(.ac-now, .ac-total) .down {color: var(--p-cf2b2b, #cf2b2b);} .ac-now {text-align: right; font-variant-numeric: tabular-nums;} .ac .on-phone {display: none;} .ac-logos {display: flex;} .ac-logos {gap: 8px;} .ac-logos .logo {width: 28px; height: 28px; margin: 0; border-radius: 8px; vertical-align: 0;}
 .ac-line {display: flex; align-items: center; justify-content: space-between; gap: .3rem 1rem; padding: .65rem 0; line-height: 1.45;} .ac-line > div {min-width: 0;} .ac-line b {display: block; font-weight: 600;} .ac-line small {display: block; color: var(--c-muted); font-size: var(--small); max-width: 48em;}
 .ac .button {flex: none; font-size: var(--text); white-space: nowrap; min-height: 40px;} .ac .ac-small {border: 0; background: none; padding: 0 .1rem; min-height: 32px; text-decoration: underline; text-underline-offset: 3px;} .ac .bad {color: var(--p-cf2b2b, #cf2b2b);} .ac-ask {display: flex; gap: .5rem; flex: none;}
 .ac-main {background: var(--c-accent); border-color: var(--c-accent); color: var(--c-surface);}
-.ac-end {padding-top: .9rem; border-top: 1px solid var(--c-line); display: flex; align-items: center; justify-content: space-between; gap: .6rem 1rem; flex-wrap: wrap;} .ac-end small, .ac-half small {color: var(--c-muted); font-size: var(--small); line-height: 1.45;} .ac-end small {flex: 1 1 9rem;} .ac-end[hidden] {display: none;}
+.ac-end {padding-top: .9rem; border-top: 1px solid var(--c-line); display: flex; align-items: center; justify-content: space-between; gap: .6rem 1rem; flex-wrap: wrap;} .ac-end small  {color: var(--c-muted); font-size: var(--small); line-height: 1.45;} .ac-end small {flex: 1 1 9rem;} .ac-end[hidden] {display: none;}
 .ac-tell {margin: .4rem 0 1rem; line-height: 1.5; max-width: 46em;} .ac-tell:last-child {margin-bottom: 0;}
-.ac-left {margin: .5rem 0 .6rem;}
-.ac-bar {display: grid; grid-auto-flow: column; gap: 4px; margin-bottom: .7rem;} .ac-bar i {height: 6px; border-radius: 3px; background: var(--c-mark);} .ac-half li:first-child {border-top: 0;} .ac-bar i.gone {background: var(--c-line);}
+.ac-bar {display: grid; grid-auto-flow: column; gap: 4px; margin: .6rem 0 .5rem;} .ac-bar i {height: 8px; border-radius: 3px; background: var(--c-mark);} .ac-bar i.gone {background: var(--c-line);}
 .ac .with > .logo {width: 26px; height: 26px; margin: 0 .6rem 0 0; vertical-align: 0;} .ac .with {display: flex; align-items: center;}
 .ac summary {cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; justify-content: space-between; list-style: none;} .ac summary::-webkit-details-marker {display: none;} .ac summary small {display: block; font-weight: 400; color: var(--c-muted); font-size: var(--small); line-height: 1.45;} .ac details li:first-child {border-top: 0;} .ac summary {padding: .65rem 0; line-height: 1.45;} .ac summary .icon {font-size: 1.25rem; color: var(--c-muted); transition: transform .15s;} .ac details[open] summary .icon {transform: rotate(180deg);}
 .ac details[open] {padding-bottom: 1rem;} .ac details p {margin: 0 0 .8rem; line-height: 1.5;} .ac details label {display: flex; gap: .6rem; align-items: center; min-height: 44px; margin-bottom: .4rem; cursor: pointer;} .ac details input {width: 20px; height: 20px; flex: none; accent-color: var(--c-accent);}
 .ac-starts {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.4rem 3rem; padding: 1rem 0; border-top: 1px solid var(--c-line);} .ac-start {display: flex; flex-direction: column; align-items: flex-start; gap: .8rem; max-width: 34rem;} .ac-start p {margin: 0; line-height: 1.5;} .ac-start .button {margin-top: auto;}
 .ac-stopped {margin: 0 0 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--c-panel); line-height: 1.5;}
-@media (max-width: 640px) {.ac .button, .ac .ac-small {min-height: 44px;} .ac-who {position: relative; gap: .8rem; align-items: flex-start;} .ac-who .button {position: absolute; top: 0; right: 0; min-height: 44px;} .ac-who h1.long {font-size: var(--block-title);} .ac-who h1 {padding-right: 6rem; min-height: 44px; display: flex; align-items: center;} .ac-face {width: 48px; height: 48px;} .ac-half {grid-template-columns: minmax(0, 1fr);} .ac-half li:first-child {border-top: 1px solid var(--c-line);} .ac-list {grid-template-columns: minmax(0, 1fr) auto auto; gap: .1rem .7rem;} .ac-logos, .ac .on-computer {display: none !important;} .ac .on-phone {display: inline;} .ac-line > .button, .ac-line > .ac-ask {margin: .3rem 0;} .ac-line > .ac-small {margin: 0;} .ac-line {flex-wrap: wrap;} .ac-line > div:first-child {flex: 1 1 10rem;}}`;
+.ac-top {display: flex; align-items: stretch; gap: 1.4rem; min-height: 54px; margin: -1.4rem 0 1.4rem; border-bottom: 1px solid var(--c-line); border-image: linear-gradient(var(--c-line), var(--c-line)) 0 0 1 0 / 0 0 1px 0 / 0 100vw;} .ac-top h1 {margin: 0; padding: 0; align-self: center; font-size: 1.2rem; font-weight: 650; letter-spacing: -.02em; line-height: 1.2;}
+.ac-top nav {display: flex;} .ac-top a {display: flex; align-items: center; padding: 0 .8rem; font-weight: 600; font-size: var(--text); color: var(--c-muted); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent;} .ac-top [aria-current] {color: var(--c-ink); border-color: var(--c-ink);}
+.ac[hidden] {display: none;} .ac-two {grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);} .ac-even {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);} .ac-two > :is(.ac-who, .ac-gone, .emails) {grid-column: 1 / -1;}
+.ac > section[class*="st-key-block"] {border-radius: 18px; display: flex; flex-direction: column;}
+.ac-who {display: flex; align-items: center; gap: 1.1rem; padding: .2rem 0 .6rem;} .ac-who > div {flex: 1 1 9rem; min-width: 0;} .ac-who h2 {margin: 0; padding: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2;}
+.ac-face {flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-accent); color: var(--c-surface); font-size: 1.75rem; font-weight: 600; line-height: 1;}
+.ac-who h2, .ac-who p {overflow-wrap: anywhere;} .ac-who p {margin: .2rem 0 0; color: var(--c-muted); font-size: var(--text); line-height: 1.45;}
+.ac-body {display: flex; flex-direction: column; flex: 1;} .ac-sums {display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin-top: .9rem;} .ac-worth {font-variant-numeric: tabular-nums; min-height: 5.6rem;} .ac-worth a {color: inherit; text-decoration: none;} .ac-worth small {display: block; color: var(--c-muted); font-size: var(--small);} .ac-worth b {display: block; font-size: 2.875rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap;} .ac-sums > :nth-child(2) b {color: var(--c-ink);} .ac-worth span {display: block; color: var(--c-muted); font-size: var(--text);} .ac-worth i {font-style: normal; font-weight: 600;} .ac-worth .up {color: var(--c-up);} .ac-worth .down {color: var(--p-cf2b2b, #cf2b2b);}
+.st-key-block_tables .ac-worth {margin-top: .9rem;} .ac-worth + ul {margin-top: .8rem;} .ac-start h3 {margin: 0; padding: 0; font-size: var(--text); font-weight: 600;} .ac-two .ac-starts {border: 0; padding-bottom: 0;} .ac-two .ac-start {gap: .4rem;} .ac-start p {margin-bottom: .5rem;}
+.ac-logos {display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 1.3rem 0 1.4rem;} .ac-logos .logo {width: 38px; height: 38px; margin: 0; border-radius: 10px; vertical-align: 0;} .ac-logos small {color: var(--c-muted); font-weight: 600;}
+.ac-do {display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: auto;} .ac-worth + .ac-do {padding-top: 1rem;} .ac-two .ac-line:last-child {padding-bottom: 0;} .ac-also {margin-left: auto; color: inherit; font-size: var(--text); text-underline-offset: 3px;}
+.ac-tag {flex: none; border-radius: 6px; padding: .1rem .5rem; background: var(--c-panel); font-size: var(--small); font-weight: 600;}
+.ac > section.ac-gone {padding-block: .5rem;} .ac-do p {margin: 0; flex-basis: 100%; line-height: 1.5;} .ac-body .ac-starts {flex: 1;}
+@media (max-width: 900px) {.ac-two, .ac-even {grid-template-columns: minmax(0, 1fr);}}
+@media (max-width: 640px) {.ac .button, .ac .ac-small {min-height: 44px;} .ac-top {flex-direction: column; gap: 0; margin-top: -.6rem;} .ac-top h1 {align-self: flex-start; padding: .7rem 0 .2rem;} .ac-top nav {height: 46px; margin-left: -.1rem;} .ac-top a {padding: 0 .1rem; margin-right: 1.4rem;} .ac-who {gap: .8rem; flex-wrap: wrap;} .ac-who h2 {font-size: 1.35rem;} .ac-face {width: 48px; height: 48px; font-size: 1.35rem;} .ac-worth b {font-size: 2.5rem;} .ac-logos {gap: 5px; flex-wrap: nowrap;} .ac-logos .logo {width: 36px; height: 36px;} .ac-top ~ .ac-two {margin-top: -.9rem;} .ac-do .button {flex: 1 1 auto; text-align: center;} .ac-also {margin: .2rem 0 0; flex-basis: 100%; min-height: 44px; display: flex; align-items: center;}
+.ac-line > .button, .ac-line > .ac-ask {margin: .3rem 0;} .ac-line > .ac-small {margin: 0;} .ac-line {flex-wrap: wrap;} .ac-line > div:first-child {flex: 1 1 10rem;}}`;
 
 const make = (tag, about = {}, ...inside) => { const { data, ...rest } = about, one = Object.assign(document.createElement(tag), rest); Object.assign(one.dataset, data); one.append(...inside.filter((it) => it !== null && it !== undefined)); return one; };
 const icon = (name) => { const one = make("span", { className: "icon", textContent: name }); one.setAttribute("aria-hidden", "true"); return one; };
@@ -83,81 +90,54 @@ async function leave(path, failed) {
 
 // ---------------------------------------------------------------- what the account keeps
 
-function rowOf({ openAt }, one) {
-    const page = one.kind === "portfolio" ? "portfolio" : "watchlist", names = one.tickers.map(short), most = names.length > 3 ? 2 : 3, more = names.length - most;
-    const count = many(names.length, one.kind === "portfolio" ? "holding" : "stock") + (one.country === "in" ? " in India" : "");
-    return make("li", {}, make("a", { className: "ac-list", href: `${home(one.country)}/${page}`, onclick: () => openAt(one.name, one.open) }, make("span", {}, make("b", { textContent: one.title }),
-        make("small", {}, make("span", { className: "on-computer", textContent: count }), make("span", { className: "on-phone", textContent: `${names.slice(0, most).join(", ") || count}${more > 0 ? ` and ${more} more` : ""}` }))),
-    make("span", { className: "ac-logos" }, ...one.tickers.slice(0, 6).map(logo)), make("span", { className: "ac-now" }), icon("chevron_right")));
-}
-
 async function pricesOf(country, tickers) {
     if (!tickers.length) return {};
     if (document.readyState !== "complete") await new Promise((done) => addEventListener("load", done, { once: true })); // site.js comes after this file
     return window.offherdSite.pricesNow(tickers, home(country));
 }
 
-// What each portfolio is worth, in the words of Home, and how many stocks of a watchlist rose. A row without prices stays as it is
-async function showNow(box, tools, rows, all) {
-    const [{ worth }, ...prices] = await Promise.all([import(window.offherdSite.homePortfolio), ...["us", "in"].map((country) => pricesOf(country, all.filter((one) => one.country === country).flatMap((one) => one.tickers)))]);
-    for (const [at, country] of ["us", "in"].entries()) {
-        const books = all.filter((one) => one.kind === "portfolio" && one.country === country);
-        if (books.length > 1) $("ul", box).before(...[totalOf(tools, books, prices[at], worth)].filter(Boolean));
-    }
-    all.forEach((one, at) => {
-        const known = prices[one.country === "in" ? 1 : 0], place = $(".ac-now", rows[at]);
-        if (one.kind === "portfolio") {
-            const found = worth(one.lots, known, one.country);
-            if (found.worth) place.append(make("b", { textContent: found.worth }), make("small", { className: found.way ?? "", textContent: found.today ?? "" }));
-            return;
-        }
-        const changes = one.tickers.map((ticker) => known[ticker]?.[1]).filter(Number.isFinite), up = changes.filter((change) => change > 0).length, down = changes.filter((change) => change < 0).length;
-        if (one.tickers.length === 1 && changes.length) place.append(make("small", { className: up ? "up" : down ? "down" : "", textContent: `${up ? "+" : down ? "\u2212" : ""}${(Math.abs(changes[0]) * 100).toFixed(2)}%` }));
-        else if (changes.length) place.append(make("small", {}, up ? make("span", { className: "up", textContent: `${up} up` }) : null, up && down ? ", " : null, down ? make("span", { className: "down", textContent: `${down} down` }) : null, up || down ? null : "No change"));
-    });
-    return all.some((one, at) => $(".ac-now", rows[at]).childElementCount);
-}
+const startOf = (title, text, press, page, first) => make("div", { className: "ac-start" }, make("h3", { textContent: title }), make("p", { textContent: text }), make("a", { className: `button ${first ? "ac-main" : ""}`, href: `${base}/${page}`, textContent: press }));
 
-// What two or more portfolios of a country are worth together. Portfolio can show them that way too
-function totalOf({ openAt }, books, known, worth) {
+// What all portfolios of a country are worth together, in the words of Home. My Stocks shows each of them
+async function showWorth(place, { openAt }, books) {
+    const [{ worth }, known] = await Promise.all([import(window.offherdSite.homePortfolio), pricesOf(books[0].country, books.flatMap((one) => one.tickers))]);
     const { worth: value, today, way } = worth(books.flatMap((one) => one.lots), known, books[0].country);
-    return value ? make("a", { className: "ac-total", href: `${home(books[0].country)}/portfolio`, onclick: () => openAt(books[0].name, "all") }, make("b", { textContent: value }), make("span", { className: way ?? "", textContent: today ?? "" }), make("small", { textContent: `in ${books.length} portfolios${books[0].country === "in" ? " in India" : ""}` })) : null;
+    const india = books[0].country === "in" ? " in India" : "", what = books.length > 1 ? `Your ${books.length} portfolios${india}${books.length < 4 ? `: ${books.map((one) => one.title).join(books.length > 2 ? ", " : " and ")}` : ""}` : `Your portfolio${india}`;
+    place.replaceChildren(make("a", { href: `${home(books[0].country)}/portfolio`, onclick: () => openAt(books[0].name, books.length > 1 ? "all" : books[0].open) },
+        make("small", { textContent: what }), make("b", { textContent: value ?? many(new Set(books.flatMap((one) => one.tickers)).size, "stock") }), today ? make("span", {}, make("i", { className: way, textContent: today }), " last trading day") : null));
 }
 
-const startOf = (title, text, press, page, first) => make("div", { className: "ac-start" }, make("p", {}, make("b", { textContent: title }), make("br"), text), make("a", { className: `button ${first ? "ac-main" : ""}`, href: `${base}/${page}`, textContent: press }));
-
-const MOST_ROWS = 6;
-function showLists(box, tools, kept) {
-    const all = tools.contents(kept), has = (kind) => all.some((one) => one.kind === kind), rows = all.map((one) => rowOf(tools, one)), starts = [];
-    if (!has("portfolio")) starts.push(startOf("Add What You Own", "See what it is worth each day and which of your stocks have warning signs. Type your stocks, or use a file or a screenshot from your broker.", "Add Your Stocks", "portfolio", true));
-    if (!has("watchlist")) starts.push(startOf("Follow Companies You Like", "See the prices, results dates and warnings of up to 50 stocks on one page.", "Start a Watchlist", "watchlist", has("portfolio")));
-    const list = $("ul", box);
-    list.replaceChildren(...rows);
-    if (starts.length) list.before(make("div", { className: "ac-starts" }, ...starts)); // the next step comes first
-    if (rows.length > MOST_ROWS) {
-        rows.slice(MOST_ROWS).forEach((row) => { row.hidden = true; });
-        const more = make("li", { className: "ac-line" }, button(`Show All ${rows.length}`, () => { rows.forEach((row) => { row.hidden = false; }); more.remove(); $("a", rows[MOST_ROWS]).focus(); }));
-        list.append(more);
+const MOST_LOGOS = 8; // one row on a phone
+async function showLists(box, tools, kept) {
+    const all = tools.contents(kept), books = all.filter((one) => one.kind === "portfolio"), watched = all.filter((one) => one.kind === "watchlist"), file = tools.asFile(kept), body = $(".ac-body", box);
+    if (!all.length) {
+        body.replaceChildren(make("div", { className: "ac-starts" }, startOf("Add What You Own", "See its value each day and any warning signs.", "Add Your Stocks", "portfolio", true), startOf("Follow Companies You Like", "See up to 50 stocks on one page.", "Start a Watchlist", "watchlist")));
+        return;
     }
-    const file = tools.asFile(kept), end = $(".ac-end", box);
-    end.hidden = !file;
-    end.replaceChildren(make("small", { textContent: "All your lists in one file for Excel." }), button("Download All Lists", () => {
+    const stocks = [...new Set((books.length ? books : watched).flatMap((one) => one.tickers))], more = stocks.length > MOST_LOGOS ? stocks.length - MOST_LOGOS + 1 : 0, follows = new Set(watched.flatMap((one) => one.tickers)).size;
+    const sums = ["us", "in"].map((country) => books.filter((one) => one.country === country)).filter((some) => some.length).map((some) => [make("div", { className: "ac-worth" }), some]);
+    const marks = make("div", { className: "ac-logos" }, ...stocks.slice(0, stocks.length - more).map(logo), more > 0 ? make("small", { textContent: `+${more}` }) : null);
+    marks.setAttribute("aria-hidden", "true");
+    const save = file ? button("Download All Lists", () => {
         const link = make("a", { href: URL.createObjectURL(new Blob(["\ufeff", file], { type: "text/csv" })), download: `bullarrow-lists-${new Date().toLocaleDateString("en-CA")}.csv` });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    }, { data: { id: "copy" } }));
-    return showNow(box, tools, rows, all);
+    }, { data: { id: "copy" } }) : null;
+    body.replaceChildren(make("div", { className: "ac-sums" }, ...sums.map(([place]) => place), books.length ? null : make("div", { className: "ac-worth" }, make("a", { href: `${home(watched[0].country)}/watchlist` }, make("small", { textContent: "Your watchlist" }), make("b", { textContent: many(follows, "stock") })))), marks,
+        make("div", { className: "ac-do" }, make("a", { className: "button ac-main", href: `${home((books[0] ?? watched[0]).country)}/${books.length ? "portfolio" : "watchlist"}`, textContent: "Open My Stocks" }), save,
+            books.length && follows ? make("a", { className: "ac-also", href: `${home(watched[0].country)}/watchlist`, textContent: `${many(follows, "stock")} on your watchlist` }) : books.length ? null : make("a", { className: "ac-also", href: `${base}/portfolio`, textContent: "Add What You Own" })));
+    await Promise.all(sums.map(([place, some]) => showWorth(place, tools, some)));
 }
 
 function listsBlock() {
-    const state = note("One moment."), box = block("lists", "Your Portfolios and Watchlists", state, make("ul"), make("div", { className: "ac-end", hidden: true }));
+    const state = note("One moment."), box = block("lists", "My Stocks", make("div", { className: "ac-body" }, state));
     state.setAttribute("role", "status");
     lists?.then(async (tools) => {
         const found = await tools.sync();
         if (!found && !tools.signedIn()) return location.reload(); // signed out from another device
-        state.textContent = found ? "Saved for all your devices." : "We couldn't reach your account just now. This is what this browser has.";
-        if (await showLists(box, tools, found?.lists).catch(console.error)) state.textContent += " Changes are for the last trading day.";
-    }).catch(() => { state.textContent = "This didn't load. Open the page again in a moment."; });
+        if (!found) $("h2", box).after(note("We couldn't reach your account just now. This is what this browser has."));
+        await showLists(box, tools, found?.lists);
+    }).catch((error) => { console.error(error); state.textContent = "This didn't load. Open the page again in a moment."; });
     return box;
 }
 
@@ -178,18 +158,18 @@ function tableRow(key, called) {
 }
 
 function tablesBlock() {
-    const box = block("tables", "Excel Downloads", note("One moment.")), title = $("h2", box);
+    const box = block("tables", "Excel Downloads", note("One moment."));
     fetch(`${root}/account/downloads`).then((answer) => (answer.ok ? answer.json() : Promise.reject(answer.status))).then(async ({ most, month, had }) => {
         const [year, number] = month.split("-").map(Number), named = (at) => new Date(Date.UTC(year, at, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }), left = most - had.length;
         const bar = make("div", { className: "ac-bar" }, ...Array.from({ length: most }, (_, at) => make("i", { className: at < left ? "" : "gone" })));
         bar.setAttribute("aria-hidden", "true");
-        const count = make("div", {}, title, make("p", { className: "ac-left" }, make("b", { textContent: `${left} of ${most}` }), ` left in ${named(number - 1)}`), bar, make("small", { textContent: `${had.length ? "Downloading the same table again is free. " : ""}You get ${most} more on ${named(number)} 1.` }));
+        const count = make("div", { className: "ac-worth" }, make("small", { textContent: `Left in ${named(number - 1)}` }), make("b", { textContent: `${left} of ${most}` }), bar, make("small", { textContent: `${most} more on ${named(number)} 1` }));
         const here = base === home("in") && base !== home("us") ? "in" : "us", first = (await lists)?.contents().find((one) => one.country === here && one.tickers.length)?.tickers[0] ?? (here === "us" ? "AAPL" : null);
         // Companies by their names, which come with the prices
         const asked = [...had.map((key) => key.split("/").at(-2)), ...(first ? [first] : [])], known = Object.assign({}, ...await Promise.all((asked.some((one) => /\.(NS|BO)$/.test(one)) ? ["us", "in"] : ["us"]).map((one) => pricesOf(one, asked).catch(() => ({})))));
         const called = (ticker) => known[ticker]?.[2]?.replace(/ \(The\)$/, "").replace(/,? (Inc\.?|Corp\.?|Corporation|Company|Co\.|Ltd\.?|Limited|plc)$/i, "") || short(ticker);
-        const how = make("div", { className: "ac-start" }, make("p", { textContent: "Take a company's income statement, balance sheet or cash flow into Excel. Open the company and press Download for Excel above the table." }), first && make("a", { className: "button", href: `${base}/stock/${first}#financials`, textContent: `Open ${called(first)} Financials` }));
-        $(".block-note", box).replaceWith(make("div", { className: "ac-half" }, count, had.length ? make("ul", {}, ...had.map((key) => tableRow(key, called))) : how));
+        const open = first ? make("a", { className: "button", href: `${base}/stock/${first}#financials`, textContent: `See ${called(first)}'s Financials` }) : null;
+        $(".block-note", box).replaceWith(count, had.length ? make("ul", {}, ...had.map((key) => tableRow(key, called))) : make("div", { className: "ac-do" }, make("p", { textContent: "Open a company's Financials and press Download for Excel." }), open));
     }).catch(() => { $(".block-note", box).textContent = "We couldn't look just now. Open this page again in a moment."; });
     return box;
 }
@@ -198,24 +178,34 @@ function tablesBlock() {
 
 function safetyBlock({ email, way }, joining) {
     const rows = [], both = joining.joined;
-    if (joining.open) rows.push(joinRow(way, both));
+    rows.push(line(both ? "Google and Email" : way === "email" ? "Email and Password" : "Google", email, make("span", { className: "ac-tag", textContent: "In Use" })));
     if (way === "email") rows.push(line("Password", `We send a link to ${email}. Your old password works until you choose a new one.`, button("Change Password", async (pressed) => {
         pressed.disabled = true;
         const answer = await post("/account/password");
         if (answer?.ok) pressed.closest("li").replaceChildren(make("div", {}, make("b", { textContent: "Look in your inbox" }), make("small", { textContent: `A link for a new password is on its way to ${email}. If it isn't there in a few minutes, look in your spam folder.` })));
         else { pressed.disabled = false; say("The link couldn't be sent just now. Please try again in a few minutes."); }
     }, { data: { id: "password" } })));
-    rows.push(line("Sign Out on All Devices", "Every phone and computer, this one too. Your lists stay in your account.", sure("Sign Out Everywhere", "Yes, Sign Out", async (again) => { if (!await leave("/account/sign-out-everywhere", "That didn't work. Check your connection and try again.")) again(); }, { data: { id: "sign_out_everywhere" } })));
-    rows.push(browserPart(true));
+    if (joining.open) rows.push(joinRow(way, both));
+    rows.push(line("Sign Out on All Devices", "For a lost phone or a shared computer. It signs you out here too, and your lists stay in your account.", sure("Sign Out Everywhere", "Yes, Sign Out", async (again) => { if (!await leave("/account/sign-out-everywhere", "That didn't work. Check your connection and try again.")) again(); }, { data: { id: "sign_out_everywhere" } })));
     const agree = make("input", { type: "checkbox", data: { id: "delete_sure" } }), go = button("Delete My Account", async () => {
         go.disabled = true;
         if (!await leave("/account/delete", "Your account couldn't be deleted just now. Please try again in a few minutes.")) go.disabled = false;
     }, { className: "bad", disabled: true, data: { id: "delete_account" } });
     agree.addEventListener("change", () => { go.disabled = !agree.checked; });
-    rows.push(make("li", {}, make("details", {}, make("summary", {}, make("span", { textContent: "Delete Your Account" }), icon("expand_more")),
-        make("p", { textContent: (both ? "This deletes both ways to sign in, Google and email. " : "") + "This removes your name, email address, portfolios, reasons and watchlists from BullArrow for good. It can't be undone. If you may want your lists later, download a copy first." }),
-        make("label", {}, agree, "I want to delete my account"), go)));
-    return block("safety", "Security and Privacy", make("ul", {}, ...rows), make("div", { className: "ac-end" }, make("a", { href: `${base}/privacy`, textContent: "What We Keep, and Why" })));
+    const gone = make("section", { className: "st-key-block_delete ac-gone" }, make("details", {}, make("summary", {}, make("span", {}, "Delete Your Account", make("small", { textContent: "Removes your name, email address and lists for good." })), icon("expand_more")),
+        make("p", { textContent: (both ? "This deletes both ways to sign in, Google and email. " : "") + "This removes your name, email address, portfolios, reasons and watchlists from BullArrow for good. It can't be undone. If you may want your lists later, press Download All Lists on Overview first." }),
+        make("label", {}, agree, "I want to delete my account"), go));
+    return [block("safety", "Signing In", make("ul", {}, ...rows)), keptBlock(), gone];
+}
+
+// What the account holds and what only this browser does
+function keptBlock() {
+    const held = make("small", { textContent: "Your name and email address" }), mine = browserPart(true);
+    lists?.then(async (tools) => {
+        const all = tools.contents((await tools.sync())?.lists), books = all.filter((one) => one.kind === "portfolio").length, watched = all.length - books;
+        held.textContent = ["Name, email address", books && many(books, "portfolio"), watched && many(watched, "watchlist")].filter(Boolean).join(", ");
+    }).catch(() => {});
+    return block("kept", "What We Keep", make("ul", {}, make("li", { className: "ac-line" }, make("div", {}, make("b", { textContent: "In Your Account" }), held)), mine, make("li", { className: "ac-line" }, make("a", { href: `${base}/privacy`, textContent: "Read the Privacy Page" }))));
 }
 
 // ---------------------------------------------------------------- one account for Google and email, see join.js
@@ -227,7 +217,7 @@ function joinRow(way, both) {
     const go = (to) => () => { location.href = `${root}/sign-in/${to}`; };
     if (both) return line("Google and Email Open This Account", `Joined on ${dayOf(both.since)}. Use either button to sign in.`, button("Separate", go("separate"), { data: { id: "separate" } }));
     const other = way === "email" ? "google" : "email";
-    return line(`Also Use ${other === "google" ? "Google" : "Email"}`, `Then Google and email open the same lists. You sign in with ${wordOf[way]} once more and then with ${wordOf[other]}, so we know that both are yours.`, button(`Add ${other === "google" ? "Google" : "Email"} Sign-In`, go("join"), { data: { id: "join" } }));
+    return line(`Also Use ${other === "google" ? "Google" : "Email"}`, "Google and email then open this same account.", button(`Add ${other === "google" ? "Google" : "Email"} Sign-In`, go("join"), { data: { id: "join" } }));
 }
 
 const STOPPED = {
@@ -294,7 +284,7 @@ function forgetAll() {
 
 // A row to open for a member, and a block of its own for a visitor. Null while there is nothing to look after
 function browserPart(member) {
-    const title = "Kept Only in This Browser", inside = [make("ul"), make("div", { className: "ac-end" })], about = make("small");
+    const title = "Only in This Browser", inside = [make("ul"), make("div", { className: "ac-end" })], about = make("small");
     const box = member ? make("li", {}, make("details", {}, make("summary", {}, make("span", {}, title, about), icon("expand_more")), make("p", { textContent: "These don't follow you to other devices, and they stay when you sign out. Remove them on a shared computer." }), ...inside))
         : block("browser", title, note("Without an account, everything you enter stays in this browser. Remove it on a shared computer."), ...inside);
     const draw = () => {
@@ -330,14 +320,31 @@ function showMember(user, joining) {
     const { name, email, way, admin } = user, called = name && name !== email ? name : "", from = { google: "Signed in with Google", email: "Signed in with email and password" }[way];
     const face = make("span", { className: "ac-face", textContent: [...(called || email || "?")][0].toUpperCase() });
     face.setAttribute("aria-hidden", "true");
-    const head = make("section", { className: "st-key-block_intro" }, make("div", { className: "ac-who" }, face,
-        make("div", {}, make("h1", { className: `page-title ${called.length > 18 ? "long" : ""}`, textContent: called || "Your Account" }), make("p", { textContent: email }), from && make("p", { textContent: from }),
-            admin && make("p", {}, make("a", { href: `${root}/admin`, textContent: "Look After All Accounts" }))), // the page itself checks this again, see admin.js
-        button("Sign Out", async (pressed) => { pressed.disabled = true; if (!await leave("/sign-out", "That didn't work. Check your connection and try again.")) pressed.disabled = false; }, { data: { id: "sign_out" } })));
+    const asked = new URLSearchParams(location.search), views = { overview: "Overview", security: "Security and Privacy" }, tabs = make("nav", {}), parts = {};
+    tabs.setAttribute("aria-label", "Parts of this page");
+    const show = (view) => {
+        for (const [key, part] of Object.entries(parts)) part.hidden = key !== view;
+        for (const tab of tabs.children) if (tab.dataset.view === view) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+    };
+    const addressOf = (view) => `${base}/account${view === "overview" ? "" : `?view=${view}`}`;
+    tabs.append(...Object.entries(views).map(([view, title]) => make("a", { href: addressOf(view), textContent: title, data: { view }, onclick: (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        history.replaceState(history.state, "", addressOf(view));
+        show(view);
+    } })));
+    const head = make("header", { className: "ac-top" }, make("h1", { textContent: "Account" }), tabs);
+    const who = make("section", { className: "ac-who" }, face, make("div", {}, make("h2", { className: called.length > 18 ? "long" : "", textContent: called || email }), called ? make("p", { textContent: email }) : null, from ? make("p", { textContent: from }) : null,
+        admin && make("p", {}, make("a", { href: `${root}/admin`, textContent: "Look After All Accounts" }))), // the page itself checks this again, see admin.js
+    button("Sign Out", async (pressed) => { pressed.disabled = true; if (!await leave("/sign-out", "That didn't work. Check your connection and try again.")) pressed.disabled = false; }, { data: { id: "sign_out" } }));
+    parts.overview = make("div", { className: "ac ac-two" }, who, listsBlock(), tablesBlock());
+    parts.security = make("div", { className: "ac ac-two ac-even" }, ...safetyBlock(user, joining));
     let foot = $(".st-key-footer", main); // stays, as it says that nothing here is advice
     while (foot && foot.parentElement !== main) foot = foot.parentElement;
-    main.replaceChildren(head, make("div", { className: "ac" }, joinBlock(user, joining), listsBlock(), safetyBlock(user, joining), tablesBlock()), ...(foot ? [foot] : []));
-    if (emails && root === base) import(emails).then(({ offer }) => offer(main, head));
+    const told = joinBlock(user, joining);
+    main.replaceChildren(head, ...(told ? [make("div", { className: "ac" }, told)] : []), ...Object.values(parts), ...(foot ? [foot] : []));
+    show(asked.get("view") === "security" || (told && asked.get("join") !== "joined") ? "security" : "overview");
+    if (emails && root === base) import(emails).then(({ offer }) => offer(parts.overview));
 }
 
 function showVisitor() {
