@@ -170,6 +170,15 @@ const CHECKS = {
     "/company-worries": async (page) => {
         if (!(await page.locator('[data-part="offherd_worries"]').count())) return;
         const its = page.locator(".fears"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
+        await its.locator('[data-bubble="COVID-19"]').click(); // another fear in the large picture
+        await its.locator(".hero h3", { hasText: "COVID-19" }).waitFor();
+        await its.locator('[data-after="1"]').click();
+        await its.locator('[data-after="1"][aria-pressed="true"]').waitFor();
+        await its.locator(".hero .last").click(); // the companies behind it
+        await its.locator(".mid h2", { hasText: "COVID-19" }).waitFor();
+        await page.goBack();
+        await its.locator(".hero").waitFor();
+        await tab("fears");
         await its.locator(".proof .q.t mark").first().waitFor();
         await its.locator(".sc tbody tr", { hasText: "Tariffs" }).first().click();
         await its.locator(".mid h2", { hasText: "Tariffs" }).waitFor();
@@ -215,7 +224,7 @@ const CHECKS = {
         await its.locator('[data-value="leaders"]').click();
         await its.locator(".sc tbody tr").first().click();
         await its.locator(".mid .six tbody tr").first().waitFor();
-        for (const [asked, name] of [["view=topics", "fears"], ["word=AI+tools", "fears"], ["view=companies", "companies"], ["company=AAPL", "companies"], ["view=rankings", "table"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"], ["new=1", "fears"]]) { // links on other pages and older ones
+        for (const [asked, name] of [["view=topics", "fears"], ["view=fears", "fears"], ["word=AI+tools", "fears"], ["view=companies", "companies"], ["company=AAPL", "companies"], ["view=rankings", "table"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"], ["new=1", "overview"]]) { // links on other pages and older ones
             await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
             await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
         }
