@@ -9,8 +9,10 @@ data/takeovers.csv has a line for every offer whose terms were read in the compa
     before, beforeDay   the closing price before anybody spoke of a sale, as the filing gives it. Our own old prices are lowered for later dividends.
                         A beforeDay alone, where news came before the agreement or the agreement after the close, takes our own close of that day.
                         "unknown" as beforeDay: nobody can say which price the news hadn't moved yet, so none is shown
+    beforeWhy           why that day was chosen, in a few words: Before the first reports. Or why nobody can say it
     premium             where the filing only says by how much the offer beat that price: .46 for 46%. The price is then worked out from it
     step, stepDay       what comes next, and its day if one is set
+    headline            only where the price is far from the offer or something large happened: what happened, as a title of up to ten words. A fact, no guess
     expected, note      when the company expects it to be done, in its own terms, and one thing worth knowing
     status, statusDay   open, finished, ended (without a sale) or check (a new filing may have changed the terms, so it isn't shown)
     url, read           the filing with the terms, and the day somebody read it
@@ -21,7 +23,7 @@ from typing import NamedTuple
 
 import pandas as pd
 
-COLUMNS = ["ticker", "company", "buyer", "buyerTicker", "cash", "ratio", "pays", "extra", "signed", "before", "premium", "beforeDay", "step", "stepDay", "expected", "note", "status", "statusDay", "url", "read"]
+COLUMNS = ["ticker", "company", "buyer", "buyerTicker", "cash", "ratio", "pays", "extra", "signed", "before", "premium", "beforeDay", "step", "stepDay", "expected", "note", "status", "statusDay", "url", "read", "beforeWhy", "headline"]
 UNKNOWN = "unknown"  # a beforeDay that nobody can name
 OPEN, FINISHED, ENDED, CHECK = "open", "finished", "ended", "check"
 WIDE = .10  # a gap from which a deal stands out
