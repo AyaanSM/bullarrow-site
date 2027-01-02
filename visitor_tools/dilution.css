@@ -2475,3 +2475,75 @@ tr:focus-visible {
         margin: 0 4px 0 8px;
     }
 }
+.alr .first td:nth-child(3) {
+    white-space: nowrap;
+}
+@media (max-width: 899px) {
+    .alr .first tr {
+        grid-template-columns: 1fr auto;
+    }
+    .alr .first td:nth-child(1) {
+        order: 1;
+    }
+    .alr .first td:nth-child(2) {
+        order: 2;
+        text-align: right;
+    }
+    .alr .first td:nth-child(3) {
+        order: 3;
+        grid-column: 1 / -1;
+    }
+    .alr .first td:nth-child(3)::before {
+        content: "Cash Runway ";
+        color: var(--mut);
+    }
+    .alr .first td:nth-child(4) {
+        order: 4;
+        grid-column: 1 / -1;
+    }
+    .alr td a,
+    .off .rows .o-f a {
+        display: inline-block;
+        padding: 12px 0;
+        margin: -12px 0;
+    }
+    .off .rows :is(.o-w, .o-pt, .o-si):not(.no) {
+        display: block;
+        order: 9;
+        grid-column: 1 / -1;
+    }
+    .off .rows .o-w::before {
+        content: "Warrants ";
+        color: var(--mut);
+    }
+    .off .rows .o-pt::before {
+        content: "New Shares ";
+        color: var(--mut);
+    }
+    .off .rows .o-si::before {
+        content: "Price Since ";
+        color: var(--mut);
+    }
+    .cmp table {
+        min-width: calc(96px + 128px * var(--n));
+    }
+    .cmp td:first-child,
+    .cmp th:first-child {
+        width: 96px;
+    }
+    .cmp td:not(:first-child) {
+        max-width: 200px;
+    }
+}
+.alr .first td:nth-child(4) {
+    white-space: normal;
+}
+@media (max-width: 899px) {
+    .alr h3 small {
+        display: block;
+        margin: 2px 0 0;
+    }
+    .off .fil .bt {
+        grid-column: auto;
+    }
+}
