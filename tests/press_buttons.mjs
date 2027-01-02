@@ -152,6 +152,7 @@ const CHECKS = {
     "/charts": chart,
     "/stock/AAPL": async (page) => {
         await story(page);
+        if (!await page.locator(".ov-news h2").count() || !await page.locator('.ov-news .ov-go[href="#reports"]').count()) throw new Error("The news of the first tab lost its title or its link"); // site.js puts newer ones there
         const tabs = page.locator(".co-nav a");
         for (const tab of [...(await tabs.all()).slice(1), tabs.first()]) { // each tab shows its own part and no other
             await tab.click();
