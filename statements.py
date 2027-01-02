@@ -28,6 +28,8 @@ QUARTERS = 13
 MAX_AGE = 550  # days; a last report older than this means the company stopped filing
 MILLION = 1e6
 LONGEST_QUARTER = 125  # days; 17 weeks and a little room
+LONGEST_GAP = 220  # days between two quarters of a company that moved its fiscal year, as up to four months belong to neither
+FOUR_QUARTERS = (245, 295)  # days from the end of the first of four quarters in a row to the end of the last
 RESTATED = 0.05  # a bigger change to last year's months means that the company sold or bought a business
 MOVED = 0.25  # the same for cash flows, where small amounts often move from one line to another
 ONE_CLASS = 5  # a company with this many times the shares its reports count has several classes, and they count only one
@@ -534,10 +536,28 @@ def one_year(known, end, splits=()):
 # ---------------------------------------------------------------- all periods
 
 
-def quarter_ends(known, fiscal_ends):
-    """Day counts of the latest quarter ends, oldest first, without gaps.
+def _filed_quarters(known):
+    """Ends of the three months that a company filed as such, with its profit and a balance sheet of that day. Oldest first."""
+    sheets = [f.end for f in known.get("Assets", []) if f.start is None]
+    ends = {f.end for tag in pit.NET_INCOME for f in known.get(tag, []) if f.start is not None and 80 <= f.end - f.start <= 102}
+    return sorted(end for end in ends if any(abs(end - day) <= 3 for day in sheets))
 
-    They are about 91 days apart, or 12 to 17 weeks at companies with uneven quarters.
+
+def _is_quarter(known, end):
+    return np.isfinite(_first(known, pit.NET_INCOME, end, quarter))
+
+
+def four_in_a_row(ends):
+    """For each of a company's quarters, oldest first, whether it and the three before it make twelve months."""
+    ends = pd.Series(pd.to_datetime(ends))
+    return (ends - ends.shift(3)).dt.days.between(*FOUR_QUARTERS)
+
+
+def quarter_ends(known, fiscal_ends):
+    """Day counts of the latest quarter ends, oldest first.
+
+    They are about 91 days apart, or 12 to 17 weeks at companies with uneven quarters. There is a gap only where a company
+    moved its fiscal year: FedEx's quarters ended in May, and then, after a June on its own, in September.
     """
     facts = [f for tag in history.TAGS for f in known.get(tag, []) if f.start is not None and f.end - f.start <= 380]
     every = sorted({f.end for f in facts}, reverse=True)
@@ -559,8 +579,18 @@ def quarter_ends(known, fiscal_ends):
         )
 
     ends = [end for end in every if fits(end) or uneven(end)][:1]
+    filed = _filed_quarters(known)
+    # Another full year after the one we know means that a merger put another company's past in the place of its own.
+    other = any(350 <= f.end - f.start <= 380 and f.end - fiscal_ends[-1] > pit.TOLERANCE for tag in pit.NET_INCOME for f in known.get(tag, []) if f.start is not None)
+    moved = bool(ends and filed and filed[-1] - ends[0] > pit.TOLERANCE) and not other
+    if moved:
+        ends = filed[-1:]
     while ends and len(ends) < QUARTERS:
         before = [end for end in every if 80 <= ends[-1] - end <= 102] or [end for end in every if 102 < ends[-1] - end <= LONGEST_QUARTER]
+        if moved:  # one month on its own, or the first five, can end 91 days before as well
+            before = [end for end in before if _is_quarter(known, end)]
+            if not before:
+                before = [end for end in every if 80 <= ends[-1] - end <= LONGEST_GAP and _is_quarter(known, end)][:1]
         if not before:
             break
         ends.append(min(before, key=lambda end: abs(ends[-1] - end - 91)))
@@ -610,7 +640,11 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
     unchanged = ready(before_changes(facts, years[-1], tomorrow))
     same_business = comparable(known, unchanged, years[-1])
     quarters = quarter_ends(known, years)
-    latest = quarters[-1:] if quarters and quarters[-1] > years[-1] + pit.TOLERANCE else []
+    newer = [end for end in quarters if end > years[-1] + pit.TOLERANCE]
+    latest = newer[-1:]
+    if any(end - before > LONGEST_QUARTER for before, end in zip(quarters, quarters[1:])):
+        # After a move of the fiscal year the newest quarters can't always be added up to twelve months. Then an older one can.
+        latest = next(([end] for end in newer[::-1] if np.isfinite(_first(known, pit.NET_INCOME, end, twelve_months))), latest)
 
     frames, newest_sales = [], np.nan
     for kind, ends, measure in ((YEAR, years, history.yearly), (LATEST, latest, twelve_months), (QUARTER, quarters, quarter)):
@@ -644,7 +678,7 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
             row = {"kind": kind, "periodEnd": end, "revenue": revenue}
             source = same_business if kind == LATEST else fourths.get(end, known) if kind == QUARTER else known
             row |= _flows(source, end, measure)
-            if kind == YEAR or end in latest and kind == QUARTER:
+            if kind == YEAR or kind == QUARTER and end in latest + newer[-1:]:
                 row |= _balances(known, end)
             row["shares"] = _shares(known, end, history.yearly if kind == YEAR else quarter, splits)
             for name, tags in (("eps", pit.EPS), ("epsContinuing", pit.EPS_CONTINUING)):
@@ -660,10 +694,11 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
     out = pd.concat(frames, ignore_index=True).reindex(columns=COLUMNS)
     # A company that began to use another tag this year, as Cummins did, has no twelve months in either. Its quarters add up.
     lately = out.index[out["kind"].eq(LATEST) & out["revenue"].isna()]
-    four = out.loc[out["kind"].eq(QUARTER), "revenue"].tail(4)
+    four = out[out["kind"].eq(QUARTER) & out["periodEnd"].le(latest[0] if latest else 0)].tail(4)
+    in_a_row = len(four) == 4 and FOUR_QUARTERS[0] <= four["periodEnd"].iloc[-1] - four["periodEnd"].iloc[0] <= FOUR_QUARTERS[1]
     restated = any(len(same_business.get(tag, [])) != len(unchanged.get(tag, [])) for tag in history.REVENUE)
-    if len(lately) and len(four) == 4 and not restated:
-        out.loc[lately, "revenue"] = four.sum(min_count=4)
+    if len(lately) and in_a_row and not restated:
+        out.loc[lately, "revenue"] = four["revenue"].sum(min_count=4)
 
     is_quarter = out["kind"].eq(QUARTER)
     # The fourth quarter has no share count of its own. The year's average is the closest there is.
