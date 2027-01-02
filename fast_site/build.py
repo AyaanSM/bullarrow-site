@@ -188,7 +188,7 @@ company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json",
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
 growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
-options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for Unusual Options, visitor_tools/trades.js
 options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
 basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer.as_json(found))  # for visitor_tools/strategies.js
 basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
@@ -418,8 +418,8 @@ def changing(name, shown, styles, start):
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth", "what-happens-next") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
-    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
-        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "options":  # only the strategies have files. All else is for visitor_tools/trades.js
+        waits = f"if (!params.has('view') && !params.has('strategy')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "strategies":  # and so does the tool there
         waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
