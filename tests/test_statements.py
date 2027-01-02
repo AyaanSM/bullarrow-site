@@ -438,6 +438,10 @@ def test_a_fourth_quarter_takes_the_version_that_fits_the_quarters_beside_it():
     assert statements.fitting(1752, 5112, [5704, 5258, 5519]) == 5112  # Occidental 2025: the year was without the chemicals, the nine months with them
     assert statements.fitting(1674, -573, [1710, 1690, 1667]) == 1674  # Crown Castle 2023: the year was restated later
     assert statements.fitting(9758, 9000, [8925, 9322, 9900]) == 9758  # both fit: as first reported
+    assert statements.fitting(2928, 6248, [5209, 5597, 5898]) == 6248  # Johnson Controls 2024: the nine months were restated after the year
+    assert statements.fitting(31180, 28367, [28247, 27443, 29040]) == 28367  # Bank of America 2025, as its own report of the quarter says
+    assert np.isnan(statements.fitting(206.7, 137.4, [118.2]))
+    assert statements.fitting(4642, 3118, [3375]) == 4642  # Markel 2023: gains on its stocks
     assert statements.fitting(-50, -50, [300, 310, 290]) == -50  # nothing was restated, so an insurer's loss stays
     assert np.isnan(statements.fitting(-50, 2000, [300, 310, 290]))
 
@@ -571,3 +575,11 @@ def test_a_part_of_the_amortization_is_not_shown_as_the_total():
     assert found(alone, year("DepreciationAndAmortization", 2025, 9000e6)) == 9000e6  # only a little less: without a sold business
     assert found(year("Depreciation", 2025, 9204e12), part) == 200e6  # filed in the wrong units
     assert np.isnan(found(year("Revenues", 2025, 10e9), alone, part))  # most of the sales: all past years together, so neither is trusted
+
+
+def test_a_sum_that_is_only_close_proves_nothing():
+    # Bristow in 2023: costs and profit before tax came within 0.1% of one line of its sales, by chance.
+    known = pit.known_on(filed(
+        year("Revenues", 2025, 1297.429e6), year(history.CONTRACTS, 2025, 1263.855e6), year("CostsAndExpenses", 2025, 1244.955e6), year(history.PRETAX, 2025, 18.012e6),
+    ), "2026-03-01")
+    assert history.revenue_series(known, [pd.Timestamp("2025-12-31").toordinal()]) == [1297.429e6]

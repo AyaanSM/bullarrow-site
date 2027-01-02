@@ -229,6 +229,7 @@ def first_versions(facts, known, year_end):
         return abs(now.val - then.val) > most * max(abs(then.val), 1)
 
     is_year = (near["end"] - near["start"]).dt.days.between(350, 380) & ((near["end"] - year).abs().dt.days <= pit.TOLERANCE)
+    mended = set()
     for tag, filed in near[is_year].groupby("tag")["filed"].min().items():
         now = parts(known.get(tag, []))
         alone = any(f.start is not None and 75 <= f.end - f.start <= 105 and abs(f.end - year_end) <= pit.TOLERANCE for f in known.get(tag, []))
@@ -241,6 +242,9 @@ def first_versions(facts, known, year_end):
             day = now[0].start - pit.TOLERANCE
             inside = lambda f: f.start is not None and day <= f.start and f.end <= year_end + pit.TOLERANCE  # noqa: E731
             out[tag] = sorted([f for f in known[tag] if not inside(f)] + [f for f in versions[filed][tag] if inside(f)], key=lambda f: f.end)
+            mended.add(tag)
+    if len(mended & set(history.BANK_REVENUE)) == 1:  # Goldman Sachs moved income from one to the other, so only both together make a total
+        out |= {tag: known[tag] for tag in history.BANK_REVENUE if tag in known}
     return out
 
 
@@ -260,6 +264,10 @@ def by_the_years_line(sales, known, ends, years, year_sales):
     return sales
 
 
+# A fourth quarter this far from the three before it, as a logarithm, is given up for a figure this many times closer to them.
+ODD_QUARTERS = ((0.45, 2), (0.08, 10))
+
+
 def fitting(first, latest, beside):
     """A fourth quarter's sales, worked out as first reported, or from the latest figures where only those fit the quarters beside it.
 
@@ -267,10 +275,15 @@ def fitting(first, latest, beside):
     """
     usual = np.mean([value for value in beside if value > 0] or [np.nan])
 
-    def fits(value):
-        return usual / 2 <= value <= usual * 2
+    def off(value):
+        return abs(np.log(value / usual)) if value > 0 else np.inf
 
-    return latest if fits(latest) and not fits(first) else first if np.isnan(first) or first >= 0 or first == latest else np.nan
+    # Half or double is off in any business. Less is off only if the other figure is much closer: Johnson Controls' year of 2024 was
+    # without the business it had sold, and its nine months were restated later. So were Bank of America's of 2025.
+    wrong = off(first) > np.log(2) or any(off(first) > far and off(latest) < off(first) / closer for far, closer in ODD_QUARTERS)
+    if wrong and off(first) <= np.log(2) and sum(value > 0 for value in beside) < 2:
+        return np.nan  # one quarter is too little to choose by: Global Net Lease had just bought another company in 2023
+    return latest if off(latest) <= np.log(2) and wrong else first if np.isnan(first) or first >= 0 or first == latest else np.nan
 
 
 def comparable(known, unchanged, year_end):
