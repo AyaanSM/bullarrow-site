@@ -30,6 +30,7 @@ SAYS = {
 }
 
 
+IN_A_MONTH = re.compile(r"retail and food services sales for \w+ \d{4}[^$]*\$[\d.]+ billion, (?:(virtually unchanged)|(?:an? )?(up|down|increase of|decrease of) (\d+\.\d) percent) ?(?:\([^)]*\))?\*? from the previous month", re.I)
 IN_A_YEAR = re.compile(r"Change From Month One Year Ago \w+ \d{4} ([+−-]?\d+\.\d)\s*%", re.I)  # the office's pages about the Fed's measure list the newest month first
 
 
@@ -54,6 +55,9 @@ def agrees(text, name, actual):
     if name.startswith("The Fed's Inflation"):
         newest = IN_A_YEAR.search(" ".join(text.split()))
         return bool(newest) and float(newest[1].replace("−", "-")) == round(actual, 1)
+    if name.startswith("Retail Sales"):
+        newest = IN_A_MONTH.search(" ".join(text.split()))
+        return bool(newest) and (0 if newest[1] else float(newest[3]) * (-1 if newest[2].lower().startswith("d") else 1)) == round(actual, 1)
     rule = next((rule for start, rule in SAYS.items() if name.startswith(start)), None)
     if not rule:
         return False

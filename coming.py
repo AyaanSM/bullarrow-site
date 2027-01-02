@@ -13,6 +13,7 @@ import reports_view
 import results_moves
 
 LARGE = {"us": 50e9, "in": 1e5 * countries.CRORE}  # companies whose results many wait for
+RECORD = "markets?view=Calendar&part=How+Our+Estimates+Did"  # our estimates beside their results
 REPORTS = "markets?view=Calendar&part=Economic+Reports"
 RESULTS = "markets?view=Calendar"
 MOST_OUT = 3
@@ -34,11 +35,16 @@ def _jobs(value):
     return f"{estimates_view.number('Jobs added', abs(value))} {'lost' if value < 0 else 'added'}"
 
 
-def _range(name, low, high):
+def range_of(name, low, high):
     """10,000 to 214,000, or 5,000 lost to 214,000 added where it goes both ways."""
     if "Jobs" in name:
         return f"{_jobs(low)} to {_jobs(high)}" if low < 0 < high else " to ".join(estimates_view.number("Jobs added", value) for value in (low, high))
     return " to ".join(_in_text(reports_view.figure(name, value)).split(" ")[0] for value in (low, high))
+
+
+def size_of(name, off):
+    """How far an estimate was off, in the report's own unit."""
+    return estimates_view.number("Jobs added", abs(off)) if "Jobs" in name else f"{abs(off):g} point{'' if abs(off) == 1 else 's'}"
 
 
 def our_report(name, time):
@@ -46,7 +52,7 @@ def our_report(name, time):
     ours = estimates_view.before(name, time)
     if ours is None:
         return ""
-    return f"BullArrow estimate of {_made(ours)}: {_in_text(reports_view.figure(name, ours['estimate']))}, likely {_range(name, ours['low'], ours['high'])}."
+    return f"BullArrow estimate of {_made(ours)}: {_in_text(reports_view.figure(name, ours['estimate']))}, likely {range_of(name, ours['low'], ours['high'])}."
 
 
 def _made(ours):
@@ -59,14 +65,13 @@ def how_close(name, time, actual):
     ours = estimates_view.before(name, time)
     if ours is None:
         return ""
-    is_jobs = "Jobs" in name
     said = f"BullArrow estimate of {_made(ours)}: {_in_text(reports_view.figure(name, ours['estimate']))}"
     if actual is None:
         return f"{said}."
     off = round(ours["estimate"] - actual, 1)
-    size = estimates_view.number("Jobs added", abs(off)) if is_jobs else f"{abs(off):g} point{'' if abs(off) == 1 else 's'}"
+    size = size_of(name, off)
     where = "inside" if ours["low"] <= actual <= ours["high"] else "outside"
-    return f"{said}. That was {f'{size} too {'high' if off > 0 else 'low'}' if off else 'exactly right'}, {where} its likely range of {_range(name, ours['low'], ours['high'])}."
+    return f"{said}. That was {f'{size} too {'high' if off > 0 else 'low'}' if off else 'exactly right'}, {where} its likely range of {range_of(name, ours['low'], ours['high'])}."
 
 
 def our_profit(ticker, day, own):
@@ -237,7 +242,7 @@ def _line(one, country, stories, own=NONE):
     if one.get("actual") is None:
         return {"what": one["name"] if is_report else f"{one['name']}’s results", "said": "Out now. Read the report.", "ours": _ours(one, country, own), "link": one["link"], "time": one["time"], "ticker": one["ticker"]}
     said = report_came(one) if is_report else came(one, country)
-    return {"what": one["name"] if is_report else f"{one['name']}’s results", "said": said, "ours": _ours(one, country, own), "link": REPORTS if is_report else f"stock?stock={quote(one['ticker'])}", "time": one["time"], "ticker": one["ticker"]}
+    return {"what": one["name"] if is_report else f"{one['name']}’s results", "said": said, "ours": (ours := _ours(one, country, own)), "link": (RECORD if ours else REPORTS) if is_report else f"stock?stock={quote(one['ticker'])}", "time": one["time"], "ticker": one["ticker"]}
 
 
 def just_out(kept, now, sizes, country=countries.US, stories={}, own=NONE):
