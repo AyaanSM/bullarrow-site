@@ -1,4 +1,4 @@
-"""The new page Company Fears, visitor_tools/fears.js, which worries.js starts at ?new=1."""
+"""The page Company Fears, visitor_tools/fears.js, which worries.js starts."""
 
 import re
 from pathlib import Path
