@@ -101,8 +101,8 @@ def tiles(found, everywhere, notes, unknown):
         out += [(f"{serious:,}", "With a Serious Red Flag", "", "bad" if serious else ""), (f"{minor:,}", "With Only Minor Red Flags", "", "minor" if minor else "")]
     here, all_of_them = (pd.to_numeric(table["return6m"], errors="coerce").median() * 100 for table in (found, everywhere))
     if pd.notna(here) and len(found) >= list_picture.FEWEST:
-        out.append((list_picture.moved(here), "Typical Price, 6 Months", f"All Stocks {list_picture.moved(all_of_them)}", ""))
-    out.append((f"{unknown:,}", "Left Out, a Figure Is Missing", "", ""))
+        out.append((list_picture.moved(here), "Typical Price Change, 6 Months", f"All Stocks {list_picture.moved(all_of_them)}", ""))
+    out.append((f"{unknown:,}", "Left Out for a Missing Figure", "", ""))
     return out
 
 

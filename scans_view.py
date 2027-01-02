@@ -280,7 +280,7 @@ def draw_style(colors):
 {most_lists.styles(colors)}
 {list_board.styles(colors)}
 .st-key-sc_duo {{display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem 2.2rem; align-items: start; padding: .3rem 0;}} .st-key-sc_duo > * {{width: auto !important; min-width: 0;}} .st-key-sc_duo > :only-child {{grid-column: 1 / -1;}} .st-key-sc_duo .lp-sieve ol {{max-height: none;}} .st-key-sc_duo .lp li i {{height: 10px;}}
-.st-key-sc_board_foot {{justify-content: space-between; gap: .8rem 1.5rem;}} .st-key-sc_board_foot > :first-child {{flex: 1 1 14rem; width: auto !important;}} .st-key-sc_board_foot .stPageLink a, .st-key-sc_board_foot [data-testid="stPageLink"] a {{background: {accent}; border-radius: 10px; padding: .55rem 1.1rem;}} .st-key-sc_board_foot a, [class*="st-key-sc_as_"] a, .st-key-sc_board_foot a p, [class*="st-key-sc_as_"] a p {{text-decoration: none !important; border-bottom-width: 0;}} [class*="st-key-sc_as_"] a {{border-bottom-width: 1px;}} .st-key-sc_board_foot a p {{color: {colors["on_accent"]} !important; font-weight: 600;}}
+.st-key-sc_board_foot {{justify-content: space-between; gap: .8rem 1.5rem;}} .st-key-sc_board_foot > :first-child {{flex: 1 1 14rem; width: auto !important;}} .st-key-sc_board_foot .stPageLink a, .st-key-sc_board_foot [data-testid="stPageLink"] a {{background: {surface}; border: 1px solid {edge}; border-radius: 10px; padding: .55rem 1.1rem;}} .st-key-sc_board_foot a, [class*="st-key-sc_as_"] a, .st-key-sc_board_foot a p, [class*="st-key-sc_as_"] a p {{text-decoration: none !important; border-bottom-width: 0;}} [class*="st-key-sc_as_"] a {{border-bottom-width: 1px;}} .st-key-sc_board_foot a p {{color: {ink} !important; font-weight: 600;}}
 .st-key-sc_as {{gap: .4rem; flex-wrap: nowrap;}} [class*="st-key-sc_as_"] a {{border: 1px solid {edge}; border-radius: 99px; padding: .35rem 1rem; background: {surface};}} .st-key-sc_as_on a {{background: {tint}; border-color: {accent};}} [class*="st-key-sc_as_"] a p {{font-size: var(--text); font-weight: 500;}}
 .sc-beside {{margin: 0; color: {muted}; font-size: var(--small);}}
 .sc-lead i, .sc-rest, .sc-now {{display: none;}} .sc-news {{padding: 0 .5rem;}} .sc-newest-title {{display: block; margin: 1rem 0 .45rem; font-weight: 600;}} .sc-newest {{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem;}} .sc-newest a {{display: block; border: 1px solid {line}; border-radius: 12px; padding: .55rem .6rem .6rem; color: {ink}; text-decoration: none; font-size: var(--small); font-weight: 500; line-height: 1.3;}} .sc-newest b {{display: block; color: {colors["up"]}; font-size: var(--story); font-weight: 700; line-height: 1.25;}} 
@@ -1284,7 +1284,7 @@ def _draw_topics(topics, parts, table):
         st.session_state[f"sc_set_{name}"] = chosen  # the rules are kept as text, and each choice follows from it
         with st.container(key=f"sc_topic_{'on' if own else 'off'}_{name}"):
             st.selectbox(data.words(title), [ANY, *choices, *([chosen] if own and chosen not in choices else [])], key=f"sc_set_{name}", help=f"{data.words(metric)}: {data.words(scans.FIELDS[metric].about)}", on_change=_set_topic, args=(metric, name),
-                         format_func=lambda words, counts=counts: f"{words} ({counts[words]:,})" if words in counts else words)
+                         format_func=lambda words, counts=counts, chosen=chosen: f"{words} ({counts[words]:,})" if words in counts and words != chosen else words)
 
 
 def _read_words(table, country, known):

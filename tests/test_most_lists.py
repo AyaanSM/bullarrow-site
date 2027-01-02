@@ -41,8 +41,8 @@ def test_a_row_has_a_block_for_every_list_and_names_each():
 
 def test_later_rows_wait_behind_a_press():
     page = most_lists.board_html([_stock(f"T{at}") for at in range(12)], "", 10)
-    assert page.index("Show All 12") < page.index("stock=T10") and page.index("stock=T9") < page.index("Show All 12")
-    assert "Show All" not in most_lists.board_html([_stock()], "", 10)
+    assert page.index("Show the Top 12") < page.index("stock=T10") and page.index("stock=T9") < page.index("Show the Top 12")
+    assert "Show the Top" not in most_lists.board_html([_stock()], "", 10)
 
 
 def test_how_rare_a_count_is():

@@ -95,7 +95,7 @@ def _row(stock, since):
 
 def board_html(stocks, since, first):
     rows = [_row(stock, since) for stock in stocks]
-    rest = f'<details><summary>Show All {len(rows)}</summary><ol start="{first + 1}">{"".join(rows[first:])}</ol></details>' if len(rows) > first else ""
+    rest = f'<details><summary>Show the Top {len(rows)}</summary><ol start="{first + 1}">{"".join(rows[first:])}</ol></details>' if len(rows) > first else ""
     return (
         '<section class="ml"><div class="ml-head" aria-hidden="true"><span>Stock</span><span>On How Many</span><span>Which Ones</span><span>Past 6 Months</span><span>Price</span></div>'
         f'<ol>{"".join(rows[:first])}</ol>{rest}</section>')
