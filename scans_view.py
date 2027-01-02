@@ -1626,7 +1626,6 @@ def draw_scans(colors):
     wide = address.get("view") == "pro"
     table, matches = in_scope(data.scan_table(), wide), in_scope(data.scan_matches(), wide)
     if wide:
-        import screener_pro  # here, as it uses this file
         screener_pro.draw(table, matches, saved)
     elif "beat" in address:
         draw_beat(table)
@@ -1680,3 +1679,6 @@ def draw_scans_method():
   than real life. The screens on company figures showed no clear lead over the average stock.
             """
         ))
+
+
+import screener_pro  # noqa: E402  last, as it uses this file. Not inside draw_scans(), or the browser wouldn't get it: engine.py packs what is loaded when the site is built

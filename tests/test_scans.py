@@ -357,3 +357,13 @@ def test_the_four_tabs_and_the_list_to_start_with():
     assert [name.replace("\u2060", "") for name in scans_view.TABS] == ["Ready-Made Lists", "Create Your Own", "On the Most Lists", "Professional"]
     assert [address for _, address in scans_view.TABS.values()] == [{}, {"view": "build"}, {"view": "match"}, {"view": "pro"}]  # the addresses that people may have kept
     assert scans_view.FIRST_LIST in scan_library.LISTED
+
+
+def test_professional_is_loaded_with_the_screener():
+    """The browser's Python only gets the modules that are loaded when the site is built. Without this file every typed limit on Professional did nothing."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    for first in ("scans_view", "screener_pro"):
+        done = subprocess.run([sys.executable, "-c", f"import sys, {first}; assert {{'screener_pro', 'screen_desk', 'list_board', 'most_lists'}} <= set(sys.modules)"], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-800:]
