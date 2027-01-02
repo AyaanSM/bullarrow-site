@@ -215,6 +215,12 @@ def test_everything_that_depends_on_the_price_moves_with_the_last_close():
     assert row["dividendYield"] == pytest.approx(0.02 / 0.995)
 
 
+@pytest.mark.parametrize("margin, pe", [(-0.08, None), (0.08, 20.0)])
+def test_a_company_that_lost_money_has_no_pe(margin, pe):  # SpaceX showed a P/E of 662 beside a net margin of -8.6%
+    row = priced(100.0, 100.0, profitMargins=margin)
+    assert np.isnan(row["trailingPE"]) and np.isnan(row["trailingEps"]) if pe is None else row["trailingPE"] == pe
+
+
 def test_a_new_high_counts_as_the_highest_price():
     assert priced(100.0, 115.0)[["yearHigh", "allTimeHigh"]].tolist() == [115, 115]
 
@@ -223,6 +229,26 @@ def test_after_a_split_the_figures_for_one_share_are_blank():
     row = priced(10.0, 100.0)
     assert row["price"] == 100 and row["marketCap"] == 1000 and row["enterpriseValue"] == 1200
     assert row[["trailingPE", "forwardPE", "priceToBook", "dividendYield"]].isna().all()
+
+
+def week(saved, closes, others=100.0):
+    """A stock saved at a price on the first of these days, among others that hardly move."""
+    row = {"price": saved, "marketCap": 1000.0, "trailingPE": 20.0, "forwardPE": 16.0, "dividendYield": 0.02, "enterpriseValue": 1200.0, "evToEbitda": 12.0, "priceToBook": 4.0, "priceToSales": 2.0,
+           "pegRatio": 1.0, "trailingEps": 5.0, "forwardEps": 6.25, "yearHigh": 110.0, "allTimeHigh": 110.0}
+    stocks = pd.DataFrame([row | {"ticker": "AAA"}] + [row | {"ticker": name, "price": others} for name in ("BBB", "CCC", "DDD")])
+    days = pd.date_range("2026-12-24", periods=len(closes))
+    return figures.at_last_close(stocks, pd.DataFrame({"AAA": closes} | {name: [others + 3 * i for i in range(len(closes))] for name in ("BBB", "CCC", "DDD")}, index=days)).iloc[0]
+
+
+def test_a_large_fall_or_rise_within_a_week_moves_the_market_value():  # Maase fell 55% in December 2026 and kept a market value of $10.7 billion
+    fell, rose = week(24.0, [24.0, 20.0, 12.0]), week(2.0, [2.0, 2.9, 3.8])
+    assert fell["marketCap"] == pytest.approx(500) and fell["trailingPE"] == pytest.approx(10) and fell["enterpriseValue"] == pytest.approx(700)
+    assert rose["marketCap"] == pytest.approx(1900) and rose["dividendYield"] == pytest.approx(0.02 / 1.9)
+
+
+def test_after_a_split_the_market_value_moves_as_the_closes_since_did():  # 1 for 20: the closes before are in the new shares, the saved price isn't
+    row = week(1.0, [20.0, 18.0, 15.0])
+    assert row["price"] == 15 and row["marketCap"] == pytest.approx(750) and np.isnan(row["trailingPE"])
 
 
 def test_a_stock_without_a_close_that_day_keeps_its_figures():

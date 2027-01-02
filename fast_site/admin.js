@@ -10,7 +10,7 @@
 //   /admin/data/...             questions to the data service, before programs may ask, see data_admin.js
 //   /admin/check-up             a check-up of funds and portfolios, see check_up.js
 //   /admin/takeovers            takeovers with their odds, see odds.js
-//   /admin/fund-reports         leads to /fund-reports, which everybody can open and where only admins see the grades, see fund_report.js
+//   /admin/fund-reports         leads to /fund-reports, which everybody can open and where only admins see the grades, see fund_report.js. ?new=1 is its new page
 //   /admin/pages                the pages for admins that stand under Insights in the site's menu, see startAdminPages in site.js
 //   /admin/overview, /posts, /records, /file, and POST /admin/post, /add, /numbers, /network     the other tabs, see desk.js
 //
@@ -23,7 +23,7 @@ import { PAGE } from "./admin_page.js";
 import { aboutEmails } from "./alerts.js";
 import { checkUp, checkUpPage } from "./check_up.js";
 import { desk } from "./desk.js";
-import { fundReport, fundReportPage, openReport, openReportPage } from "./fund_report.js";
+import { fundReport, fundReportPage, newReportPage, openReport, openReportPage } from "./fund_report.js";
 import { historyFiles } from "./history_files.js";
 import { bothOf, homeOf } from "./join.js";
 import { dataPage } from "./data_admin.js";
@@ -198,6 +198,7 @@ const AGAIN = '<p class="note"><a href="/admin/fund-reports">Sign in again to se
 export async function openReports(request, env, url, tooMany) {
     if (!/^\/fund-reports(\/|$)/.test(url.pathname) || request.method !== "GET" || !env.BACKUPS) return null;
     if (url.pathname !== "/fund-reports") return (await tooMany(request, env)) ? "slower" : openReport(env, url, url.pathname.slice(1));
+    if (url.searchParams.get("new") === "1") return pageFor(env, url, newReportPage(), "/fund-reports"); // until it takes the place of the page below. Not for search engines
     const who = await adminOf(request, env);
     return pageFor(env, url, who?.fresh ? fundReportPage() : who ? openReportPage().replace("<main>", () => `<main>${AGAIN}`) : openReportPage(), "/fund-reports", true);
 }

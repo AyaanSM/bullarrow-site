@@ -12,6 +12,7 @@ import streamlit as st
 
 import blocks
 import chart_tool
+import deals_view
 import logos as logos_of
 import look
 import small_candles
@@ -71,6 +72,8 @@ def draw_style(c):
       .to-mine .to-name b::after {{display: block; width: fit-content; margin: .1rem 0;}} .to-row img.to-small {{height: 36px;}}
       .to-more {{grid-template-columns: minmax(0, 1fr);}} .to-more dl {{grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}}
     }}
+    /* The new page at ?new=1, see visitor_tools/offers.js: over the whole width, and only the footer stays of the older one */
+    .to-next #page:has(.to-new) > :not(.deals, :has(> .st-key-footer)) {{display: none;}} .to-next .block-container:has(.to-new) {{max-width: none; padding: var(--bar-full) 0 0;}} .to-next #page:has(.to-new) {{gap: 0;}} .to-next #page:has(.to-new) .st-key-footer {{padding-inline: 1rem; padding-bottom: 2rem;}}
     </style>""")
 
 
@@ -267,6 +270,8 @@ def draw_page(c):
         return
     day = closes.index[-1]
     found, done = takeovers.measured(offers, closes, data.scan_table()["marketCap"]), takeovers.over(offers, day)
+    if new := deals_view.addresses(found, done, closes):  # visitor_tools/offers.js starts it at ?new=1
+        st.html(f'<div class="to-new" hidden data-code="{new["code"]}" data-file="{new["file"]}" data-past="{new["past"]}"></div>')
     tool_look.head(TITLE, LEAD, grows="offers")
     st.html(f'<p class="to to-yours" hidden></p>{main_html(found)}')
     st.html(f'<h2 class="block-title">Offers to Watch</h2>{cards_html(found, closes)}')

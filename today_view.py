@@ -206,10 +206,11 @@ def price_now(ticker):
     if row is None:
         return _last_close(ticker) if countries.of(ticker) is countries.INDIA else None
     state = market.freshness(snapshot, now())
-    detail = state["detail"]
-    if state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
-        country = market.country_of(snapshot)
-        traded = countries.local(pd.Timestamp(row["time"], unit="s", tz="UTC"), country)
+    detail, country = state["detail"], market.country_of(snapshot)
+    traded = countries.local(pd.Timestamp(row["time"], unit="s", tz="UTC"), country) if row.get("time") else None
+    if traded is not None and traded.date() < market.session_date(snapshot):
+        detail = f"Last traded on {traded:%A, %B} {traded.day}{'' if traded.year == market.session_date(snapshot).year else f', {traded.year}'}."
+    elif state["open"]:  # each stock has its own time, because Yahoo gives some about 15 minutes late
         detail = f"Price from {market.clock(traded)} {country.city} time, {market.age_text(now() - traded)}."
     return row["price"], row["change"], detail
 
