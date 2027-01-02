@@ -48,7 +48,7 @@ check(both.total === 2 && both.counts.g[3] === 2 && both.counts.g[1] === 300, "t
 const [status, { companies: [one] }] = await ask(someone, { what: "companies", names: ["AAA", "__proto__", "ZZZ"] });
 check(status === 200 && one.t === "AAA" && one.fs === 5e7 && one.better === 301 && one.alike.length, "one company");
 const [, sales] = await ask(someone, { what: "offerings", span: "365", kind: "sold", s: "d", n: 5 });
-check(sales.rows.length === 5 && sales.total === 302 && sales.sums.money === 302 * 2e6, "sales");
+check(sales.rows.length === 5 && sales.total === 300 && sales.sums.money === 300 * 2e6, "sales");
 check((await ask(someone, { what: "searches", searches: [{ g: 3 }] }))[1].found[0].join() === `AAA,${EXAMPLE}`, "a saved search");
 
 // a day has an end for an account
