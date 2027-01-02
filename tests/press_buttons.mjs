@@ -144,7 +144,7 @@ const CHECKS = {
     "/markets": async (page) => {
         await story(page);
         await page.locator(".rs-sectors tbody label").nth(1).click();
-        if (await page.locator(".rs-under").filter({ visible: true }).count() !== 1) throw new Error("A sector doesn't show its companies");
+        if (await page.locator(".rs-panel").filter({ visible: true }).count() !== 1) throw new Error("A sector doesn't show its companies");
         await changes(page, page.locator(".st-key-view button").nth(1));
         await changes(page, page.locator('.mb-pick[data-symbol="^IXIC"]'));
     },
