@@ -262,6 +262,10 @@ def from_facts(facts):
             elif name == "eps":
                 first = statements._per_share(then, pit.EPS, end, statements.quarter, ()) if then else np.nan
                 stated = any((hit := parts(now.get(tag, []), end)) and hit[1] is None for tag in pit.EPS)
+                if not stated:
+                    read[name], agree = statements.fourth_eps(now, end, read, read[name], splits)
+                    first = statements.fourth_eps(then, end, statements._flows(then, end, statements.quarter), first)[0] if then else np.nan
+                    read[name], first = (read[name], first) if agree else (np.nan, np.nan)
                 found[name] = read[name], first, database.NOT_FOUND if not np.isfinite(read[name]) else database.TAKEN if stated else database.WORKED_OUT
             else:
                 found[name] = _flow(name, read[name], now, then, end, [each["sales"] for each in reads[max(at - 3, 0):at]])

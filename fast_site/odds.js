@@ -1,20 +1,21 @@
 // Takeovers with their odds, only for the site's admins until prices are licensed. admin.js checks who asks.
 //
 //   /admin/takeovers            the page (odds_page.js)
-//   /admin/takeovers/odds       what it knows from past deals: how many failed after which wait, how a test of that turned out, and the cases in court
+//   /admin/takeovers/odds       what it knows from past deals
+//   /admin/takeovers/reading    the code that reads today's price, which the page loads
 //
-// The count is private, so it isn't in the public code: it lies in the owner's records, which are copied to the private storage every day.
+// Both are private, so they aren't in the public code: they lie in the owner's records, which are copied to the private storage every day.
 // Today's offers come from the site's own file takeovers.json, which build.py makes from what the page Companies Being Bought shows.
 
 import { copies, text } from "./desk.js";
 export { PAGE as ODDS_PAGE } from "./odds_page.js";
 
-const FILE = "scores/takeovers/odds.json";
-const say = (what, status = 200) => new Response(JSON.stringify(what), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+const FILES = { "takeovers/odds": ["scores/takeovers/odds.json", "application/json"], "takeovers/reading": ["scores/takeovers/reading.js", "text/javascript; charset=utf-8"] };
+const say = (what, type, status = 200) => new Response(what, { status, headers: { "content-type": type, "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
 /** The answer to an address of this page, or null for any other. */
 export async function odds(env, what) {
-    if (what !== "takeovers/odds") return null;
-    const list = await copies(env), parts = list?.files.get(FILE), found = parts && await text(env, parts);
-    return found ? say(JSON.parse(found)) : say({ error: "What we know from past deals isn't in the private storage yet. It comes with the next daily copy." }, 503);
+    if (!Object.hasOwn(FILES, what)) return null;
+    const [file, type] = FILES[what], list = await copies(env), parts = list?.files.get(file), found = parts && await text(env, parts);
+    return found ? say(found, type) : say(JSON.stringify({ error: "What we know from past deals isn't in the private storage yet. It comes with the next daily copy." }), "application/json", 503);
 }
