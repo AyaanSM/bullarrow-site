@@ -25,7 +25,7 @@ YEAR = 365 * 24 * 3600  # seconds
 # Unusual Options is a tab of Options.
 FILED_FILE = DATA_DIR / "filed_history.parquet"
 FOREIGN_FILE = DATA_DIR / "foreign_history.parquet"  # the same for companies in other currencies or under international rules, see fetch_foreign_history.py
-US_PAGES = {"Insights", "Industry Sales", "Realistic Growth", "Dividends and Splits", "Companies Being Bought", "What Bosses Are Paid For", "Private Loans", "Fund Reports", "Company Fears", "Share Dilution Risk", "New Listings", "Funds", "Company Announcements", "What Happens Next", "Insider Trades", "Backtest", "Unusual Options", "Over the Years"}
+US_PAGES = {"Insights", "Industry Sales", "Realistic Growth", "Dividends and Splits", "How Our Estimates Did", "Companies Being Bought", "What Bosses Are Paid For", "Private Loans", "Fund Reports", "Company Fears", "Share Dilution Risk", "New Listings", "Funds", "Company Announcements", "What Happens Next", "Insider Trades", "Backtest", "Unusual Options", "Over the Years"}
 
 
 def has(page):
