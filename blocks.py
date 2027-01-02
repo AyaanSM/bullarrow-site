@@ -22,6 +22,7 @@ if not hasattr(fresh_code, "forget_app"):
 
 
 PRO_MARK = f"{BRAND} Pro · Free for Now"  # the only words for this, also in the menu
+TOOL_MARK = f"{BRAND} Pro"
 # The parts that will belong to a paid version: what becomes paid, and what stays free. Visitors read this as a promise, so change it only with the owner's yes.
 GROWS = {
     "history": ("Full History and More Downloads", "The last five years of every company, the full history of 3 companies a month, and 5 Excel tables a month."),
@@ -38,10 +39,10 @@ GROWS = {
 }
 
 
-def grow_mark(part):
-    """A small label beside a title, which says at a press what will be paid later. fast_site/site.js closes it at a press elsewhere."""
+def grow_mark(part, mark=PRO_MARK):
+    """A small label beside a title, which says at a press what will be paid later. fast_site/site.js closes it at a press elsewhere. A working tool has TOOL_MARK, and its promise stands only behind it."""
     what, free = GROWS[part]
-    return (f'<details class="free-now"><summary>{PRO_MARK}</summary><div><b>{what}</b><p>It will be part of {BRAND} Pro later. For now it is free for everybody, and we will tell you before that changes.</p>'
+    return (f'<details class="free-now"><summary>{mark}</summary><div><b>{what}</b><p>It will be part of {BRAND} Pro later. For now it is free for everybody, and we will tell you before that changes.</p>'
             f'<b>What Stays Free</b><p>{free}</p></div></details>')
 
 

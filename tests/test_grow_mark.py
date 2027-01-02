@@ -13,6 +13,8 @@ def test_each_mark_says_what_becomes_paid_and_what_stays_free():
     for part, (what, free) in blocks.GROWS.items():
         mark = blocks.grow_mark(part)
         assert what in mark and free in mark and "we will tell you before that changes" in mark and "BullArrow Pro · Free for Now" in mark
+    tool = blocks.grow_mark("shares", blocks.TOOL_MARK)
+    assert "<summary>BullArrow Pro</summary>" in tool and "For now it is free for everybody" in tool
 
 
 def test_only_the_parts_of_the_plan_carry_it():

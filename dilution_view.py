@@ -348,7 +348,7 @@ def draw_page(c):
     model, folder = json.loads(MODEL.read_text()), SAVE()
     levels = model["record"]["levels"]
     st.html(STYLE)
-    st.html(f'<header class="dr-head"><h1>{TITLE}</h1>{blocks.grow_mark("shares")}<p>{LEAD}</p></header>')
+    st.html(f'<header class="dr-head"><h1>{TITLE}</h1>{blocks.grow_mark("shares", blocks.TOOL_MARK)}<p>{LEAD}</p></header>')
     _part(key="dilution", data={"folder": folder, "made": saved["made"], "priced": str(data.load("prices").index[-1])[:10], "months": [str(day.date()) for day in months(saved).index], "base": round(rating_scale.base(model), 4), "signs": len(model["weights"]),
                                 "usual": round(sum(one["share"] * one["cases"] for one in levels) / sum(one["cases"] for one in levels), 3), "limits": limits(model),
                                 "record": {name: model["record"][name] for name in ("levels", "years", "money")}, "test": json.loads(TEST.read_text()), "year": YEAR.exists()})
