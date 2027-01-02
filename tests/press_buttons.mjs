@@ -221,6 +221,26 @@ const CHECKS = {
         await page.goto(`${page.url().split("?")[0]}?old=1`, { waitUntil: "load" }); // the page before it
         await page.locator(".to-main").waitFor();
     },
+    "/options?new=1": async (page) => { // the new page, visitor_tools/trades.js
+        const part = (find) => page.locator(`.optiontool ${find}`), said = (find) => part(find).first().innerText();
+        await part(".an h2").waitFor();
+        const first = await said(".an h2");
+        await part('.tm button[aria-pressed="false"]').first().click();
+        if ((await said(".an h2")) === first) throw new Error("Another contract doesn't open on the map");
+        await part(".an .bt").click();
+        await part(".tell").waitFor();
+        const told = await said(".tell");
+        await part("#grid").click({ position: { x: 400, y: 60 } });
+        if ((await said(".tell")) === told) throw new Error("Another price and date change nothing");
+        await page.goBack();
+        await part(".an h2").waitFor();
+        for (const [name, its] of [["contracts", ".rw"], ["stocks", "circle[data-contract]"], ["open-and-ended", ".one strong"]]) {
+            await part(`.top [data-tab="${name}"]`).click();
+            await part(its).first().waitFor();
+            const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
+            if (odd) throw new Error(`${name} says ${odd[0]}`);
+        }
+    },
     "/realistic-growth": async (page) => { // visitor_tools/realistic.js
         const part = (find) => page.locator(`.growtool ${find}`), said = (find) => part(find).first().innerText();
         await part(".say h2").waitFor();
