@@ -438,6 +438,9 @@ def test_a_fourth_quarter_takes_the_version_that_fits_the_quarters_beside_it():
     assert statements.fitting(1752, 5112, [5704, 5258, 5519]) == 5112  # Occidental 2025: the year was without the chemicals, the nine months with them
     assert statements.fitting(1674, -573, [1710, 1690, 1667]) == 1674  # Crown Castle 2023: the year was restated later
     assert statements.fitting(9758, 9000, [8925, 9322, 9900]) == 9758  # both fit: as first reported
+    assert statements.fitting(2928, 6248, [5209, 5597, 5898]) == 6248  # Johnson Controls 2024: the nine months were restated after the year
+    assert statements.fitting(31180, 28367, [28247, 27443, 29040]) == 28367  # Bank of America 2025, as its own report of the quarter says
+    assert statements.fitting(4642, 3118, [3375]) == 4642  # Markel 2023: gains on its stocks
     assert statements.fitting(-50, -50, [300, 310, 290]) == -50  # nothing was restated, so an insurer's loss stays
     assert np.isnan(statements.fitting(-50, 2000, [300, 310, 290]))
 
