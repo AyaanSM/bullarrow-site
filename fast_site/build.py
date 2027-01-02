@@ -481,8 +481,6 @@ def draw(path, params=None, **state):
 
 def build_home():
     """Home itself. What changed is only made once a day, by build_changes."""
-    if my_stocks_view.IS_ON and Site.country is countries.US:
-        home_own_view.EXAMPLE = home_own_view.example_of(json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))["stocks"], free_examples())
     page = draw("")
     scripts = (WHO.format(address=visitor_tools.ADDRESS, icon=ASSETS["icon"]) if Site.country is countries.US and Site.follows else "") + in_country_of_last_pick() + f'<script src="{ASSETS["parts"]["code"]["home"]}" defer></script>'
     save("index.html", whole("index", page, f"BullArrow: know what you own. Free research on {Site.country.people} stocks", f"Type any of {len(tool_data.load('stocks')):,} {Site.country.people} stocks and get the answers that matter, free. And new stories every trading day.", scripts))
@@ -980,6 +978,8 @@ def build(asked, started):
     Site.symbols = frozenset((known - listed) | Site.stocks)
     search = build_assets(sorted(Site.symbols))
     build_pages(asked.workers, search, [name for name in asked.pages.split(",") if name], with_firms=asked.part == "all")
+    if my_stocks_view.IS_ON and Site.country is countries.US:
+        home_own_view.EXAMPLE = home_own_view.example_of(json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))["stocks"], free_examples())  # live.py draws Home too, without this private file: it has the example from live.json
     build_home()
     build_changes()
     build_due()
