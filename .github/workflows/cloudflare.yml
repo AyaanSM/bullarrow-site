@@ -24,7 +24,7 @@ env: # who the page names as the source of US prices. See terms_view.py
   HISTORY_FROM: ${{ vars.HISTORY_FROM }}
 
 concurrency:
-  group: cloudflare${{ inputs.only_try && '-try' || '' }} # a try never takes the place of a real one in the line
+  group: cloudflare${{ inputs.only_try && format('-try-{0}', github.ref_name) || '' }} # a try never takes the place of a real one in the line, or of another branch's try
   cancel-in-progress: false
 
 jobs:
