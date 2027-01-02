@@ -312,6 +312,11 @@ async function phoneMenu(place) {
         await page.locator('.st-key-all_pages [data-testid="stPopoverButton"]').click();
         await page.locator(".st-key-full_menu a").first().waitFor();
         await page.evaluate(() => document.fonts.ready);
+        const insights = page.locator(".st-key-insights_row summary"); // its pages open in place. India has none
+        if (await insights.count()) {
+            await insights.click();
+            await page.locator(".st-key-insights_row a", { hasText: "See All Insights" }).waitFor();
+        }
         for (const width of [320, 360, 390, 430]) {
             await page.setViewportSize({ width, height: 844 });
             wrong.push(...(await page.evaluate(crowded)).map((one) => `${one} at ${width} px`));
