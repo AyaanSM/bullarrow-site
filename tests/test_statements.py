@@ -440,6 +440,7 @@ def test_a_fourth_quarter_takes_the_version_that_fits_the_quarters_beside_it():
     assert statements.fitting(9758, 9000, [8925, 9322, 9900]) == 9758  # both fit: as first reported
     assert statements.fitting(2928, 6248, [5209, 5597, 5898]) == 6248  # Johnson Controls 2024: the nine months were restated after the year
     assert statements.fitting(31180, 28367, [28247, 27443, 29040]) == 28367  # Bank of America 2025, as its own report of the quarter says
+    assert statements.fitting(145.1, 225.1, [134.1, 377.6, 206.0]) == 145.1  # Madison Square Garden 2025
     assert np.isnan(statements.fitting(206.7, 137.4, [118.2]))
     assert statements.fitting(4642, 3118, [3375]) == 4642  # Markel 2023: gains on its stocks
     assert statements.fitting(-50, -50, [300, 310, 290]) == -50  # nothing was restated, so an insurer's loss stays
@@ -598,3 +599,23 @@ def test_both_parts_of_a_banks_total_come_from_the_same_version():
     mended = statements.first_versions(facts, known, end)
     nine = [next(f.val for f in mended[tag] if 260 < f.end - f.start < 290) for tag in history.BANK_REVENUE]
     assert sum(nine) == 39643e6  # its sales of the nine months, in either version
+
+
+def test_a_year_stated_again_after_its_nine_months_goes_with_them():
+    # Agilon Health 2023: the annual report was without the business it had sold, and the nine months followed in November 2024.
+    tag = "Revenues"
+    rows = [(tag, "2023-01-01", "2023-09-30", "2023-11-02", 3500.9e6), (tag, "2023-01-01", "2023-12-31", "2024-02-27", 4316.4e6), (tag, "2023-01-01", "2023-09-30", "2024-11-07", 3260.3e6)]
+    end = pd.Timestamp("2023-12-31").toordinal()
+
+    def fourth(facts):
+        return statements.quarter(statements.first_versions(facts, pit.known_on(facts, "2026-03-01"), end)[tag], end)
+
+    assert fourth(filed(*rows, (tag, "2023-01-01", "2023-12-31", "2025-02-25", 4316.4e6))) == pytest.approx(1056.1e6)
+    assert fourth(filed(*rows)) == pytest.approx(815.5e6)  # not known yet whether the year goes with them, so as first reported
+
+
+def test_sales_that_stand_out_from_steady_quarters():
+    assert statements.stands_out(1239, [2028, 2167, 2257])  # BrightSpring Health 2023, right 2,375
+    assert not statements.stands_out(2375, [2028, 2167, 2257])
+    assert not statements.stands_out(900, [134, 377, 206])  # a business with seasons
+    assert not statements.stands_out(900, [300, 310])
