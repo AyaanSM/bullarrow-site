@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 import countries
-from statements import LATEST, QUARTER, YEAR
+from statements import LATEST, QUARTER, YEAR, four_in_a_row
 
 MONEY, PERCENT, PER_SHARE, DAYS, SHARES, TIMES = "money", "percent", "per share", "days", "shares", "times"
 REPORT_LAG = 45  # days from a period's end until most companies have reported it
@@ -419,6 +419,8 @@ def valuation_history(periods, closes):
     for frame, count in ((years, 1), (quarters, 4)):
         lines = earnings(frame)[0]
         total = pd.DataFrame({"eps": frame["eps"], "sales": lines["sales"], "ebitda": lines["ebitda"]}).rolling(count).sum()
+        if count == 4:  # four quarters with a gap between them aren't a year
+            total = total.where(four_in_a_row(frame["periodEnd"]))
         total["shares"], total["end"] = frame["shares"], pd.to_datetime(frame["periodEnd"])
         known.append(total.dropna(subset=["eps"], how="all"))
     known = pd.concat(known).sort_values("end", kind="stable").drop_duplicates("end")
