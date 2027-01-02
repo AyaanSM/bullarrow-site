@@ -629,3 +629,30 @@ def test_a_last_quarters_cost_below_zero_is_blank():
     found = statements.build(filed(*rows), "2026-03-01")
     costs = found[found["kind"].eq(statements.QUARTER)].set_index("periodEnd")["costOfSales"]
     assert np.isnan(costs["2025-12-31"]) and costs["2025-06-30"] == -20  # the second is as the company states it
+
+
+def test_a_part_larger_than_all_assets_is_left_out():
+    sheet = dict.fromkeys((*statements.BALANCES, "paidIn", "debt", "revenue"), np.nan) | {"assets": 1145.0, "equity": 572.0, "currentAssets": 710.0, "cash": 159613.0}  # Interparfums, 2021
+    found = statements._of_one_company(sheet)
+    assert np.isnan(found["cash"]) and found["currentAssets"] == 710 and found["assets"] == 1145
+
+
+def test_an_empty_shell_beside_the_cash_of_the_company_it_took_public_leaves_no_balance_sheet():
+    shell = dict.fromkeys((*statements.BALANCES, "paidIn", "debt", "revenue"), np.nan) | {"assets": 0.005, "equity": -10.0, "currentAssets": 0.6, "cash": 0.3, "revenue": 3.0}
+    found = statements._of_one_company(shell)
+    assert np.isnan([found[name] for name in ("assets", "equity", "cash")]).all() and found["revenue"] == 3
+
+
+def test_a_last_quarter_below_zero_that_no_report_states_is_blank():
+    facts = company()
+    facts.loc[facts["tag"].eq("Revenues") & facts["end"].eq("2025-12-31"), "val"] = 700e6  # without a business that the nine months still have
+    table = statements.build(facts, TODAY).set_index(["kind", "periodEnd"])
+    assert np.isnan(table.loc[("quarter", "2025-12-31"), "revenue"]) and table.loc[("year", "2025-12-31"), "revenue"] == 700
+
+
+def test_a_banks_quarter_can_be_below_zero():
+    facts = company()
+    facts.loc[facts["tag"].eq("Revenues") & facts["end"].eq("2025-12-31"), "val"] = 700e6
+    bank = facts[facts["tag"].eq("Revenues")].assign(tag="NoninterestIncome")
+    table = statements.build(pd.concat([facts, bank]), TODAY).set_index(["kind", "periodEnd"])
+    assert table.loc[("quarter", "2025-12-31"), "revenue"] < 0  # as Truist's second quarter of 2024

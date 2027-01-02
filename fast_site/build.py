@@ -640,9 +640,9 @@ def build_assets(symbols):
     ASSETS["site"] = named_by_content("site.js", (HERE / "site.js").read_text())
     ASSETS["move"] = named_by_content("move.js", (HERE / "move.js").read_text())
     ASSETS["account"] = named_by_content("account.js", (HERE / "account.js").read_text())
-    script = re.search(r"<script>(.*)</script>", company_page._SCRIPT, re.S)[1].replace("FINANCIALS", json.dumps({**company_page.FINANCIALS, **company_page.COMPLETE}))
+    script = re.search(r"<script>(.*)</script>", company_page.script(), re.S)[1]
     # A page that was left and is opened again keeps its place, so only a link to a section moves it
-    ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-nav a').textContent;\n" + script)
+    ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-top h1')?.textContent ?? '';\n" + script)
     ASSETS["invitation"] = named_by_content("invitation.js", (HERE / "invitation.js").read_text())
     names = site_chart.names()
     shared = {

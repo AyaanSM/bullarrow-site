@@ -34,7 +34,7 @@
 .tool .rail button {width: 2.1rem; min-width: 2.1rem; height: 2.1rem; padding: 0;}
 .rail hr {height: 1px; margin: .35rem .2rem;}
 .stage {position: relative; flex: 1; min-width: 0;}
-.canvas {width: 100%; height: calc(var(--height, 600px) + var(--extra, 0px));}
+.canvas {width: 100%; height: calc(var(--height, 600px) + var(--taller, 0px) + var(--extra, 0px));}
 .canvas, .canvas * {touch-action: pan-y !important; overscroll-behavior: auto !important;} /* the library sets its own on its parts */
 .full .canvas {height: 100%;}
 .wait {position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-weight: 600; background: color-mix(in srgb, var(--surface) 75%, transparent);}

@@ -211,7 +211,7 @@ def days_of(symbol, moves=False):
     return {"results": sorted(set(told)), "paid": [] if paid is None else [[f"{day:%Y-%m-%d}", round(float(amount), 6)] for day, amount in paid.items()], "moves": data.moves_of(symbol) if moves and sys.platform != "emscripten" else []}
 
 
-def stock(symbol, colors, key, change=None, height=None, store=None, start=None, choices=None, search=None, turn=False, desk=False, grow=False, quotes=None, alone=False, moves=False):
+def stock(symbol, colors, key, change=None, height=None, store=None, start=None, choices=None, search=None, turn=False, desk=False, grow=False, quotes=None, alone=False, moves=False, taller=0):
     """The full chart for one symbol, with a Technical and, for a company, a Fundamental side. Returns False, and draws nothing, if there are no prices for it.
 
     change(symbol) is called when the visitor picks another stock in the chart. Without it, they can't.
@@ -220,6 +220,7 @@ def stock(symbol, colors, key, change=None, height=None, store=None, start=None,
     choices turns the title into a list to pick from, as {"Sectors": {"XLK": "Technology"}}. market_choices() makes one.
     change is then called with the key that was picked. A key that isn't a symbol, such as "sectors", is fine if the page
     knows what to draw for it. With choices, search=True also lets visitors look up every stock.
+    taller is how much more height it takes on a computer, where something tall stands beside it.
     turn=True adds arrows that go through choices, for a list of stocks.
     desk=True is for the Charts page: the name and the price on top, choices as a list with prices beside the chart, and more. See chart_tool/desk.js.
     quotes are the prices of its list as first_prices() gives them, for a page that has them already.
@@ -230,6 +231,8 @@ def stock(symbol, colors, key, change=None, height=None, store=None, start=None,
     alone=True says that a pick from the list changes nothing else on the page, so that bullarrow.com only needs the other prices.
     """
     options = {"height": height, "store": store, "start": start or {}, "choices": choices, "chosen": symbol, "turn": turn, "search": change is not None and (not choices if search is None else search)}
+    if taller:
+        options["taller"] = taller
     if grow:
         options |= {"grow": True, "sign": _sign(symbol), "moves": moves}
     if alone:

@@ -142,7 +142,7 @@ def headlines():
     now, found = int(time.time()), {}
     for ticker in tool_data._news()["news"]:
         page_writer.new_page("stock", {"stock": ticker})
-        company_page.draw_news(ticker, now)
+        company_page.draw_news(company_page.headlines(ticker, now))
         found[ticker] = writing.finished(page_writer.PAGE.html())
     return _by_shard("news-", found)
 
