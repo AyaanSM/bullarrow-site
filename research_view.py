@@ -763,10 +763,10 @@ def draw_styles(colors):
     .rs-morning li {{display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: .1rem 1.2rem; padding: .55rem 0 !important; border-top: 1px solid {colors['line']}; font-size: var(--text);}}
     .rs-morning li b {{font-weight: 600;}} .rs-morning small {{font-size: var(--small); color: {colors['muted']}; font-weight: 400; letter-spacing: 0; white-space: nowrap; margin-left: .3rem;}} .rs-morning li a {{font-weight: 500; text-decoration: underline; text-underline-offset: 3px;}}
 
-    .rs-sectors {{{card} position: relative; overflow: hidden; padding-right: 23rem; min-height: 38rem;}}
+    .rs-sectors {{{card} position: relative; overflow: hidden; padding-right: 20.5rem; min-height: 38rem;}}
     .rs-marks {{display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; font-size: var(--small); color: {colors['muted']}; margin-bottom: .6rem !important;}} .rs-marks span::before {{content: ""; display: inline-block; width: .85rem; height: .85rem; border-radius: 4px; margin-right: .4rem; vertical-align: -.1rem;}}
     .rs-marks .rs-g::before {{background: color-mix(in srgb, {colors['up']} 30%, transparent);}} .rs-marks .rs-r::before {{background: color-mix(in srgb, {red} 30%, transparent);}} .rs-marks .rs-a::before {{background: color-mix(in srgb, {amber} 45%, transparent);}}
-    .rs-under {{display: none;}} .st-key-research .rs-under > td {{position: absolute; inset: 0 0 0 auto; width: 23rem; text-align: left; white-space: normal; overflow-y: auto; border-left: 1px solid {colors['line']};}}
+    .rs-under {{display: none;}} .st-key-research .rs-under > td {{position: absolute; inset: 0 0 0 auto; width: 20.5rem; text-align: left; white-space: normal; overflow-y: auto; border-left: 1px solid {colors['line']};}}
     .rs-table {{padding: 1.1rem 1.2rem; min-width: 0;}}
     .rs-lead {{color: {colors['muted']}; font-size: var(--text); margin: .15rem 0 .6rem !important;}}
     .rs-table .rs-note {{margin-top: .6rem !important;}}
@@ -817,7 +817,7 @@ def draw_styles(colors):
     .rs-moves b {{font-weight: 500;}} .st-key-research .rs-moves strong {{font-weight: 600;}}
     .rs-moves li p {{grid-column: 1 / -1; font-size: var(--small); color: {colors['muted']}; line-height: 1.4;}} .rs-moves li p a {{color: {colors['ink']};}} .rs-moves small {{font-size: inherit;}}
 
-    @media (max-width: 1080px) {{
+    @media (max-width: 1270px) {{
       .rs-surface {{grid-template-columns: minmax(0, 1fr);}}
       .rs-sectors {{padding-right: 0; min-height: 0;}} .st-key-research .rs-under > td {{position: static; width: auto; border: 0; overflow: visible;}} .rs-panel {{background: {colors['panel']}; border-radius: 10px; margin: .2rem 0 .5rem;}}
     }}

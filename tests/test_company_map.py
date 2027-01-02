@@ -60,6 +60,8 @@ def test_play_the_day_goes_from_the_open_to_the_close(tmp_path, monkeypatch, ses
     assert day["day"] == DAY.date() and day["same"] is same and len(day["times"]) == len(day["steps"]) == 26
     assert day["times"][0] == "9:45 AM" and day["times"][-1] == "4:00 PM"
     assert day["steps"][-1] == [-100] * 12 and day["steps"][4][0] == day["steps"][3][0] and day["before"] == 100
+    ended = company_map.day_of(rows, countries.US, session, (101.0, .02), True)  # the official close isn't the last 15-minute price
+    assert (ended["index"][-1], ended["before"]) == ((101, 99.02) if same else (99, 100))
     page = company_map.play_html(day, "S&P 500", "#0f0", "#f00")
     assert button in page and "S&amp;P 500" in page and "−1.00%" in page
     assert json.loads(unescape(re.search(r'data-day="([^"]*)"', page)[1]))["index"][-1] == 99

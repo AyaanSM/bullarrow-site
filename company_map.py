@@ -168,12 +168,12 @@ def own_html(rows, title="", said="", note=""):
         f'{f'<p class="cm-note">{html.escape(note)}</p>' if note else ""}</section>')
 
 
-def market_html(table, stocks, country, session, now, up, down, longer=None):
-    """The high map on Markets, with Play the Day where there are 15-minute prices. longer is {another period: each stock's change over it}."""
+def market_html(table, stocks, country, session, now, up, down, longer=None, index=None, ended=False):
+    """The high map on Markets, with Play the Day where there are 15-minute prices. longer is {another period: each stock's change over it}. index and ended: see day_of."""
     rows = largest(table, stocks, country.code, LARGE.wide[0])
     if len(rows) < FEWEST:
         return ""
-    day = day_of(rows, country, session)
+    day = day_of(rows, country, session, index, ended)
     note = " Play the Day uses 15-minute prices." if day else ""
     picks = f'<div class="cm-picks" role="radiogroup" aria-label="Period">{"".join(f"""<label><input type="radio" name="rs-map" value="{name}"{" checked" if name == TODAY else ""}>{name}</label>""" for name in (TODAY, *longer))}</div>' if longer else ""
     return (
@@ -195,9 +195,11 @@ def _closes(path, modified, tickers, zone):
     return table[days.isin(sorted(set(days))[-2:])]
 
 
-def day_of(rows, country, session):
+def day_of(rows, country, session, index=None, ended=False):
     """The newest day of which there are 15-minute prices: {day, same, times, steps, index, before}, or None.
-    A step is each company's change since the close before, in hundredths of a percent, in the order of rows. same is whether that is the day of rows."""
+    A step is each company's change since the close before, in hundredths of a percent, in the order of rows. same is whether that is the day of rows.
+    index is the newest (price, change) of the index. After the day has ended, the last step has the official closes: in India these are averages of the last
+    half hour, which the last 15-minute price can miss by enough to turn a fall into a rise."""
     path = data._file(price_bars.LOCAL_INTRADAY if country is countries.US else price_bars.of_country(price_bars.LOCAL_INTRADAY, country.folder))
     if not path or not len(rows):
         return None
@@ -217,6 +219,12 @@ def day_of(rows, country, session):
     before = before.reindex(today.columns)
     if last == session:
         before.update(rows["price"] / (1 + rows["change"]))  # the exact close before
+        if index:
+            before[country.index] = index[0] / (1 + index[1])
+        if ended:
+            today.loc[today.index[-1], rows.index] = rows["price"]
+            if index:
+                today.loc[today.index[-1], country.index] = index[0]
     changes = (today / before - 1).fillna(0)[list(rows.index)]
     prices = today[country.index]
     if prices.isna().any() or pd.isna(before[country.index]):
