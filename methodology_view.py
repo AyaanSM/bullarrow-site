@@ -152,7 +152,8 @@ def _draw_estimates():
         st.html('<div class="how-case">' + "".join(f'<div{f" class=all" if mine else ""}><span>{name}</span><i style="--w: {many}%"></i><b>{many}%</b></div>' for name, many, mine in sides) + "</div>"
                 + f'<p class="how-say">That is the result of {record["results"]:,} quarterly profits of 2025 and 2026. Analysts typically missed by {record["analysts"]:.0%}, and we missed by {record["ours"]:.0%}. '
                 f"Ours come only from official reports, by one fixed method.</p>"
-                "<p class=\"how-say\">This was a test on the past. Since December 27, 2026, we also save every new estimate with its date, before the result is known. Most yearly results come from February 2027 on, and we will show here how those did, good or bad.</p>")
+                "<p class=\"how-say\">This was a test on the past. Since December 27, 2026, we also save every new estimate with its date, before the result is known. Most yearly results come from February 2027 on, and we will show here how those did, good or bad. "
+                f'Economic reports and quarterly profits come sooner: <a href="markets?view=Calendar&part=How+Our+Estimates+Did" target="_self">see each estimate beside its result</a>.</p>')
 
 
 LIMITS = [

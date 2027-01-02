@@ -24,6 +24,7 @@ import movers_view
 import payouts_view
 import price_signals as signals
 import pulse_view as pulse
+import our_record_view
 import reports_view
 import research_view as research
 import results_week_view
@@ -228,6 +229,7 @@ VIEWS = {
     CALENDAR: View("calendar_month", {
         results_week_view.VIEW: calendar.draw_results,
         reports_view.VIEW: reports_view.draw,
+        our_record_view.VIEW: our_record_view.draw,
         payouts_view.VIEW: payouts_view.draw,
         listings_view.VIEW: listings_view.draw,
     }),

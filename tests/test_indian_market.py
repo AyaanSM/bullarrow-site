@@ -39,6 +39,7 @@ def test_the_tabs_are_those_of_the_usa():
     assert list(view.VIEWS) == list(markets_view.VIEWS)
     assert [one.icon for one in view.VIEWS.values()] == [one.icon for one in markets_view.VIEWS.values()]
     without = {
+        "How Our Estimates Did",  # of US reports and companies
         "Dividends and Splits",  # nobody gives the coming days of Indian dividends reliably
         "New Companies",  # needs the SEC's list
         "News",  # nobody collects headlines about Indian companies
