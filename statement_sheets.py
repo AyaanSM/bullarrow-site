@@ -21,6 +21,7 @@ ADDED = ("sales", "costOfSales", "research", "selling", "depreciation", "stockPa
 
 GROWING = ("sales", "operatingIncome", "netIncome", "eps")
 NEAR = 0.10  # operating profit is only worked out where it is this close to the profit before tax and interest
+ADDS_UP = 0.005  # of total assets: how far the sides of a balance sheet can be apart from rounding
 MATTERS = 0.05  # of a total: what is left of it means nothing where a part this large is missing
 
 
@@ -197,6 +198,12 @@ def balance(rows):
     b, bank = _Book(rows), is_bank(rows)
     assets, equity, current, owed_soon, others = b["assets"], b["equity"], b["currentAssets"], b["currentLiabilities"], b["minority"].fillna(0)
     owed = assets - equity - others
+    # Preferred and redeemable shares stand between the debts and the equity in many reports, and nobody has to be paid back for them
+    # like a lender. A stated total that leaves them out counts, if it holds the debts due soon and the two sides still add up.
+    told, room = b["liabilities"], ADDS_UP * assets
+    even = (told - owed).abs() <= room
+    told = told.where((told >= owed_soon.fillna(0) - room) & (told >= b["debt"].fillna(0) - room) & (told < owed - room))
+    between, owed = (owed - told).mask(even, 0), told.fillna(owed)
     cash, short = b["cash"], b["shortInvestments"]
     fixed = [b.line("Property and Equipment", "property", plain="buildings and machines"), b.line("Goodwill", "goodwill", about="Paid for other companies above the value of what they owned"), b.line("Intangible Assets", "intangibles", plain="patents and brands")]
     lasting = [b["property"], b["goodwill"], b["intangibles"], b["longInvestments"]]
@@ -217,10 +224,14 @@ def balance(rows):
             b.made("Long-Term Liabilities", owed - owed_soon, about="Everything due later"),
         ]
     owns.append(b.line("Total Assets", "assets", strong=True))
-    owes.append(b.made("Total Liabilities", owed, strong=True, about="Total assets less the equity below"))
+    total = b.made("Total Liabilities", owed, strong=True, about="Total assets less what belongs to owners")
+    owes.append(total._replace(calc=told.isna().tolist()))
+    owners = [b.line("Minority Interest", "minority", plain="other owners of its subsidiaries"), b.line("Shareholders' Equity", "equity", strong=True)]
+    if between.gt(0).any():
+        owners.insert(1, b.made("Preferred Shares and Others", between, plain="owners who come before shareholders", about="Preferred or redeemable shares, and owners of subsidiaries whose part isn't stated. Total assets less the other lines"))
     debt = b["debt"]
     more = [b.line("Total Debt", "debt", about="Included above. Without rented offices", plain="loans and bonds"), b.made("Net Cash", (cash + short.fillna(0) - debt).where(b.whole(assets, short)), plain="cash and investments less debt")] if not bank and not is_plain(rows) else []
-    groups = [Group("Assets", owns), Group("Liabilities", owes), Group("Equity", [b.line("Minority Interest", "minority", plain="other owners of its subsidiaries"), b.line("Shareholders' Equity", "equity", strong=True)])]
+    groups = [Group("Assets", owns), Group("Liabilities", owes), Group("Equity", owners)]
     if more:
         groups.append(Group("Debt", more))
     return groups
