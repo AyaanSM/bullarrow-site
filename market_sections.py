@@ -10,8 +10,6 @@ from typing import NamedTuple
 import streamlit as st
 
 import blocks
-import countries
-import country_choice
 import indian_markets
 import market_board
 import market_explorer
@@ -24,43 +22,31 @@ CHART_HEIGHT = 380
 
 
 class Section(NamedTuple):
-    title: str
-    about: str
-    tabs: dict
+    title: str  # of the sentence on top, where there is nothing better to say
+    groups: tuple  # of market_groups.py, all in one table
+    compared: tuple  # the first is what the chart opens with
     note: str = ""  # below the list
+    ranked: tuple = ()  # the groups whose best and weakest the sentence on top names
+    titles: dict = {}  # {a group: what it is called here}
 
 
-FUND_NOTE = "Measured with funds, payouts included. A fund of another country trades in US dollars, so a change in that country's money counts too."
+FUND_NOTE = "Measured with funds, payouts included."
+ABROAD = "A fund of another country trades in US dollars, so a change in that country's money counts too."
+COUNTRY_GROUPS = {"ct_americas": "wi_americas", "ct_europe": "wi_europe", "ct_asia": "wi_asia", "ct_africa": "wi_africa"}
+REGIONS = {"ct_americas": "Americas", "ct_europe": "Europe", "ct_asia": "Asia and Pacific", "ct_africa": "Middle East and Africa"}
 SECTIONS = {
-    "us": Section("US Stocks", "Indexes, sectors and kinds of stocks.", {
-        "indexes": Tab("Indexes", ("us",), ("^GSPC", "^DJI", "^NDX", "^RUT"), wide=True),
-        "sectors": Tab("Sectors", ("sectors",), ("XLK", "XLF", "XLV", "XLE")),
-        "factors": Tab("Kinds of Stocks", ("factors", "styles"), ("SPY", "MTUM", "QUAL", "VLUE")),
-    }, "Indexes leave out dividends. Sectors and kinds are measured with funds, payouts included. A kind that wins for a year often loses the next."),
-    "in": Section("Indian Stocks", "Indexes, sectors, and gold and the dollar in rupees.", {
-        "in_market": Tab("Indexes", ("in_indexes",), ("^NSEI", "^BSESN", "NIFTYMIDCAP150.NS", "^CRSLDX"), wide=True),
-        "in_sectors": Tab("Sectors", ("in_sectors",), ("^NSEBANK", "^CNXIT", "^CNXPHARMA", "^CNXAUTO")),
-        "in_money": Tab("Gold and the Dollar", ("in_others",), ("GOLDBEES.NS", "INR=X")),
-    }, "Indexes and sectors are the exchanges' own numbers, without dividends. Gold is one share of a fund that holds gold in India."),
-    "world": Section("World", "What an American earned by owning each country's stocks, in dollars, and below it the best-known index of each country in its own money.", {
-        "ct_americas": Tab("Americas", ("ct_americas", "wi_americas"), ("SPY", "EWC", "EWZ", "EWW")),
-        "ct_europe": Tab("Europe", ("ct_europe", "wi_europe"), ("EWU", "EWG", "EWQ", "EWI")),
-        "ct_asia": Tab("Asia and Pacific", ("ct_asia", "wi_asia"), ("EWJ", "INDA", "MCHI", "EWY")),
-        "ct_africa": Tab("Middle East and Africa", ("ct_africa", "wi_africa"), ("EIS", "KSA", "EZA")),
-    }, f"{FUND_NOTE} Indexes leave out dividends, except Germany's DAX, Brazil's Ibovespa and New Zealand's NZX 50."),
-    "bonds": Section("Company and Government Bonds", "What different loans returned, by how safe they are and how long they run.", {
-        "cb_grade": Tab("By How Safe", ("cb_grade",), ("QLTA", "LQD", "HYG", "BKLN")),
-        "cb_length": Tab("By How Long", ("cb_length",), ("VCSH", "VCIT", "VCLT", "SHYG")),
-        "gb_length": Tab("US Government", ("gb_length",), ("SHY", "IEF", "TLT", "TIP")),
-    }, "Measured with funds, interest included. A bond's price falls when interest rates rise, and most for long loans."),
-    "money": Section("Currencies and Commodities", "What raw materials cost, from oil to coffee, and what the dollar is worth in other money.", {
-        "cm_energy": Tab("Energy", ("cm_energy",), ("CL=F", "BZ=F", "NG=F", "RB=F")),
-        "cm_metals": Tab("Metals", ("cm_metals",), ("GC=F", "SI=F", "PL=F", "HG=F")),
-        "cm_farm": Tab("Farming", ("cm_farm",), ("ZC=F", "ZW=F", "KC=F", "SB=F")),
-        "fx_per_dollar": Tab("One Dollar Buys", ("fx_per_dollar",), ("INR=X", "CNY=X", "CAD=X", "MXN=X")),
-        "fx_dollars": Tab("Dollars for One", ("fx_dollars",), ("EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X")),
-        "fx_other": Tab("Dollar Index and Crypto", ("fx_other",), ("DX-Y.NYB",)),
-    }, "Raw materials show the nearest futures contract, and moving to the next one can cause a jump that nobody earned or lost. Under “One Dollar Buys”, a rise means that the dollar got stronger. Under “Dollars for One”, it means that the other money did."),
+    "main": Section("The Main Markets", ("main_us", "main_world", "main_other"), ("^GSPC", "^IXIC", "^DJI", "^RUT"), f"Indexes leave out dividends. {ABROAD} Oil and gold show the nearest futures contract."),
+    "in_main": Section("The Main Markets", ("main_in", "main_abroad", "main_rupees"), ("^NSEI", "^BSESN", "NIFTYMIDCAP150.NS", "^CRSLDX"), f"Indexes leave out dividends. Gold is one share of a fund that holds gold in India. {ABROAD}"),
+    "us": Section("US Stocks", ("us", "factors", "styles"), ("^GSPC", "^DJI", "^NDX", "^RUT"), "Indexes leave out dividends. Kinds, sizes and styles are measured with funds, payouts included. A kind that wins for a year often loses the next.", ("factors",), {"us": "Indexes"}),
+    "in": Section("Indian Stocks", ("in_indexes", "in_others"), ("^NSEI", "^BSESN", "NIFTYMIDCAP150.NS", "^CRSLDX"), "Indexes are the exchanges' own numbers, without dividends. Gold is one share of a fund that holds gold in India."),
+    "sectors": Section("Sectors", ("sectors",), ("XLK", "XLF", "XLV", "XLE"), FUND_NOTE, ("sectors",)),
+    "in_sectors": Section("Sectors", ("in_sectors",), ("^NSEBANK", "^CNXIT", "^CNXPHARMA", "^CNXAUTO"), "The exchanges' own numbers, without dividends. A company can be in more than one sector.", ("in_sectors",)),
+    "world": Section("World", (*COUNTRY_GROUPS, *COUNTRY_GROUPS.values()), ("SPY", "EWU", "EWJ", "MCHI"), f"Funds: payouts included. {ABROAD} Indexes leave out dividends, except Germany's DAX, Brazil's Ibovespa and New Zealand's NZX 50.",
+                     tuple(COUNTRY_GROUPS), {key: f"{name}: Funds, in Dollars" for key, name in REGIONS.items()} | {COUNTRY_GROUPS[key]: f"{name}: Best-Known Index, in Its Own Money" for key, name in REGIONS.items()}),
+    "bonds": Section("Bonds", ("yields", "gb_length", "cb_length", "cb_grade"), ("^TNX",), "Rates are what the US government pays a year, and their changes are in points. Bonds are measured with funds, interest included. A bond's price falls when interest rates rise, and most for long loans.",
+                     ("gb_length", "cb_length", "cb_grade"), {"yields": "US Interest Rates, Changes in Points", "gb_length": "Loans to the US Government, by Length", "cb_length": "Loans to Companies, by Length", "cb_grade": "Loans to Companies, by How Safe They Are"}),
+    "currencies": Section("Currencies", ("dollar", "fx_dollars", "fx_per_dollar"), ("DX-Y.NYB",), "Under “One Dollar Buys”, a rise means that the dollar got stronger. Under “Dollars for One”, it means that the other money did."),
+    "raw": Section("Gold, Oil and Crypto", ("cm_metals", "cm_energy", "cm_farm", "crypto"), ("GC=F", "CL=F", "HG=F"), "Raw materials show the nearest futures contract, and moving to the next one can cause a jump that nobody earned or lost.", ("cm_metals", "cm_energy", "cm_farm")),
 }
 
 
@@ -74,31 +60,28 @@ def best_and_weakest(changes):
     if len(changes) < 3:
         return ""
     best, weakest = max(changes, key=changes.get), min(changes, key=changes.get)
-    return f"Best in the past month: {best}, {changes[best]:+.1%}. Weakest: {weakest}, {changes[weakest]:+.1%}."
+    return f"Best in a Month: {best}, {changes[best]:+.1%}. Weakest: {weakest}, {changes[weakest]:+.1%}.".replace("-", "−")
 
 
 def summary(section):
-    """The first list of each tab. A second one shows the same countries in another way."""
-    names = {market.symbol: market.name for key, tab in section.tabs.items() if key not in ("indexes", "in_market", "in_money") for market in market_groups.markets(tab.groups[0])}
-    return best_and_weakest({name: (market_history.changes(symbol) or {}).get("month") for symbol, name in names.items()})
+    return best_and_weakest({market.name: (market_history.changes(market.symbol) or {}).get("month") for group in section.ranked for market in market_groups.markets(group)})
 
 
 def symbols_abroad():
     """Every market of the sections that India's page shows and that isn't Indian."""
-    listed = {market.symbol for key in ("world", "bonds", "money") for tab in SECTIONS[key].tabs.values() for group in tab.groups for market in market_groups.markets(group)}
+    listed = {market.symbol for key in ("in_main", "world", "bonds", "currencies", "raw") for group in SECTIONS[key].groups for market in market_groups.markets(group)}
     return (listed | {symbol for pair in DRIVERS.values() for symbol in (pair.first, pair.second)}) - set(indian_markets.NAMES)
 
 
-def draw_section(key, colors):
+def draw_section(key, colors, title="", about=""):
+    """title is a sentence about the day where the page has one, and else the best and the weakest."""
     section = SECTIONS[key]
-    if key == "world" and country_choice.current() is not countries.US:
-        section = section._replace(about=section.about.replace("What an American earned by owning each country's stocks, in dollars", "What each country's stocks earned, counted in US dollars"))
+    said = summary(section)
     with blocks.block(f"ms_{key}"):
-        # Money has no best or weakest: a rise is good for one side and bad for the other
-        draw_heading(section.title, f"{section.about} {summary(section) if key != 'money' else ''}".strip())
-        market_explorer.draw(f"ms_{key}", colors, CHART_HEIGHT, section.tabs, periods=True)
+        draw_heading(title or said or section.title, about or "Press a row for its chart. Each list is as of its newest prices.")
+        market_explorer.draw(f"ms_{key}", colors, CHART_HEIGHT, {key: Tab(section.title, section.groups, section.compared, section.titles)}, periods=True)
         if section.note:
-            st.caption(f"{section.note} 1 month, this year and 1 year run through the {'newest price for indexes and through the last close for the others' if key in ('us', 'in') else 'last close'}.")
+            st.caption(f"{section.note} From 1 month on, changes run through the last close. “From Its High” compares it with the highest price of a year.")
 
 
 # ---------------------------------------------------------------- what drives bonds

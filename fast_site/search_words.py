@@ -60,7 +60,7 @@ INDIA = {
     "watchlist": ("Watchlist for Indian stocks", "Follow Indian stocks and see what is new about them each time you come back."),
 }
 MARKETS = {  # by the last word of the address. The other views have a heading of their own
-    "Big Movers": ("Biggest stock gainers and losers today", "The stocks that rose and fell the most today, the most traded ones, and the news behind the moves."),
+    "Movers": ("Biggest stock gainers and losers today", "The stocks that rose and fell the most today, the most traded ones, and the news behind the moves."),
     "Gainers": ("Top stock gainers today", "The stocks that rose the most today, how unusual the move is for each, and how much was traded."),
     "Losers": ("Biggest stock losers today", "The stocks that fell the most today, how unusual the move is for each, and how much was traded."),
     "Most Traded": ("Most traded stocks today", "The stocks with the most money changing hands today, and how their prices moved."),
@@ -69,27 +69,28 @@ MARKETS = {  # by the last word of the address. The other views have a heading o
     "Yearly Lows": ("Stocks at 52-week lows", "The stocks that just fell to their lowest price in a year."),
     "Market Pulse": ("Market Pulse: new company warnings, insider purchases and mergers", "Which US companies gave the SEC a warning this week, how often such companies went bankrupt before, and where insiders bought the most."),
     "News": ("Stock market news today", "The newest headlines about the largest companies."),
-    "Calendar": ("Earnings calendar: which companies report next", "Which companies report their results next, and how far each stock usually moves afterwards."),
+    "Calendar": ("Stock market calendar: results and economic reports ahead", "Three weeks on one page: which companies report, when inflation and jobs come out, and what is expected of each."),
+    "Company Results": ("Earnings calendar: which companies report next", "Which companies report their results next, and how far each stock usually moves afterwards."),
     "Dividends and Splits": ("Dividend calendar: ex-dividend dates and stock splits", "Coming dividends with the last day to buy the stock and still get them, and coming stock splits."),
     "Economic Reports": ("Economic calendar: the reports that move stocks", "When the next jobs, inflation and other reports come out, and how much stocks usually move on those days."),
     "How Our Estimates Did": ("How BullArrow's estimates did, misses included", "Every estimate we saved before an economic report or a company's results, beside the real figure, whether it was close or not."),
     "New Companies": ("New stocks: companies that just joined the market", "Companies that just joined the stock market, and how they did since."),
     "What Moves What": ("What moves stocks: rates, oil, the dollar and more", "What stocks and sectors usually did in the days after a big move in oil, gold, interest rates or the dollar, and how often."),
-    "Research": ("Stock market research: what the index hides", "How many stocks really rose or fell behind the S&P 500, and where forecasts, insiders and top investors disagree about a sector."),
-    "US Stocks": ("US stock indexes, sectors and industries", "How the main US indexes, sectors and industries did over a day, a month and a year."),
+    "Prices": ("Stock indexes, gold, oil, bonds and currencies today", "Indexes, countries, rates, gold, oil and Bitcoin in one table, with how each did over a day, months and a year, and how far it is below its high."),
+    "US Stocks": ("US stock indexes and kinds of stocks", "How the main US indexes and kinds of stocks did over a day, months and a year, and what each returned a year over up to ten years."),
+    "Sectors": ("Stock market sectors today", "How each sector of the stock market did over a day, a month, three months and a year, with its chart."),
+    "Industries": ("Industry map: which industries rise and fall", "Every industry on one map, by price, sales growth, warnings and insider purchases."),
     "World": ("World stock markets today", "What an American earned in each country's stock market, over a day, a month and a year, next to each country's own index."),
     "Economies": ("World economies side by side", "Growth, inflation, unemployment and size of economies around the world, side by side."),
     "Market Health": ("Stock market health: how many stocks are rising", "How many stocks trade above their 200-day average, how many are at yearly highs and lows, and how that has changed."),
-    "Currencies, Gold and Oil": ("Currency, gold and oil prices", "Prices of the main currencies, gold, oil and other raw materials, with how they moved."),
+    "Currencies": ("Currency prices: the dollar against 20 others", "What the dollar is worth in other money today, and how that changed over a month and a year."),
+    "Gold, Oil and Crypto": ("Gold, oil and Bitcoin prices today", "Prices of metals, energy, farm goods and coins, with how each did over a day, months and a year."),
     "Rates and Bonds": ("US Treasury yields and interest rates today", "What the US government pays to borrow for months or for 30 years, and how that has changed."),
-    "Bond Returns": ("Bond returns by type", "What different kinds of bonds earned, from short government bonds to riskier company ones."),
-    "Rate Gaps": ("Yield curve: the gap between long and short rates", "How much more long loans pay than short ones, such as 10 years minus 2 years, now and over time."),
-    "Other Countries": ("World interest rates by country", "What governments around the world pay to borrow for ten years, and what banks pay overnight, next to inflation."),
-    "What Drives Bonds": ("What drives bond returns", "Did taking a certain risk in bonds pay off, such as lending for longer or to weaker companies? Two funds compared for each."),
 }
 
 INDIAN_MARKETS = {
-    "Research": ("Indian stock market research: what the index hides", "How many stocks really rose or fell behind the Nifty 50, and where forecasts, sales and prices disagree about a sector."),
+    "Prices": ("Nifty 50, Sensex, gold and the rupee: prices today", "Indian indexes, other countries, gold, oil and the dollar in one table, with how each did over a day, months and a year, and how far it is below its high."),
+    "Indian Stocks": ("Indian stock indexes: Nifty 50, Sensex and more", "How the main Indian indexes did over a day, months and a year, and what each returned a year over up to ten years."),
     "Market Pulse": ("Market Pulse India: best industries, bonus shares and dividends", "Which Indian industries rose and fell the most in a month, which companies gave bonus shares or split them, and which dividends new buyers just missed."),
 }
 

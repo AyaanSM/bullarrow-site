@@ -96,7 +96,7 @@ def test_the_next_open_skips_weekends_and_holidays(now, opens):
 def test_a_change_can_be_renewed_in_two_parts():
     page = view.market_html(_snapshot(), NOON)
     assert page.count('data-tick="^GSPC"') == 1 and page.count('data-move="^GSPC"') == 2
-    assert 'href="markets?part=US+Stocks#index=GSPC"' in page and set(view.OF_FUTURE) == set(fetch_market.FUTURES)
+    assert 'href="markets?view=Prices#index=GSPC"' in page and set(view.OF_FUTURE) == set(fetch_market.FUTURES)
     assert '<span class="down" data-move="^GSPC">−0.40%</span>' in page and "data-open" in page and page.count("data-line") == 1
 
 

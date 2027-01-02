@@ -15,7 +15,7 @@ import results_moves
 LARGE = {"us": 50e9, "in": 1e5 * countries.CRORE}  # companies whose results many wait for
 RECORD = "markets?view=Calendar&part=How+Our+Estimates+Did"  # our estimates beside their results
 REPORTS = "markets?view=Calendar&part=Economic+Reports"
-RESULTS = "markets?view=Calendar"
+RESULTS = "markets?view=Calendar&part=Company+Results"
 MOST_OUT = 3
 PROFIT, SALES = "Profit a Share", "Sales"
 NONE = pd.DataFrame()
@@ -53,6 +53,18 @@ def our_report(name, time):
     if ours is None:
         return ""
     return f"BullArrow estimate of {_made(ours)}: {_in_text(reports_view.figure(name, ours['estimate']))}, likely {range_of(name, ours['low'], ours['high'])}."
+
+
+def range_figures(name, time):
+    """The same as figures, for the picture on Home: {name: (value, in words)} with our estimate, its likely range and, where known, last month's figure."""
+    ours = estimates_view.before(name, time)
+    if ours is None or pd.isna(ours["low"]) or pd.isna(ours["high"]):
+        return None
+    write = lambda value: estimates_view.number(ours["report"], value, True) if "Jobs Added" in name else reports_view.figure(name, value).split(" ")[0]  # noqa: E731
+    found = {"made": _made(ours), **{key: (float(ours[key]), write(ours[key])) for key in ("estimate", "low", "high")}}
+    if pd.notna(ours.get("last")):
+        found["last"] = float(ours["last"]), write(ours["last"])
+    return found
 
 
 def _made(ours):
@@ -204,7 +216,7 @@ def ahead(snapshot, now, world, estimates, own=NONE):
         about = figures.get((first["name"], f"{pd.Timestamp(first['time']):%Y-%m-%d}"), {})
         expected, before = (reports_view.figure(first["name"], about.get(name)) for name in ("expected", "before"))
         said = LOOK_FOR.get(first["name"], "") or " ".join(filter(None, (expected and f"Expected {_in_text(expected)}.", before and f"Last time {_in_text(before)}.")))
-        lines.append({"what": first["name"], "said": said, "ours": our_report(first["name"], first["time"]) if country is countries.US else "", "when": countries.stamp(pd.Timestamp(first["time"]), country), "link": REPORTS})
+        lines.append({"what": first["name"], "said": said, "ours": our_report(first["name"], first["time"]) if country is countries.US else "", "range": range_figures(first["name"], first["time"]) if country is countries.US else None, "when": countries.stamp(pd.Timestamp(first["time"]), country), "link": REPORTS})
     table = due(market.stock_table(snapshot), now, country)
     if len(table):
         row = table.iloc[0]

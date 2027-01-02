@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 import blocks
@@ -27,7 +28,7 @@ PARAM, STRATEGIES = "strategy", "strategies"  # what an address calls one of the
 UNUSUAL_TAB, STRATEGIES_TAB = "Unusual Options", "Option Strategies"
 SPAN = (75, 125)  # the share prices a drawing covers
 TOOLS = Path(__file__).resolve().parent / "visitor_tools"
-SAVE, NEXT = None, None  # fast_site/build.py puts in what saves a file of figures and the code of the new page, and gives their addresses
+SAVE, NEXT = None, None  # fast_site/build.py puts in what saves a file of figures and the code of the page, and gives their addresses
 LESSONS = {"C": "long-call", "P": "long-put"}
 _part = st.components.v2.component("offherd_trades", isolate_styles=False, js=(TOOLS / "trades_start.js").read_text())
 SCALE = {"us": 1, "in": 10}  # the example's share costs $100, or ₹1,000
@@ -38,12 +39,12 @@ def open_strategy(key=None):
 
 
 def script():
-    """The new Unusual Options, visitor_tools/trades.js, which stands at ?new=1 until it takes the place of the older one."""
+    """The Unusual Options of the finished site, visitor_tools/trades.js. What option_activity_view.py draws stays on the Streamlit site."""
     return (TOOLS / "trades.js").read_text().replace('"/* trades.css */"', json.dumps((TOOLS / "trades.css").read_text()))
 
 
 def files():
-    """Every figure of the new page: {name: content}, with "days" holding one for each day, the newest first."""
+    """Every figure of the page: {name: content}, with "days" holding one for each day, the newest first."""
     sessions, names, known = option_activity_view._days()[0], option_activity_view._short_name, option_activity_view._known()
     closes = option_activity_view._closes(sorted({ticker for session in sessions.values() for ticker in session["shares"]}))
     payouts, results = option_activity_view._payouts(), option_activity_view._results()
@@ -52,15 +53,33 @@ def files():
         "closes": option_tool.closes_file(sessions.values(), closes), "later": option_tool.later_file(sessions.values(), names, known, closes)}
 
 
-def draw_new():
-    """What starts the new page, on the finished file of the plain address only."""
-    sessions = option_activity_view._days()[0]
-    if not SAVE or not sessions or st.query_params:
-        return
+def draw_finished():
+    """The finished page: what starts the tool, and the day's most unusual contracts for search engines, browsers without scripts and the day the tool doesn't load."""
     found, days = files(), data.load("prices").index
     _part(key="trades", data={
-        "next": NEXT(), "alone": True, "days": {day: SAVE(content) for day, content in found["days"].items()}, "closes": SAVE(found["closes"]), "later": SAVE(found["later"]),
+        "next": NEXT(), "days": {day: SAVE(content) for day, content in found["days"].items()}, "closes": SAVE(found["closes"]), "later": SAVE(found["later"]),
         "saved": int((days >= option_tool.FIRST).sum()), "needed": option_tool.NEEDED, "locked": members.has_outsiders(), "strategies": f"/options/view-{STRATEGIES}", "lessons": {kind: f"/options/{PARAM}-{key}" for kind, key in LESSONS.items()}})
+    # Every file of this page, the strategies too, gets these styles
+    st.html("<style>@media (scripting: enabled) {.block-container:not(.older) #page:has([data-part=offherd_trades]) > :not(:has([data-part=offherd_trades])) {visibility: hidden;}}</style>")
+    st.html(list_html(*next(iter(found["days"].items()))))
+
+
+def list_html(day, book, count=20):
+    """One contract of each of the stocks with the highest scores."""
+    when, lines, shown = lambda day: f"{pd.Timestamp(day):%b} {pd.Timestamp(day).day}, {pd.Timestamp(day).year}", "", set()
+    for row in sorted((dict(zip(book["fields"], row)) for row in book["rows"]), key=lambda row: -row["score"]):
+        share = book["shares"][row["ticker"]]
+        if share["f"] or row["ticker"] in shown or len(shown) == count:
+            continue
+        shown.add(row["ticker"])
+        name = html.escape(share["n"])
+        name = f'<a href="/stock/{html.escape(row["ticker"])}">{name}</a>' if share["k"] else name
+        lines += f'<tr><th>{name}</th><td>${row["strike"]:,g} {"Call" if row["kind"] == "C" else "Put"}</td><td>{when(row["ends"])}</td><td>{row["volume"]:,}</td><td>{row["score"]:.1f}</td></tr>'
+    return f"""<div class="op-list"><h2>The Most Unusual Options of {when(day)}</h2>
+<p>More of these contracts traded in one day than existed before. A call gains if the share rises, a put if it falls. Who bought and who sold isn't known.</p>
+<table><thead><tr><th>Company</th><th>Contract</th><th>Ends</th><th>Traded</th><th>Score of 10</th></tr></thead><tbody>{lines}</tbody></table>
+<p>Information only, not advice to trade.</p></div>
+<style>.op-list table {{width: 100%; border-collapse: collapse;}} .op-list :is(th, td) {{padding: .6rem .5rem .6rem 0; font-size: var(--small); text-align: left;}} .op-list td {{white-space: nowrap;}}</style>"""
 
 
 def _loss_color(c):
@@ -268,18 +287,21 @@ LEAD = f"{len(options.STRATEGIES)} ways to use options, by what you think a shar
 def draw_options(c):
     has_unusual = country_choice.has(UNUSUAL_TAB)
     strategies = not has_unusual or PARAM in st.query_params or st.query_params.get("view") == STRATEGIES
+    finished = SAVE and not strategies and option_activity_view._days()[0]
     draw_top_style(c)
     (draw_style if strategies else option_activity_view.draw_style)(c)
     with st.container(key="op_top"):
         data.page_title(STRATEGIES_TAB if strategies else UNUSUAL_TAB, LEAD if strategies else option_activity_view.ABOUT)
         if has_unusual:
             data.page_tabs(STRATEGIES_TAB if strategies else UNUSUAL_TAB, {UNUSUAL_TAB: ("Options", {}), STRATEGIES_TAB: ("Options", {"view": STRATEGIES})})
-        (draw_help if strategies else option_activity_view.draw_choices)()
+        if strategies or not finished:
+            (draw_help if strategies else option_activity_view.draw_choices)()
     if strategies:
         draw_list(c)
+    elif finished:
+        draw_finished()
     else:
         option_activity_view.draw_unusual_options()
-        draw_new()
     visitor_tools.draw_options_script()
 
 

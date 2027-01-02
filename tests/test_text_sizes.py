@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 STYLED = [path for folder in (".", "fast_site", "chart_tool", "search_box", "ticker_picker", "picture_reader", "home_page")
           for kind in ("*.py", "*.css") for path in sorted((ROOT / folder).glob(kind))]
-SIZES = "headline|opening|story|search-size|page-title|number|block-title|bar-text|text|table|small"
+SIZES = "headline|first-number|opening|story|search-size|page-title|number|block-title|bar-text|text|table|small"
 ICONS = r"Material Symbols|\.icon|mb-icon|md-dots|\.menu|[ \"]i \{"  # drawings, not words
 
 

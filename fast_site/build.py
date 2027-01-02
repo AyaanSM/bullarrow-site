@@ -37,6 +37,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OWN_RISKS = ROOT / ".cache" / "own-risks" / "own-risks.json.gz"  # private: the other repository makes it
+OWN_CHANGES = ROOT / ".cache" / "what-changed" / "what-changed.json.gz"  # private too
 sys.path[:0] = [str(HERE), str(ROOT)]
 
 import page_writer  # noqa: E402
@@ -54,6 +55,8 @@ import countries  # noqa: E402
 import country_choice  # noqa: E402
 import deals_view  # noqa: E402
 import dilution_view  # noqa: E402
+import home_findings  # noqa: E402
+import home_own_view  # noqa: E402
 import home_stories  # noqa: E402
 import investor_list  # noqa: E402
 import company_page  # noqa: E402
@@ -92,6 +95,7 @@ import page_look  # noqa: E402
 import pages  # noqa: E402
 import price_bars  # noqa: E402
 import own_risks_view  # noqa: E402
+import my_stocks_view  # noqa: E402
 import portfolio_store  # noqa: E402
 import privacy_view  # noqa: E402
 import pulse_view  # noqa: E402
@@ -110,6 +114,8 @@ import terms_view  # noqa: E402
 import today_view  # noqa: E402
 import what_next_view  # noqa: E402
 import tool_data  # noqa: E402
+import watchlist_view  # noqa: E402
+import top_investors_view  # noqa: E402
 import visits  # noqa: E402
 import visitor_tools  # noqa: E402
 import what_moves_view  # noqa: E402
@@ -183,7 +189,7 @@ company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json",
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
 growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
-options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for Unusual Options, visitor_tools/trades.js
 options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
 basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer.as_json(found))  # for visitor_tools/strategies.js
 basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
@@ -193,6 +199,9 @@ risk_tool_view.SAVE = lambda found: named_by_content("risks.json", page_writer.a
 risk_tool_view.KNOWN = lambda found: named_by_content("known.json", page_writer.as_json(found))
 risk_tool_view.NEXT = lambda: named_by_content("risks.js", risk_tool_view.script())
 risk_tool_view.STYLED = with_pairs
+top_investors_view.SAVE = lambda name, found: named_by_content(name, page_writer.as_json(found))  # for visitor_tools/top_investors.js
+top_investors_view.NEXT = lambda: named_by_content("top_investors.js", top_investors_view.script())
+smart_money_view.FINISHED = top_investors_view.draw_page
 
 
 def save_new_shares():
@@ -205,6 +214,23 @@ def save_new_shares():
 
 
 dilution_view.SAVE = save_new_shares
+
+
+def free_examples():
+    """The stocks whose changes anyone may see: those of the example portfolio and of the example of an empty Watchlist."""
+    return [*(lot["ticker"] for lot in portfolio_store.example()[0]), *tool_data.scan_table()["marketCap"].nlargest(watchlist_view.QUICK).index]
+
+
+def save_own_changes():
+    """What changed at each company, in drawers that only own_changes.js here opens. Without the private file both pages stay as they were."""
+    made = json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))
+    drawers = {number: {} for number in range(dilution_view.DRAWERS)}
+    for ticker, entry in made["stocks"].items():
+        drawers[dilution_view.drawer(ticker)][ticker] = entry
+    save("ownchanges/about.json", page_writer.as_json({"made": made["made"], "since": made["since"], "examples": free_examples()}))
+    for number, entries in drawers.items():
+        save(f"ownchanges/{number}.json", page_writer.as_json(entries))
+    print(f"What changed at companies: {len(made['stocks']):,}", flush=True)
 
 
 def save_own_risks():
@@ -340,7 +366,7 @@ WHO = """<script type="application/ld+json">{{"@context": "https://schema.org", 
 def framed(name, body, styles, title, about, scripts="", listed=True, picture=""):
     """A whole file around what stands on the screen. name is where it is saved, without .html. picture is the address of what chats show beside a link to it, for a page with one of its own."""
     title, about = html.escape(title, quote=True), html.escape(about, quote=True)
-    if "data-send" in body or name == "portfolio":  # which marks what is new, too
+    if "data-send" in body or name in ("index", "portfolio"):  # which mark what is new, too
         scripts = f'<script src="{ASSETS["parts"]["code"]["tools"]}" defer></script>{scripts}'
     if "data-story=" in body:
         scripts += f'<script src="{ASSETS["parts"]["code"]["story"]}" defer></script>'
@@ -396,10 +422,12 @@ def changing(name, shown, styles, start):
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth", "what-happens-next") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
-    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
-        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "options":  # only the strategies have files. All else is for visitor_tools/trades.js
+        waits = f"if (!params.has('view') && !params.has('strategy')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "strategies":  # and so does the tool there
         waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "top-investors" and Site.country is countries.US and top_investors_view.is_ready():
+        waits = f"if (params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -419,7 +447,7 @@ if (!location.search && (document.documentElement.dataset.account || {page_write
     code = [ASSETS["parts"]["page"], *([ASSETS["parts"]["code"]["chart"]] if path == "charts" else [])]
     hidden = "".join(f'<link rel="modulepreload" href="{address}">' for address in code) + (f'<link rel="preload" href="{ASSETS["parts"]["shared"]}" as="fetch" crossorigin>' if path == "charts" else "") + hidden
     # What is new on the Watchlist and which strategies a visitor follows are filled in by the browser
-    if scripts := {"watchlist": ("tools", "look", "watch", "follow"), "portfolio": ("since", "own_risks"), "strategies": ("follow", "baskets", "growth"), "backtest": ("growth",), "top-investors": ("theirs", "investors", "held"), "markets": ("moves", "day"), "options": ("options",), "takeovers": ("offers",), "boss-pay": ("bosses",), "funds": ("funds",)}.get(path):
+    if scripts := {"watchlist": ("tools", "look", "watch", "follow", "my_stocks"), "portfolio": ("since", "own_risks", "my_stocks"), "strategies": ("follow", "baskets", "growth"), "backtest": ("growth",), "top-investors": ("theirs", "investors", "held"), "markets": ("moves", "day"), "options": ("options",), "takeovers": ("offers",), "boss-pay": ("bosses",), "funds": ("funds",)}.get(path):
         hidden += "".join(f'<script src="{ASSETS["parts"]["code"][name]}" defer></script>' for name in scripts)
     if path in ("watchlist", "portfolio") and Site.accounts and Site.country is countries.US:
         hidden += f'<script type="module">import {{ offer }} from "{ASSETS["parts"]["emails"]}"; offer(document.querySelector("#page"));</script>'
@@ -641,12 +669,13 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies", "risks")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies", "risks", "top_investors")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
     code["since"] = named_by_content("since.js", visitor_tools.SINCE)
     code["own_risks"] = named_by_content("own_risks.js", visitor_tools.OWN_RISKS)
+    code["my_stocks"] = named_by_content("my_stocks.js", visitor_tools.MY_STOCKS)
     code["follow"] = named_by_content("follow.js", visitor_tools.FOLLOW)
     code["baskets"] = named_by_content("baskets.js", visitor_tools.BASKETS)
     code["growth"] = named_by_content("growth.js", visitor_tools.GROWTH)
@@ -695,10 +724,15 @@ def save_moves():
 
 
 def save_moved_pages():
-    """The files of the tab that was called Prices until December 2026, which search engines and bookmarks still know. They lead to the same part of the Overview."""
-    for now in ["markets", *(place for place in writing.PLACES.values() if place.startswith("markets/part-"))]:
-        old, to = now.replace("markets", "markets/view-prices", 1), f"{Site.base}/{now}"
-        save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
+    """Small files at the addresses that parts of Markets had before, which search engines and bookmarks still know. They lead to where the part is now."""
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    first = lambda asked: {name: value for name, value in asked.items() if (name, value) != ("view", markets_view.FIRST)}
+    for asked, now in markets_view.other_addresses(views):
+        old, to = writing.place("markets", asked), f"{Site.base}/{writing.place('markets', first(now))}"
+        if Site.country is countries.US and markets_view.market_screen.HEALTH in asked.values():
+            to = f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}"
+        if old != "markets" and not (Site.out / f"{old}.html").exists():
+            save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
 
 
 def build_firms(workers):
@@ -721,6 +755,10 @@ def build_pages(workers, search, only, with_firms=True):
         their_moves_view.SOURCE = named_by_content("theirs.json", page_writer.as_json({ticker: with_addresses(with_pairs(row)) for ticker, row in their_moves_view.all_rows().items()}))
     if "/markets" in first:
         save_moves()
+    if "/top-investors" in first and Site.country is countries.US:
+        started = time.time()
+        top_investors_view.save_all(workers)
+        print(f"Their figures took {time.time() - started:.0f} s", flush=True)
     for link in first:  # fills the caches, which the workers then share and which the browser gets as well
         visits.open(link[1:])
     pages.ONLY = only
@@ -733,7 +771,9 @@ def build_pages(workers, search, only, with_firms=True):
     inside = [f"/funds?fund={ticker}" for ticker in tool_data.fund_names()] if "/funds" in first else []  # only the search leads to these
     markets = [f"/market?{market_names.PARAM}={said}" for said in market_names.slugs(Site.country).values()] if "/market" in first else []
     told = stories_view.addresses() if "/stories" in first else []  # its first page leads to the newest ones only
-    made.find([*first, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    behind = [f"/markets?{urlencode({'view': name, 'part': part})}" for name, view in views.items() if view.quiet for part in list(view.parts)[1:]] if "/markets" in first else []  # these have no button
+    made.find([*first, *behind, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
     ASSETS["parts"]["search"] = named_by_content("search.json", page_writer.as_json({**search, "built": sorted(Site.stocks), "markets": market_names.slugs(Site.country), "places": sorted(writing.PLACES.values())}))
     files, charts = browser_python.collect(made.figures)
     folder = f"python/{writing.short_hash(''.join(hashlib.md5(name.encode() + files[name]).hexdigest() for name in sorted(files)))}/"
@@ -808,6 +848,8 @@ def set_host(host, accounts):
     Site.follows, Site.accounts, privacy_view.HOST = host == "cloudflare", accounts, host
     browser_store.IN_ACCOUNTS = accounts
     own_risks_view.IS_ON = accounts and OWN_RISKS.exists()
+    my_stocks_view.IS_ON = accounts and OWN_CHANGES.exists()
+    home_own_view.EXAMPLE = None
     members.IN_FILES = accounts and LOCK_PAGES
     table_files.KEEP = (lambda ticker, files: writing.save(f"tables/{writing.file_name(ticker)}.bin", table_files.pack(files))) if members.IN_FILES else None
     page_writer.st.secrets = {"accounts": {"contact": os.environ.get("CONTACT", "")}}
@@ -936,6 +978,8 @@ def build(asked, started):
     Site.symbols = frozenset((known - listed) | Site.stocks)
     search = build_assets(sorted(Site.symbols))
     build_pages(asked.workers, search, [name for name in asked.pages.split(",") if name], with_firms=asked.part == "all")
+    if my_stocks_view.IS_ON and Site.country is countries.US:
+        home_own_view.EXAMPLE = home_own_view.example_of(json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))["stocks"], free_examples())  # live.py draws Home too, without this private file: it has the example from live.json
     build_home()
     build_changes()
     build_due()
@@ -952,7 +996,7 @@ def build(asked, started):
     companies = tool_data.scan_table()["company"]
     logos.save_all({ticker: companies[ticker] for ticker in stocks}, lambda name, data: save(name, data, shared=True))
     save("live.json", page_writer.as_json({
-        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "my_stocks": my_stocks_view.IS_ON, **({"home_findings": home_findings.drawn, "home_own": home_own_view.EXAMPLE} if Site.country is countries.US else {}), "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
     build_account()
     build_invitations()
@@ -990,6 +1034,8 @@ def build(asked, started):
     if Site.country is countries.US:  # its name until January 1, 2027
         if own_risks_view.IS_ON:
             save_own_risks()
+        if my_stocks_view.IS_ON:
+            save_own_changes()
         save("markets/part-market-health.html", MOVED.replace("{to}", f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}").replace("{usual}", "").replace("(location.search || \"\")", '""'))  # a part of Markets until January 2, 2027
         save("new-share-risk.html", MOVED.replace("{to}", f"{Site.base}/share-dilution-risk").replace("{usual}", ""))
     if Site.country.filings:  # pages of their own until December 30, 2026. What else a link brings, such as utm_source, follows the row

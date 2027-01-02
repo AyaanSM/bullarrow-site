@@ -164,8 +164,8 @@ def open_windows():
         _change_book()
 
 
-def draw_head(stocks, names, quotes, lots, sales, example):
-    """The name and the buttons. Returns the place of the one-page report, which only the USA has."""
+def draw_head(stocks, names, quotes, lots, sales, example, adds=False):
+    """The name and the buttons. With adds, Add a Stock and the report stand beside the menu, and Edit is in it. Returns the place of the one-page report, which only the USA has."""
     together, reported = not example and store.chosen() == book.ALL, country_choice.current() is countries.US and len(lots) > 0
     report = None
     with st.container(key="portfolio_head", horizontal=True, vertical_alignment="center"):
@@ -176,6 +176,8 @@ def draw_head(stocks, names, quotes, lots, sales, example):
                 draw_books(stocks, quotes)
         if example:
             return None
+        if adds:
+            return _draw_buttons(names, quotes, lots, sales, together, reported)
         if not together and st.button("Edit", icon=":material/edit:", key="portfolio_edit", help="Add, change or remove holdings"):
             editor.start(None)
             st.rerun()
@@ -191,6 +193,27 @@ def draw_head(stocks, names, quotes, lots, sales, example):
             )
     if together:
         st.caption("To change something, open one of your portfolios from the name above.")
+    return report
+
+
+def _draw_buttons(names, quotes, lots, sales, together, reported):
+    """More, One-Page Report and Add a Stock. Returns the place of the report."""
+    with st.popover("More", key="portfolio_more"), st.container(key="portfolio_more_list"):
+        if not together and st.button("Edit Holdings", key="portfolio_edit", width="stretch"):
+            editor.start(None)
+            st.rerun()
+        if not together and st.button("Import", key="portfolio_upload_page", width="stretch", help=editor.IMPORT_HELP):
+            st.session_state["portfolio_open_upload"] = True
+            st.rerun()
+        st.download_button(
+            "Download", book.write_csv(lots, names, quotes["price"].to_dict(), sales), "my-portfolio.csv", "text/csv", key="portfolio_download",
+            on_click="ignore", width="stretch", help="Everything here as a CSV file. Import it on another device to open the same portfolio there.",
+        )
+        if together:
+            st.caption("To change something, open one of your portfolios from its name.")
+    report = st.container(key="portfolio_report_place", width="content") if reported else None
+    if not together:
+        st.button("Add a Stock", key="portfolio_add", on_click=editor.start)
     return report
 
 

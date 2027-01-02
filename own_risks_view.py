@@ -27,6 +27,7 @@ def draw_style(c, down):
     st.html(f"""<style>
 .st-key-block_risk_line:not(:has(.mr-line.on)) {{display: none;}}
 .st-key-block_risk_line:has(.mr-line.r) {{border-left: 4px solid {down};}} .st-key-block_risk_line:has(.mr-line.a) {{border-left: 4px solid {bar};}} .st-key-block_risk_line:has(.mr-line.on) {{padding-block: .7rem;}}
+.st-key-risk_line_kept {{position: absolute; width: 0; height: 0; overflow: hidden;}}
 .mr-line {{display: none; justify-content: space-between; align-items: center; gap: .4rem 1.6rem; font-size: var(--text); line-height: 1.45;}} .mr-line.on {{display: flex;}} .mr-line b {{display: block; font-weight: 600;}} .mr-line small {{font-size: var(--table); color: {c["muted"]};}}
 .mr-line button, .mr-open a, .mr-none button {{font: inherit; font-weight: 600; color: {c["ink"]}; background: none; border: 0; padding: .6rem 0; cursor: pointer; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: {c["edge"]};}}
 .mr-say {{display: block; position: relative; z-index: 1; font: inherit; font-size: var(--small); line-height: 1.35; color: {c["muted"]}; background: none; border: 0; margin: 0; padding: .2rem 0 .3rem; text-align: left; white-space: normal; cursor: pointer; max-width: 15rem;}} .mr-say:hover {{color: {c["ink"]}; text-decoration: underline; text-underline-offset: .2em;}}
@@ -56,13 +57,13 @@ def _own(lots_of, names, say):
     return [[ticker, say(names.get(ticker, ""), ticker), round(float(value)), round(float(value) / whole, 4)] for ticker, value in lots_of["value"].dropna().sort_values(ascending=False).items()]
 
 
-def draw_line(table, names, custom, say, c, down, example=False):
+def draw_line(table, names, custom, say, c, down, example=False, shown=True):
     """The line on top, and what the browser needs to ask for. Comes before the views, as all of them use it."""
     if table.empty:
         return
     about = {"own": [row for row in _own(table, names, say) if row[0] not in custom], "count": len(table), "example": example}
     draw_style(c, down)
-    with blocks.block("risk_line"):
+    with blocks.block("risk_line") if shown else st.container(key="risk_line_kept"):
         st.html(f'<div class="mr-line" aria-live="polite" data-own="{html.escape(json.dumps(about, separators=(",", ":"), ensure_ascii=False), quote=True)}"></div>')
     visitor_tools.draw_own_risks_script()
 

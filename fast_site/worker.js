@@ -13,6 +13,7 @@ import { copyPeople } from "./copies.js";
 import { dataDoor } from "./data_door.js";
 import { decisions, isPost, links } from "./desk.js";
 import { dilution } from "./dilution.js";
+import { ownChanges } from "./own_changes.js";
 import { newAccounts } from "./new_accounts.js";
 import { ownRisks } from "./own_risks.js";
 import { feed, newest, pricesOf, quick } from "./newest.js";
@@ -82,6 +83,7 @@ const HAS_PRICES = /^(\/in)?\/(prices|closes)\/./, HAS_FIGURES = /^(\/in)?\/file
 const tooMany = async (request, env, delta = 1) => env.PRICES && !(await env.PRICES.limit({ key: request.headers.get("cf-connecting-ip") ?? "", delta })).success;
 const tooManyFigures = async (request, env) => env.FIGURES && !(await env.FIGURES.limit({ key: request.headers.get("cf-connecting-ip") ?? "" })).success; // a comparison needs six at most
 const tooManyRatings = async (request, env) => env.RATINGS && !(await env.RATINGS.limit({ key: request.headers.get("cf-connecting-ip") ?? "" })).success; // every filter and every page of the list is one
+const tooManyChanges = async (request, env) => env.CHANGES && !(await env.CHANGES.limit({ key: request.headers.get("cf-connecting-ip") ?? "" })).success; // for visitors without an account, whose lists are short
 const slower = () => new Response("Too many figures at once. Try again in a minute.", { status: 429, headers: { "cache-control": "no-store", "retry-after": "60" } });
 
 // A year of closes of the companies that a page in the browser asks for, in one answer instead of one for each. own_prices.py reads it
@@ -152,6 +154,8 @@ export default {
         if (rated) return rated;
         const risks = await ownRisks(request, env, url, tooManyRatings);
         if (risks) return risks;
+        const changed = await ownChanges(request, env, url, tooManyRatings, tooManyChanges);
+        if (changed) return changed;
         const table = await tables(request, env, url);
         if (table) return table;
         if (request.method === "GET" || request.method === "HEAD") {

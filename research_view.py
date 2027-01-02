@@ -507,7 +507,19 @@ def signal_keys(rows, country):
     return [key for key in keys if ("buying" if key == "insiders" else key) in rows]
 
 
-def sectors_html(found, table, core, country):
+ON_PHONE = ("price", "raised")  # signals that have a column there. The others stand below a pressed sector
+
+
+def day_cell(change):
+    """What the middle stock of a sector did in the newest session."""
+    if pd.isna(change):
+        return "<td><i>–</i></td>"
+    way = "" if abs(change) < .0005 else " class=rs-up" if change > 0 else " class=rs-down"
+    return f"<td><i{way}>{percent(change, 1)}</i></td>"
+
+
+def sectors_html(found, table, core, country, day=None):
+    """A row for each sector, and below or beside the pressed one the companies behind its signals. day is what each sector's middle stock did in the newest session."""
     rows, score = found["rows"], engine.scores(found["rows"])
     keys = signal_keys(rows, country)
     score = score.reindex(columns=[key for key in keys if key in score])
@@ -516,13 +528,15 @@ def sectors_html(found, table, core, country):
     quarter = quarter_name(found["moves"]) if "invested" in keys else ""
     short = lambda name: html.escape(SHORT.get(name, name))
     spelled = {3: "Three", 4: "Four", 5: "Five", 6: "Six"}[len(keys)]
+    wide = lambda key: "" if key in ON_PHONE else " class=rs-wide-only"
 
-    head = "".join(f'<th scope="col">{SIGNALS[key][0]}<small>{SIGNALS[key][1].format(quarter=quarter)}</small></th>' for key in keys)
-    body, panels, lists = "", "", ""
+    head = "" if day is None else '<th scope="col">Day<small>middle stock</small></th>'
+    head += "".join(f'<th scope="col"{wide(key)}>{SIGNALS[key][0]}<small>{SIGNALS[key][1].format(quarter=quarter)}</small></th>' for key in keys)
+    body = ""
     for number, (name, row) in enumerate(rows.iterrows()):
         value = lambda key: row["buying"] if key == "insiders" else row[key]
-        cells = "".join(f"<td><i{tint(key, value(key), score.at[name, key] if key in score else None)}>{signal_text(key, row, country)}</i></td>" for key in keys)
-        body += f'<tr><th scope="row">{radio("sector", name, name == start, short(name), f""" id="rs-at-{number}" """)}</th>{cells}</tr>'
+        cells = "" if day is None else day_cell(day.get(name))
+        cells += "".join(f"<td{wide(key)}><i{tint(key, value(key), score.at[name, key] if key in score else None)}>{signal_text(key, row, country)}</i></td>" for key in keys)
         items = ""
         for key in sorted(keys, key=lambda key: -abs(score.at[name, key]) if key in score and pd.notna(score.at[name, key]) else 1):
             if pd.isna(value(key)):
@@ -531,41 +545,18 @@ def sectors_html(found, table, core, country):
         title = sector_title(name, row, score.loc[name], country)
         said = [(SIGNALS[key][0], signal_words(key, row, country, quarter)) for key in sorted(score.columns, key=lambda key: -abs(score.at[name, key]) if pd.notna(score.at[name, key]) else 0)][:4]
         shared = share("investor", f"{SHORT.get(name, name)} Stocks", title, {"type": "list", "rows": said})
-        panels += f'<aside class="rs-panel rs-sector-{number}">{shared}<p class="rs-over">{short(name)}</p><h2>{title}</h2><ul>{items}</ul></aside>'
-    for number, key in enumerate(keys):
-        ranked = rows.assign(rank=score[key] if key in score and key not in ("warn", "invested") else rows["buying"] if key == "insiders" else rows[key], place=range(len(rows)))
-        if key == "insiders":
-            ranked["rank"] = rows["buying"] / rows["selling"].clip(lower=1)
-        ranked = ranked.sort_values("rank", ascending=False, na_position="last")
-        measure = {"price": rows["price"], "raised": rows["raised"] - .5, "sales": rows["sales"], "above": rows["above"] - .5, "invested": rows.get("invested")}.get(key)
-        lines = ""
-        for name, row in ranked.iterrows():
-            place = int(row["place"])  # iterrows makes every number a decimal one
-            text = signal_text(key, row, country)
-            if measure is not None:  # to the left of the middle for a bad sign
-                length, side = (0 if pd.isna(measure[name]) else abs(measure[name]) / (measure.abs().max() or 1) / 2), "rs-g" if measure[name] >= 0 else "rs-r"
-                bar = f'<i class="rs-both"><u class="{side}" style="--w: {length:.3f}"></u></i>'
-            elif key == "insiders":
-                bar = ""
-            else:
-                length = 0 if pd.isna(row[key]) else row[key] / (rows[key].max() or 1)
-                bar = f'<i class="rs-one"><u class="rs-{"a" if key == "warn" else "n"}" style="--w: {length:.3f}"></u></i>'
-            lines += f'<label for="rs-in-{place}" class="rs-line-{place}{"" if bar else " rs-plain"}"><span>{short(name)}</span>{bar}<b>{text}</b></label>'
-        lists += f'<div class="rs-list rs-signal-{number}"><p>{SIGNALS[key][2].format(quarter=quarter)}</p>{lines}</div>'
-    chips = "".join(radio("signal", key, key == "raised", SIGNALS[key][0]) for key in keys)
-    # A label of a list needs the radio button's name to press it
-    for number in range(len(rows)):
-        body = body.replace(f' id="rs-at-{number}" ><input ', f'><input id="rs-in-{number}" ')
-    marks = "".join(f'.rs-sectors:has([name="rs-sector"][value="{name}"]:checked) .rs-line-{number} {{background: var(--rs-soft); font-weight: 600;}}' for number, name in enumerate(rows.index))
+        body += (
+            f'<tr><th scope="row">{radio("sector", name, name == start, short(name))}</th>{cells}</tr>'
+            f'<tr class="rs-under rs-sector-{number}"><td colspan="{len(keys) + (day is not None) + 1}"><aside class="rs-panel">{shared}<p class="rs-over">{short(name)}</p><h2>{title}</h2><ul>{items}</ul></aside></td></tr>')
+    marks = "".join(f'<span class="rs-{kind}">{text}</span>' for kind, text in (("g", "Better than most sectors"), ("r", "Worse than most"), ("a", "More warnings than most")))
     notes = {
-        "us": "Insiders are counted by company. They sell for many reasons, so only buying is colored. Unusual option trades can bet either way. Investors report up to 45 days after the end of a quarter. Warnings leave out companies that only sold new shares.",
-        "in": "Prices are updated every trading day, and forecasts, sales and warnings every week. Banks and insurers aren't checked for warnings.",
+        "us": "The further a number is from that of the other sectors, the stronger its color. Insiders are counted by company. They sell for many reasons, so only buying is colored. Unusual option trades can bet either way. Investors report up to 45 days after the end of a quarter. Warnings leave out companies that only sold new shares.",
+        "in": "The further a number is from that of the other sectors, the stronger its color. Forecasts, sales and warnings are updated every week. Banks and insurers aren't checked for warnings.",
     }
     return (
-        f'<style>{shows("sectors", "sector", rows.index, "block")}@media (max-width: 760px) {{{shows("sectors", "signal", keys, "block")}}}{marks}</style><section class="rs-sectors" id="sectors"><div class="rs-table">'
-        f'<h2>{spelled} Signals for Every Sector</h2><p class="rs-lead">Look for rows where the colors disagree, and pick a sector to see the companies behind it.</p>'
-        f'<div class="rs-chips" role="radiogroup" aria-label="Signal">{chips}</div>{lists}'
-        f'<table><thead><tr><th scope="col">Sector</th>{head}</tr></thead><tbody>{body}</tbody></table><p class="rs-note">{notes[country.code]}</p></div>{panels}</section>'
+        f'<style>{shows("sectors", "sector", rows.index, "table-row")}</style><section class="rs-sectors" id="sectors"><div class="rs-table">'
+        f'<h2>{spelled} Signals for Every Sector</h2><p class="rs-lead">Look for rows where the colors disagree. Press a sector to see the companies behind it.</p><p class="rs-marks">{marks}</p>'
+        f'<table><thead><tr><th scope="col">Sector</th>{head}</tr></thead><tbody>{body}</tbody></table><p class="rs-note">{notes[country.code]}</p></div></section>'
     )
 
 
@@ -772,7 +763,10 @@ def draw_styles(colors):
     .rs-morning li {{display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: .1rem 1.2rem; padding: .55rem 0 !important; border-top: 1px solid {colors['line']}; font-size: var(--text);}}
     .rs-morning li b {{font-weight: 600;}} .rs-morning small {{font-size: var(--small); color: {colors['muted']}; font-weight: 400; letter-spacing: 0; white-space: nowrap; margin-left: .3rem;}} .rs-morning li a {{font-weight: 500; text-decoration: underline; text-underline-offset: 3px;}}
 
-    .rs-sectors {{{card} display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; overflow: hidden;}}
+    .rs-sectors {{{card} position: relative; overflow: hidden; padding-right: 20.5rem; min-height: 38rem;}}
+    .rs-marks {{display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; font-size: var(--small); color: {colors['muted']}; margin-bottom: .6rem !important;}} .rs-marks span::before {{content: ""; display: inline-block; width: .85rem; height: .85rem; border-radius: 4px; margin-right: .4rem; vertical-align: -.1rem;}}
+    .rs-marks .rs-g::before {{background: color-mix(in srgb, {colors['up']} 30%, transparent);}} .rs-marks .rs-r::before {{background: color-mix(in srgb, {red} 30%, transparent);}} .rs-marks .rs-a::before {{background: color-mix(in srgb, {amber} 45%, transparent);}}
+    .rs-under {{display: none;}} .st-key-research .rs-under > td {{position: absolute; inset: 0 0 0 auto; width: 20.5rem; text-align: left; white-space: normal; overflow-y: auto; border-left: 1px solid {colors['line']};}}
     .rs-table {{padding: 1.1rem 1.2rem; min-width: 0;}}
     .rs-lead {{color: {colors['muted']}; font-size: var(--text); margin: .15rem 0 .6rem !important;}}
     .rs-table .rs-note {{margin-top: .6rem !important;}}
@@ -792,13 +786,12 @@ def draw_styles(colors):
     td > .rs-g {{background: color-mix(in srgb, {colors['up']} calc(var(--v) * 48% - 14%), transparent);}}
     td > .rs-r {{background: color-mix(in srgb, {red} calc(var(--v) * 48% - 14%), transparent);}}
     td > .rs-a {{background: color-mix(in srgb, {amber} calc(var(--v) * 66% - 16%), transparent);}}
-    .rs-panel {{display: none; border-left: 1px solid {colors['line']}; padding: 1.1rem 1.2rem;}}
+    .rs-panel {{padding: 1.1rem 1.2rem;}} td > i.rs-up {{color: {colors['up']};}} td > i.rs-down {{color: {red};}}
       .rs-panel h2 {{margin: .5rem 0 .9rem !important;}}
     .rs-panel li {{display: grid; grid-template-columns: 1fr auto; gap: 0 .8rem; padding: .5rem 0 .55rem !important; border-top: 1px solid {colors['line']}; font-size: var(--table);}}
     .st-key-research .rs-panel .rs-g strong {{color: {colors['up']};}} .st-key-research .rs-panel .rs-r strong {{color: {red};}} .st-key-research .rs-panel .rs-a strong {{color: {colors['watch']};}}
     .rs-panel li b {{font-weight: 500;}} .st-key-research .rs-panel strong {{font-weight: 600;}}
     .rs-panel li p {{grid-column: 1 / -1; color: {colors['muted']}; font-size: var(--small); line-height: 1.4;}}
-    .rs-chips, .rs-list {{display: none;}}
     :is(.rs-panel, .rs-card) .share-it {{position: absolute; top: .8rem; right: .9rem;}} .rs-panel, .rs-card {{position: relative;}}
 
     .rs-cards {{display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .75rem;}}
@@ -824,9 +817,9 @@ def draw_styles(colors):
     .rs-moves b {{font-weight: 500;}} .st-key-research .rs-moves strong {{font-weight: 600;}}
     .rs-moves li p {{grid-column: 1 / -1; font-size: var(--small); color: {colors['muted']}; line-height: 1.4;}} .rs-moves li p a {{color: {colors['ink']};}} .rs-moves small {{font-size: inherit;}}
 
-    @media (max-width: 1080px) {{
-      .rs-surface, .rs-sectors {{grid-template-columns: minmax(0, 1fr);}}
-      .rs-panel {{border-left: 0; border-top: 1px solid {colors['line']};}}
+    @media (max-width: 1270px) {{
+      .rs-surface {{grid-template-columns: minmax(0, 1fr);}}
+      .rs-sectors {{padding-right: 0; min-height: 0;}} .st-key-research .rs-under > td {{position: static; width: auto; border: 0; overflow: visible;}} .rs-panel {{background: {colors['panel']}; border-radius: 10px; margin: .2rem 0 .5rem;}}
     }}
     @media (max-width: 760px) {{
       .st-key-research {{gap: .6rem;}}
@@ -834,18 +827,7 @@ def draw_styles(colors):
       .rs-morning {{padding: 1rem 1rem .3rem;}} .rs-morning li {{grid-template-columns: minmax(0, 1fr);}}
       .rs-picks {{justify-content: space-between; gap: 0;}} .rs-picks label {{padding: .65rem .7rem;}}
       .rs-keys {{display: grid;}} .rs-keys span {{display: flex; align-items: center; white-space: nowrap; letter-spacing: -.01em;}} .rs-keys b {{margin-left: auto;}}
-      .rs-table {{padding: 1rem;}} .rs-panel {{padding: 1rem;}} :is(.rs-table table, .rs-lead) {{display: none;}} /* the labels of .rs-list still press the buttons in it */
-      .rs-chips {{display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin: .7rem -1rem .7rem 0; padding-right: 1rem;}}
-      .rs-chips label {{position: relative; flex: none; cursor: pointer; font-size: var(--text); border: 1px solid {colors['edge']}; border-radius: 99px; padding: .65rem .95rem;}}
-      .rs-chips label:has(:checked) {{background: {colors['tint']}; color: {colors['accent']}; border-color: {colors['accent']};}}
-      .rs-list > p {{color: {colors['muted']}; font-size: var(--small); margin-bottom: .3rem !important;}}
-      .rs-list label {{display: grid; grid-template-columns: 11.4rem 1fr 4rem; gap: .4rem; align-items: center; min-height: 2.35rem; margin: 0 -.5rem; padding: 0 .5rem; border-radius: 8px; font-size: var(--table); cursor: pointer;}}
-      .rs-list .rs-plain {{grid-template-columns: 1fr auto;}}
-      .rs-list span {{white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em;}} .rs-list b {{font-weight: 500; text-align: right; white-space: nowrap;}}
-      .rs-list i {{position: relative; height: .85rem;}}
-      .rs-list u {{position: absolute; inset-block: 0; width: calc(var(--w) * 100%); border-radius: 3px;}}
-      .rs-both::before {{content: ""; position: absolute; left: 50%; top: -.75rem; bottom: -.75rem; width: 1px; background: {colors['line']};}}
-      .rs-list .rs-g {{left: 50%; background: {colors['up']};}} .rs-list .rs-r {{right: 50%; background: {red};}} .rs-list .rs-a {{background: {amber};}} .rs-list .rs-n {{background: {colors['faded']};}}
+      .rs-table {{padding: 1rem;}} .rs-wide-only {{display: none;}} .st-key-research table {{table-layout: fixed;}} .st-key-research thead th {{width: 19.6%;}} .st-key-research thead th:first-child {{width: 41%;}} .rs-table tbody label {{min-height: 1.9rem; display: flex; align-items: center; white-space: normal; line-height: 1.2;}}
       .rs-cards {{display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-right: -.7rem; padding-right: .7rem;}}
       .rs-card {{flex: 0 0 88%; scroll-snap-align: start; padding: 1rem;}}
     }}

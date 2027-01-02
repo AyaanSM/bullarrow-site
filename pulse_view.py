@@ -1,7 +1,7 @@
 """Market pulse on the Market Dashboard: a list of what is new, where a click on a row shows what stands behind its number.
 
-    ?view=Market+pulse                    the list
-    ?view=Market+pulse&pulse=insiders     one row
+    ?view=Movers&part=Market+Pulse                    the list
+    ?view=Movers&part=Market+Pulse&pulse=insiders     one row
 
 market_pulse.py holds the rows and turns each source into the same kind of events. A row without data, or without an event
 in a month, is left out, so nobody opens an empty page.
@@ -41,14 +41,14 @@ SERIOUS = "Serious Events Only"
 SIZES = (0, 50_000, 250_000, 1_000_000)  # the smallest insider trade to show, in dollars
 MOST = 10  # companies in the list of those where the most insiders traded
 ELSEWHERE = {  # rows that the USA's page has in fuller form on another tab: (view, part). An old address opens the list, and on the fast site that tab
-    "industries": ("Overview", "US Stocks"), "results": ("Calendar", "Company Results"), "splits": ("Calendar", "Dividends and Splits"), "dividends": ("Calendar", "Dividends and Splits"),
+    "industries": ("Prices", "Industries"), "results": ("Calendar", "Company Results"), "splits": ("Calendar", "Dividends and Splits"), "dividends": ("Calendar", "Dividends and Splits"),
 }
 RAW = ("pulse_filings", "pulse_trades", "splits", "dividends", "calls", "actions", "stocks", "foreign_flows")
 
 
 def address(key):
     """What stands in the address of the Markets page for one row."""
-    return {"view": VIEW, PARAM: key}
+    return {"view": "Movers", "part": VIEW, PARAM: key}
 
 
 def draw_styles(c):

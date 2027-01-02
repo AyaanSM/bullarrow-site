@@ -210,6 +210,8 @@ class Live:
         Site.live = True
         build.set_host(settings["host"], settings["accounts"])
         build.own_risks_view.IS_ON = bool(settings.get("own_risks"))
+        build.my_stocks_view.IS_ON = bool(settings.get("my_stocks"))
+        build.home_findings.KEPT, build.home_own_view.EXAMPLE = settings.get("home_findings"), settings.get("home_own")
 
     def round(self, snapshot, news):
         """One bundle, as bytes."""

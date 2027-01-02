@@ -217,7 +217,7 @@ assert names and "sc_save_own" not in names
 
 def test_two_presses_on_the_big_movers_are_ready_too(site):
     """They need the price of every stock, which the browser doesn't get."""
-    page = "markets/view-big-movers/movers-gainers"
+    page = "markets/view-movers/movers-gainers"
     if not (site / f"{page}.html").exists():
         pytest.skip("the market had no gainers in the saved snapshot")
     piece = lambda name: json.loads(gzip.decompress((site / f"pieces/{name}.gz").read_bytes()))
@@ -264,7 +264,7 @@ assert "Six-Month Risers:" in after.page.html() and "no track record for India" 
 
 def test_home_has_the_search_the_market_and_its_stories(site):
     home = (site / "index.html").read_text(encoding="utf-8")
-    assert "Know What You Own" in home and 'data-id="home_search"' in home and home.count('<article class="story"') == 1 and home.count('<a class="row"') >= 2 and "data-tick=\"^GSPC\"" in home and all(f'st-key-{part}' in home for part in ("home_market", "home_stories", "home_news")) and "Add My Stocks" in home
+    assert "Know What You Own" in home and 'data-id="home_search"' in home and home.count('<article class="story"') == 1 and home.count('<a class="on') == 3 and "data-tick=\"^GSPC\"" in home and all(f'st-key-{part}' in home for part in ("home_market", "home_stories", "home_new")) and "Add My Stocks" in home and "/assets/tools." in home
     changes = json.loads((site / "changes.json").read_text(encoding="utf-8"))
     assert all(day <= "2100" and text for _, rows in changes.values() for day, text in rows)
 
@@ -792,14 +792,10 @@ assert visits.open("smart-investors", {"investor": "ackman"}).link == "/top-inve
 """)
 
 
-def test_the_tab_that_was_called_prices_leads_to_the_overview(site):
-    for old, to in (("view-prices", "markets"), ("view-prices/part-us-stocks", "markets/part-us-stocks"), ("view-prices/part-world/show-economies", "markets/part-world/show-economies")):
-        assert f'location.replace("{BASE}/{to}" + location.hash)' in (site / f"markets/{old}.html").read_text()
-        assert (site / f"{to}.html").exists()
-    text = (site / "markets.html").read_text()
-    for old, to in (("view-prices", ""), ("part-us-stocks/view-prices", "part-us-stocks"), ("part-world/view-overview", "part-world"), ("part-whole-market/view-prices", "")):
-        assert f'"{old}":"{to}"' in text.replace('": "', '":"'), old
-    assert (site / "markets/view-research.html").exists() and f'href="{BASE}/markets/view-research#surface"' in text
+def test_old_addresses_of_markets_lead_to_where_each_part_is_now(site):
+    for old, to in (("view-research", ""), ("view-big-movers", "/view-movers"), ("part-us-stocks", "/view-prices/part-us-stocks"), ("part-world/show-economies", "/view-prices/part-economies"), ("view-market-pulse/pulse-insiders", "/view-movers/part-market-pulse/pulse-insiders")):
+        assert f'location.replace("{BASE}/markets{to}" + location.hash)' in (site / f"markets/{old}.html").read_text(), old
+        assert (site / f"markets{to}.html").exists(), to
 
 
 def test_a_screen_opens_and_closes_in_the_list():
@@ -871,10 +867,3 @@ page_writer.markdown_call("Before\\n\\n| Pillar | Metrics |\\n|---|---|\\n| Valu
 html = page.html()
 assert "<table>" in html and '<th scope="col">Pillar</th>' in html and "<td>P/E</td>" in html and "|" not in html
 """)
-
-
-def test_every_row_of_the_sectors_list_presses_its_button(site):
-    """On phones the rows are labels of buttons elsewhere on the page. They once named buttons that didn't exist."""
-    page = (site / "markets/view-research.html").read_text(encoding="utf-8")
-    pressed, buttons = set(re.findall(r'<label for="(rs-in-[^"]+)"', page)), set(re.findall(r'<input id="(rs-in-[^"]+)"', page))
-    assert pressed == buttons and len(buttons) > 5

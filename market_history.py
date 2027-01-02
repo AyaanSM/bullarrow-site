@@ -1,5 +1,7 @@
 """What each market did over a day, a month and a year, from the daily bars behind the charts."""
 
+from typing import NamedTuple
+
 import pandas as pd
 import streamlit as st
 
@@ -7,6 +9,7 @@ import countries
 import tool_data as data
 
 LONGEST = 2600  # days of prices, a little over ten years
+YEARS_SHOWN = 5  # below a chart
 STALE = pd.Timedelta(days=12)  # a market without a close for this long has no recent change to show
 
 
@@ -44,6 +47,47 @@ def changes(symbol):
 def _changes(symbol, version):
     bars, market = data.load_bars(symbol), data.load_bars(countries.US.benchmark)
     return measure(bars["close"].iloc[-400:], market.index[-1]) if len(bars) and len(market) else None
+
+
+class Past(NamedTuple):
+    """What one market did over the past years, for below its chart."""
+    below_high: float  # the last close against the highest price of a year
+    since: int  # the year that the figures below start in
+    highest: tuple  # (price, day)
+    lowest: tuple
+    deepest: float  # the largest fall from a high to a later low
+    fell: tuple  # (day of that high, day of that low)
+    years: list  # [(year, its change)], the newest last. An interest rate's are in points
+
+
+def past(symbol, points=False):
+    """Past of the last YEARS_SHOWN years, or None for a market without enough prices."""
+    return _past(symbol, points, data.bars_version())
+
+
+@st.cache_data(show_spinner=False, ttl="30m", max_entries=400)
+def _past(symbol, points, version):
+    bars = data.load_bars(symbol)
+    return past_of(bars, points) if len(bars) else None
+
+
+def past_of(bars, points=False):
+    bars = bars[["close", "high", "low"]].dropna(subset="close")
+    if len(bars) < 250:
+        return None
+    end = bars.index[-1]
+    year = bars[bars.index > end - pd.DateOffset(years=1)]
+    shown = bars[bars.index > end - pd.DateOffset(years=YEARS_SHOWN)]
+    closes = shown["close"]
+    fall = closes / closes.cummax() - 1
+    low = fall.idxmin()
+    high = closes[:low].idxmax()
+    ends = bars["close"].groupby(bars.index.year).last()
+    whole = [now for now in ends.index[1:]][-YEARS_SHOWN:]
+    change = lambda now: float(ends[now] - ends[now - 1]) if points else float(ends[now] / ends[now - 1] - 1)
+    return Past(
+        float(bars["close"].iloc[-1] / year["high"].max() - 1), shown.index[0].year, (float(shown["high"].max()), shown["high"].idxmax()), (float(shown["low"].min()), shown["low"].idxmin()),
+        float(fall.min()), (high, low), [(int(now), change(now)) for now in whole if now - 1 in ends.index])
 
 
 def key_figures(bars, now=None, day=None):
