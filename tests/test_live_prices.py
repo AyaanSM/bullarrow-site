@@ -56,30 +56,19 @@ def test_each_main_market_stands_in_the_row_once_with_its_mark():
         assert page.count(f'data-move="{symbol}"') == page.count(f'data-tick="{symbol}"') == 1, symbol
     assert '<i class="ov-down ov-calm" data-move="^TNX">−0.02 points</i>' in page and "4.12%" in page  # a rate moves in points, and its rise is neither good nor bad
     assert '<i class="ov-up ov-calm" data-move="^VIX">' in page and '<i class="ov-up" data-move="^GSPC">+1.00%</i>' in page
-    assert 'href="markets?part=US+Stocks#index=IXIC"' in page and "S&amp;P 500" in page
+    assert 'href="markets?view=Prices#index=IXIC"' in page and "S&amp;P 500" in page
     assert market_screen.row_html({}, countries.US) == ""
 
 
-def test_market_health_has_every_sector_as_a_bar_best_first():
-    sectors = market_groups.markets("sectors")
-    board = lambda *changes: {one.symbol: {"price": 1.0, "change": change, "points": 0} for one, change in zip(sectors, changes)}
-    page = market_screen.health_html(TABLE, board(*(number / 1000 for number in range(len(sectors)))), countries.US, None)
-    assert '<b class="ov-up">2</b> Rose' in page and f"{len(sectors) - 1} of {len(sectors)} Sectors Rose" in page
-    places = [page.index(f"<li>{html.escape(one.name)}<u") for one in sectors]
-    assert places == sorted(places, reverse=True) and page.count("--w: 100%") == 1
-    assert "Sectors Fell" in market_screen.health_html(TABLE, board(*[-.01] * len(sectors)), countries.US, None)
-    assert "Sectors" not in market_screen.health_html(TABLE, {}, countries.US, None)
+DAY = {"up": 206, "total": 500, "index": -.004, "other": .002, "points": None, "sizes": [("50 Largest", 50, .74, .1)], "days": 1, "since": pd.Timestamp("2026-12-28"), "until": pd.Timestamp("2026-12-29")}
 
 
 def test_every_count_of_stocks_that_rose_says_which_stocks_and_which_day():
-    """Markets counts about 1,200 large stocks and Research the S&P 500's, which looked like a mistake without their names."""
-    page = market_screen.health_html(TABLE, {}, countries.US, pd.Timestamp("2026-12-29").date())
-    assert f"Of {len(TABLE):,} large US stocks, December 29</p>" in page
-    assert f"Of {len(TABLE):,} Indian stocks, December 30</p>" in market_screen.health_html(TABLE, {}, countries.INDIA, pd.Timestamp("2026-12-30").date())
-    day = {"up": 206, "total": 500, "points": None, "days": 1, "since": pd.Timestamp("2026-12-28"), "until": pd.Timestamp("2026-12-29")}
-    count = lambda found: research_view.beside_html(found, TABLE, countries.US, {})
-    assert "206 of 500 Stocks Rose" in count(day) and "<p>The stocks of the S&amp;P 500, on December 29.</p>" in count(day)
-    assert "from December 21 to December 29." in count(day | {"days": 5, "since": pd.Timestamp("2026-12-21")})
+    week = DAY | {"up": 300, "days": 5, "since": pd.Timestamp("2026-12-21"), "index": -.011, "points": pd.Series({"NVDA": -.6, "AAPL": -.4})}
+    page = market_screen.rose_html({"Day": DAY, "Week": week}, pd.DataFrame({"company": ["NVIDIA Corporation"]}, index=["NVDA"]), countries.US)
+    assert "<b>206</b> of 500 stocks rose" in page and "On December 29." in page and "From December 21 to December 29." in page
+    assert page.count('type="radio" name="rs-rose"') == 2 and "74%" in page and "What Pulled It Down the Most" in page and "−0.6" in page
+    assert "Indian stocks" in market_screen.rose_html({"Day": DAY}, TABLE, countries.INDIA) and market_screen.rose_html({}, TABLE, countries.US) == ""
 
 
 def test_returns_go_up_to_the_newest_price_and_miss_what_an_index_is_too_young_for(monkeypatch):
@@ -92,20 +81,6 @@ def test_returns_go_up_to_the_newest_price_and_miss_what_an_index_is_too_young_f
     cells = re.findall(r">([^<>]+)</(?:td|span)>", table)
     assert cells == ["+10.0%", "+10.0%", "+10.0%", "+10.0%", "+10.0%", "+30.1%", "+17.1%", "n/a"] and until == pd.Timestamp("2026-12-28")  # 2.2 to the power of a third and of a fifth
     assert market_screen.returns_table([], {}, countries.US.zone)[0] == ""
-
-
-def test_the_findings_lead_to_research(monkeypatch):
-    part = {"days": 63, "since": pd.Timestamp("2026-09-28"), "until": pd.Timestamp("2026-12-28"), "index": -.034, "other": .04, "up": 324, "total": 499, "sizes": [], "points": pd.Series({"NVDA": -3.0, "GOOG": -.9})}
-    table = pd.DataFrame({"company": ["NVIDIA Corporation", "Alphabet Inc."]}, index=["NVDA", "GOOG"])
-    found = {"surfaces": {"3 Months": part}, "rows": pd.DataFrame()}
-    (first, text, _, anchor), (second, more, *_) = market_screen.findings(found, table, countries.US)
-    assert first == "Most Stocks Rose While the Index Fell" and text == "In the three months to December 28, 324 of the S&P 500's 499 stocks went up." and anchor == "surface"
-    assert second.endswith("Alone Took Off 3.0 Points") and "The index fell 3.4%" in more and "0.9 points, by our estimate" in more
-    page = market_screen.findings_html(found, table, countries.US)
-    assert page.count('href="markets?view=Research#surface"') == 2
-    calm = {"surfaces": {"Day": part | {"index": .01, "points": None, "up": 400, "sizes": [("50 Largest", 50, .74, .1), ("All Others", 900, .23, -.1)]}}, "rows": pd.DataFrame()}
-    assert [title for title, *_ in market_screen.findings(calm, table, countries.US)] == ["Most Stocks Rose, Like the Index", "Large Companies Did Better"]
-    assert market_screen.findings_html({"surfaces": {}, "rows": pd.DataFrame()}, table, countries.US) == ""
 
 
 def test_the_place_in_a_small_drawing():

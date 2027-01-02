@@ -992,10 +992,10 @@ def _joined(table, found, key):
     return f"{len(change.joined):,} new since {change.since:%b} {change.since.day}" if change and len(change.joined) else ""
 
 
-def _draw_alike(table, found):
+def alike_html(table, found):
     """What the stocks of a list are like: the one in the middle against all stocks, and the sectors they come from."""
     if len(found) < FEWEST:
-        return
+        return ""
     rows = ""
     for name in LIKE:
         here, everywhere = (scans.in_units(stocks, name).median() for stocks in (found, table))
@@ -1005,10 +1005,9 @@ def _draw_alike(table, found):
     sectors = found["sector"].value_counts()
     bars = "".join(f'<div><span>{html.escape(name)}</span><i style="width: {count / sectors.iloc[0]:.0%}"></i><b>{count:,}</b></div>' for name, count in sectors.head(MOST_SECTORS).items())
     rest = f'<p>{sectors.iloc[MOST_SECTORS:].sum():,} more in {len(sectors) - MOST_SECTORS} other {"sector" if len(sectors) - MOST_SECTORS == 1 else "sectors"}.</p>' if len(sectors) > MOST_SECTORS else ""
-    st.html(
+    return (
         f'<div class="sc-alike"><section><h3>The Typical Stock</h3><table><thead><tr><th></th><th scope="col">This List</th><th scope="col">All {len(table):,}</th></tr></thead><tbody>{rows}</tbody></table>'
-        f'<p>Typical is the one in the middle: half of the stocks have more, half have less.</p></section><section><h3>Sectors on This List</h3><div class="sc-sectors">{bars}</div>{rest}</section></div>'
-    )
+        f'<p>Typical is the one in the middle: half of the stocks have more, half have less.</p></section><section><h3>Sectors on This List</h3><div class="sc-sectors">{bars}</div>{rest}</section></div>')
 
 
 def _download(shown, name, place):
@@ -1024,14 +1023,14 @@ def _open_more(key):
     st.session_state[f"{key}_more"] = None
 
 
-def choose_columns(columns, sort, key="sc_columns", more=False, own=None):
+def choose_columns(columns, sort, key="sc_columns", more=False, own=None, overview=True):
     """Tabs with other sets of columns. The one the list is sorted by always stays in view. With more, a menu beside them holds those that a narrow screen has no room for.
     own are a page's own tabs in their order, in place of library.COLUMN_SETS: columns, or what draws the tab."""
     known = data.metrics()
     sets = {title: names for title, names in (own or library.COLUMN_SETS).items() if callable(names) or sum(name in known for name in names) >= min(3, len(names))}
-    options = [library.OVERVIEW, *sets]
+    options = [*([library.OVERVIEW] if overview else []), *sets]
     if st.session_state.get(key) not in options:  # nothing chosen yet, or a set that the other country lacks
-        st.session_state[key] = library.OVERVIEW
+        st.session_state[key] = options[0]
     if more:
         shown = options if own else sorted(options, key=lambda name: name not in IN_VIEW)
         with st.container(horizontal=True, vertical_alignment="center", key="sc_sets"):
@@ -1094,7 +1093,7 @@ def _say_why_huge(rows, columns):
 def draw_own(rows, name, draw_overview, prices, own=None, place=None):
     """The same filters and tabs over a visitor's own list, in its own order.
 
-    rows is like the scan table. draw_overview gets the tickers that are left and draws the first tab. The
+    rows is like the scan table. draw_overview gets the tickers that are left and draws the first tab, and None leaves that tab out. The
     other tabs leave out what has no figures for them, and say so. own are the tabs, from a title to its columns or to what
     draws it, in place of the usual ones. place is where the Filter button goes, instead of the corner of the block.
     """
@@ -1105,7 +1104,7 @@ def draw_own(rows, name, draw_overview, prices, own=None, place=None):
     key, last = f"sc_columns_{name}", f"sc_last_columns_{name}"
     # Streamlit forgets the tab while another page is open, and people come back here after each stock they look at
     st.session_state.setdefault(key, st.session_state.get(last, library.OVERVIEW))
-    chosen, columns = choose_columns((), None, key, more=bool(own), own=own)
+    chosen, columns = choose_columns((), None, key, more=bool(own), own=own, overview=draw_overview is not None)
     st.session_state[last] = chosen
     if rows["sector"].notna().sum() >= (LONG if place else 2) and not st.session_state.get(opened):
         with place or st.container(key=f"sc_open_{name}"):  # a short list rarely needs one, so the filters wait behind a button

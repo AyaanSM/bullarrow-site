@@ -27,7 +27,7 @@ def _stocks(table):
 
 def test_a_change_gets_its_color_and_none_stays_gray():
     assert company_map.heat(0) == ("heat heat-flat", "--near: 0%; --far: 0%")
-    assert company_map.heat(.01) == ("heat heat-up", "--near: 100%; --far: 0%")
+    assert company_map.heat(.02) == ("heat heat-up", "--near: 100%; --far: 0%")
     assert company_map.heat(-.05) == ("heat heat-down", "--near: 100%; --far: 100%")
     assert company_map.heat(.08, 8) == company_map.heat(.01)
 
@@ -71,7 +71,7 @@ def test_without_prices_of_the_day_the_map_is_there_and_nothing_plays(monkeypatc
     monkeypatch.setattr(tool_data, "_file", lambda local: None)
     table = _table()
     page = company_map.market_html(table, _stocks(table), countries.US, DAY.date(), NOW, "#0f0", "#f00")
-    assert "Largest US Companies Today" in page and "cm-play" not in page and "Play the Day" not in page
+    assert "Largest US Companies<span class=\"cm-day\"> Today" in page and "cm-play" not in page and "Play the Day" not in page
     assert company_map.home_html(table.iloc[:5], _stocks(table), countries.US, DAY.date(), NOW) == ""
 
 

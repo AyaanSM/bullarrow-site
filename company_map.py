@@ -21,13 +21,12 @@ import home_stories
 import live_marks as live
 import look
 import market_board as board
-import market_today as market
 import price_bars
 import small_candles
 import smart_money
 import tool_data as data
 
-FULL, DEEPEST = .01, .03  # a change that gets the whole color, and one that gets the darkest
+FULL, DEEPEST = .02, .05  # a change that gets the whole color, and one that gets the darkest
 STEP = pd.Timedelta(minutes=15)  # of the prices that Play the Day has
 FEWEST = 10  # with fewer companies there is no map
 
@@ -40,6 +39,8 @@ class Size(NamedTuple):
 
 SMALL, LARGE = Size((13, 366, 225), (32, 1120, 270)), Size((24, 366, 440), (56, 1160, 500))
 OWN = Size((13, 326, 200), (32, 1120, 200))
+TODAY = "Day"
+SCALES = {"Month": 3, "3 Months": 5, "Year": 8}  # how much larger a usual change is over a longer time, for its color
 LEAST = .02  # the share of a map that a visitor's smallest stock still gets, or nobody could press it
 
 
@@ -48,7 +49,7 @@ LEAST = .02  # the share of a map that a visitor's smallest stock still gets, or
 def heat(change, scale=1):
     """The classes and the style of a box for a change of today. A longer time is divided by scale. prices.js has the same sums."""
     size, way = abs(change) / scale, board.direction(change)
-    near = 0 if way == "flat" else min(1, .15 + 1.25 * size / FULL)
+    near = 0 if way == "flat" else min(1, .35 + .65 * size / FULL)
     far = max(0, min(1, (size - FULL) / (DEEPEST - FULL)))
     return f"heat heat-{way}", f"--near: {near:.0%}; --far: {far:.0%}"
 
@@ -71,9 +72,16 @@ def styles(c):
 .cm-map .cm-in .logo {{width: min(4.4rem, 62cqmin); height: min(4.4rem, 62cqmin); margin: 0; border: 0; border-radius: 22%;}} .cm-logo:has(.logo) + .cm-ticker, .cm-logo:empty {{display: none;}} .cm-logo {{line-height: 0;}}
 .cm-ticker {{font-weight: 700; font-size: var(--small);}} .cm-in :is(.cm-name, .cm-change, .cm-then) {{display: none;}} .cm-name {{font-size: var(--small); font-weight: 500; overflow: hidden; text-overflow: ellipsis;}}
 .cm-change, .cm-then {{font-weight: 700; font-size: var(--small);}}
-@container (min-width: 50px) and (min-height: 58px) {{.cm-map .cm-in .logo {{width: min(4.4rem, 44cqmin); height: min(4.4rem, 44cqmin);}} .cm-in .cm-change {{display: block;}} .cm-playing .cm-in .cm-change {{display: none;}} .cm-playing .cm-in .cm-then {{display: block;}}}}
+.cm-over {{display: none; position: absolute; inset: 0;}} .cm-over, .cm-long {{pointer-events: none;}} .cm-in {{position: relative;}} .cm-long {{display: none; font-weight: 700; font-size: var(--small);}}
+.cm-large:has([name="rs-map"][value="Month"]:checked) .cm-over-1 {{display: block;}} .cm-large:has([name="rs-map"][value="Month"]:checked) .cm-long::after {{content: attr(data-1);}}
+.cm-large:has([name="rs-map"][value="3 Months"]:checked) .cm-over-2 {{display: block;}} .cm-large:has([name="rs-map"][value="3 Months"]:checked) .cm-long::after {{content: attr(data-2);}}
+.cm-large:has([name="rs-map"][value="Year"]:checked) .cm-over-3 {{display: block;}} .cm-large:has([name="rs-map"][value="Year"]:checked) .cm-long::after {{content: attr(data-3);}}
+.cm-large:has([name="rs-map"]:checked:not([value="Day"])) :is(.cm-play, .cm-day, .cm-in .cm-change, .cm-in .cm-then) {{display: none !important;}}
+.cm-picks {{display: flex; flex-wrap: wrap; gap: .35rem;}} .cm-picks input {{position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;}}
+.cm-picks label {{display: inline-flex; align-items: center; min-height: 2.1rem; padding: 0 .8rem; border: 1px solid {c["edge"]}; border-radius: 99px; font-size: var(--small); font-weight: 500; cursor: pointer;}} .cm-picks label:has(:checked) {{background: {c["ink"]}; border-color: {c["ink"]}; color: {c["surface"]};}} .cm-picks label:has(:focus-visible) {{outline: 2px solid {c["accent"]}; outline-offset: 2px;}}
+@container (min-width: 50px) and (min-height: 58px) {{.cm-large:has([name="rs-map"]:checked:not([value="Day"])) .cm-long {{display: block;}} .cm-map .cm-in .logo {{width: min(4.4rem, 44cqmin); height: min(4.4rem, 44cqmin);}} .cm-in .cm-change {{display: block;}} .cm-playing .cm-in .cm-change {{display: none;}} .cm-playing .cm-in .cm-then {{display: block;}}}}
 @container (min-width: 84px) and (min-height: 104px) {{.cm-in .cm-name {{display: block;}}}}
-@container (min-width: 120px) and (min-height: 120px) {{.cm-change, .cm-then {{font-size: var(--block-title);}} .cm-name {{font-size: var(--text);}}}}
+@container (min-width: 120px) and (min-height: 120px) {{.cm-change, .cm-then, .cm-long {{font-size: var(--block-title);}} .cm-name {{font-size: var(--text);}}}}
 .cm-map a:focus-visible {{outline: 3px solid {c["ink"]}; outline-offset: -4px; z-index: 1;}} .cm-map a:hover .cm-in {{background: rgba(0, 0, 0, .16);}}
 .cm-said {{margin: .1rem 0 .7rem; font-size: var(--text); line-height: 1.5;}} .cm-said b {{font-weight: 600;}} .cm-said b.up {{color: {c["up"]};}} .cm-said b.down {{color: {board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]};}}
 .cm .cm-note {{margin: .55rem 0 0 !important; color: {c["muted"]}; font-size: var(--small); line-height: 1.4;}}
@@ -87,7 +95,7 @@ def styles(c):
 @media (min-width: 641px) {{
   .cm-map {{height: var(--wide);}} .cm-map a {{left: var(--X); top: var(--Y); width: var(--W); height: var(--H);}} .cm-map a:nth-child(n) {{display: block;}}
 }}
-@media (max-width: 640px) {{.cm-play {{grid-template-columns: auto minmax(0, 1fr);}} .cm-track {{grid-column: 1 / -1; grid-row: 2;}}}}
+@media (max-width: 640px) {{.cm-large .cm-top {{flex-wrap: wrap;}} .cm-picks label {{min-height: 2.5rem;}} .cm-play {{grid-template-columns: auto minmax(0, 1fr);}} .cm-track {{grid-column: 1 / -1; grid-row: 2;}}}}
 @media (prefers-reduced-motion: reduce) {{.cm-map a {{transition: none;}}}}
 """
 
@@ -109,9 +117,10 @@ def percent(change):
     return "0.0%" if abs(change) < .0005 else f"{'−' if change < 0 else '+'}{abs(change):.1%}"
 
 
-def map_html(rows, size, then=False):
+def map_html(rows, size, then=False, longer=None):
     """The tiles of these companies, largest first. With then each has room for its change at another time of the day.
-    Where rows has a column linked, only those that have a page here open one."""
+    Where rows has a column linked, only those that have a page here open one. longer is {period: each stock's change over it}."""
+    periods = [(number, SCALES.get(name, 1), changes) for number, (name, changes) in enumerate((longer or {}).items(), 1)]
     sizes = rows["marketCap"].tolist()
     phone, wide = places(sizes, *size.phone), places(sizes, *size.wide)
     out = ""
@@ -119,9 +128,16 @@ def map_html(rows, size, then=False):
         kind, style = heat(row.change)
         spots = "".join(f"{name}: {value:.2f}%; " for names, found in (("xywh", phone), ("XYWH", wide)) if at < len(found) for name, value in zip((f"--{letter}" for letter in names), found[at]))
         name = html.escape(home_stories.short_name(row.company), quote=True)
+        over, said = "", ""
+        for number, scale, changes in periods:
+            change = changes.get(row.Index)
+            way, color = heat(change, scale) if pd.notna(change) else ("heat heat-flat", "--near: 0%; --far: 0%")
+            over += f'<i class="cm-over cm-over-{number} {way}" style="{color}"></i>'
+            said += f' data-{number}="{percent(change) if pd.notna(change) else "–"}"'
+        long = f'<span class="cm-long"{said}></span>' if said else ""
         out += (
-            f'<a class="{kind}" data-plain{f' href="stock?stock={quote(row.Index)}" target="_self"' if getattr(row, "linked", True) else ""} title="{name}" aria-label="{name}" style="{spots}{style}"><span class="cm-in"><span class="cm-logo" data-logo="{html.escape(row.Index, quote=True)}"></span>'
-            f'<b class="cm-ticker">{html.escape(row.Index.removesuffix(".NS").removesuffix(".BO"))}</b><span class="cm-name">{name}</span><span class="cm-change cm-{board.direction(row.change)}"{live.move(row.Index, True)}>{percent(row.change)}</span>{'<span class="cm-then"></span>' if then else ""}</span></a>')
+            f'<a class="{kind}" data-plain{f' href="stock?stock={quote(row.Index)}" target="_self"' if getattr(row, "linked", True) else ""} title="{name}" aria-label="{name}" style="{spots}{style}">{over}<span class="cm-in"><span class="cm-logo" data-logo="{html.escape(row.Index, quote=True)}"></span>'
+            f'<b class="cm-ticker">{html.escape(row.Index.removesuffix(".NS").removesuffix(".BO"))}</b><span class="cm-name">{name}</span><span class="cm-change cm-{board.direction(row.change)}"{live.move(row.Index, True)}>{percent(row.change)}</span>{'<span class="cm-then"></span>' if then else ""}{long}</span></a>')
     return f'<div class="cm-map" style="--phone: {size.phone[2]}px; --wide: {size.wide[2]}px">{out}</div>'
 
 
@@ -152,16 +168,17 @@ def own_html(rows, title="", said="", note=""):
         f'{f'<p class="cm-note">{html.escape(note)}</p>' if note else ""}</section>')
 
 
-def market_html(table, stocks, country, session, now, up, down):
-    """The high map on Markets, with Play the Day where there are 15-minute prices."""
+def market_html(table, stocks, country, session, now, up, down, longer=None):
+    """The high map on Markets, with Play the Day where there are 15-minute prices. longer is {another period: each stock's change over it}."""
     rows = largest(table, stocks, country.code, LARGE.wide[0])
     if len(rows) < FEWEST:
         return ""
     day = day_of(rows, country, session)
     note = " Play the Day uses 15-minute prices." if day else ""
+    picks = f'<div class="cm-picks" role="radiogroup" aria-label="Period">{"".join(f"""<label><input type="radio" name="rs-map" value="{name}"{" checked" if name == TODAY else ""}>{name}</label>""" for name in (TODAY, *longer))}</div>' if longer else ""
     return (
-        f'<section class="cm cm-large" id="map"><div class="cm-top"><h2>Largest {country.people} Companies {spoken_day(session, now, country)}</h2></div>'
-        f'{play_html(day, country.index_name, up, down)}{map_html(rows, LARGE, then=bool(day))}'
+        f'<section class="cm cm-large" id="map"><div class="cm-top"><h2>Largest {country.people} Companies<span class="cm-day"> {spoken_day(session, now, country)}</span></h2>{picks}</div>'
+        f'{play_html(day, country.index_name, up, down)}{map_html(rows, LARGE, then=bool(day), longer=longer)}'
         f'<p class="cm-note">A larger tile is a larger company. Green rose and red fell, and the stronger the color, the larger the move. Press one to see the company.{note}</p></section>')
 
 

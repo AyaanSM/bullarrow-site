@@ -69,7 +69,7 @@ function ways(one) {
     if (one.calls === other.calls) {
         const [low, high] = [one.strike, other.strike].sort((a, b) => a - b), gap = one.price - other.price, dear = gap > 0, width = high - low, kinds = one.calls ? "calls" : "puts", up = one.calls;
         if (Math.abs(gap) < 0.01 || Math.abs(gap) >= width || (up ? dear !== one.strike < other.strike : dear !== one.strike > other.strike)) return [];
-        if (sure) found.push({ title: "Moved an Old Trade", sum: all(gap), what: dear ? "added" : "taken out", legs: [legs(1, 0)[0]], text: `<b>An old trade, moved to a ${one.strike < other.strike ? "lower" : "higher"} price.</b> About ${whole(Number(other.open.toPrecision(2)))} ${kinds} at ${exact(other.strike)} existed before. Their owner could have sold them and bought the ${exact(one.strike)} ones.` });
+        if (sure) found.push({ title: "Moved an Old Trade", sum: all(gap), what: dear ? "added" : "taken out", legs: [legs(1, 0)[0]], text: `<b>An old trade, moved to a ${one.strike < other.strike ? "lower" : "higher"} price.</b> About ${whole(Number(other.open.toPrecision(2)))} ${kinds} at ${exact(other.strike)} existed before. Their owner could have sold them and bought the ${exact(one.strike)} ones: ${all(one.price)} for these, ${all(other.price)} for the old ones.` });
         const debit = { sum: all(gap), what: "paid", legs: dear ? legs(1, -1) : legs(-1, 1), text: `<b>A bet on a limited ${up ? "rise" : "fall"}.</b> Each pair cost about ${pay(gap)}. It can gain at most ${pay(width - Math.abs(gap))}, if ${name} ends ${up ? `above ${exact(high)}` : `below ${exact(low)}`} on ${until}. ${up ? `Below ${exact(low)}` : `Above ${exact(high)}`} all of it is lost.` };
         const credit = { sum: all(gap), what: "received", legs: dear ? legs(-1, 1) : legs(1, -1), text: `<b>A bet against a ${up ? "rise" : "fall"}.</b> Each pair brought in about ${pay(gap)}, kept if ${name} ends ${up ? `below ${exact(low)}` : `above ${exact(high)}`}. ${up ? `Above ${exact(high)}` : `Below ${exact(low)}`} it loses ${pay(width - Math.abs(gap))}.` };
         for (const way of [debit, credit]) found.push({ ...way, title: way.legs[0][0] > 0 ? `Bought ${exact(one.strike)}, Sold ${exact(other.strike)}` : `Sold ${exact(one.strike)}, Bought ${exact(other.strike)}` });
@@ -132,7 +132,7 @@ function earlier(row, fields, shares, day, priced) {
 // ---------------------------------------------------------------- the page
 
 export default function ({ data, parentElement }) {
-    if (parentElement.querySelector(".optiontool") || (data.alone && !new URLSearchParams(location.search).has("new"))) return;
+    if (parentElement.querySelector(".optiontool")) return;
     const host = document.createElement("div"), root = host.attachShadow({ mode: "open" });
     host.className = "optiontool";
     root.innerHTML = `<style>${STYLES}</style><header class="top"><h1>Unusual Options</h1><nav aria-label="Parts of Unusual Options">${TABS.map(([key, name, short]) => `<button data-tab="${key}">${short ? `<span class="lo">${name}</span><span class="sh">${short}</span>` : name}</button>`).join("")}<a href="${data.strategies}"><span class="lo">Option </span>Strategies</a></nav><select class="day" aria-label="Day of the trades"></select></header><main><p class="empty">Loading the trades …</p></main>`;
@@ -167,7 +167,7 @@ async function tool(data, host, root) {
     const fresh = () => ({ tab: "overview", day: FIRST, open: null, stock: null });
     const S = { ...fresh(), pick: null, fund: 0, side: "", soon: false, find: "", sort: "score", up: false, shown: 40, show: "", least: 0, way: 0, swing: 0, mark: null, since: null, ended: false, one: null, whole: false };
     function address() {
-        const asked = new URLSearchParams(data.alone ? { new: 1 } : {});
+        const asked = new URLSearchParams();
         if (S.tab !== "overview") asked.set("tab", S.tab);
         if (S.day !== FIRST) asked.set("day", S.day);
         if (S.tab === "contracts" && S.open) asked.set("contract", S.open);
@@ -218,7 +218,7 @@ async function tool(data, host, root) {
             if (w < 84 && phone()) return `<button class="${each.kind} tiny" ${place} ${label}>${logo(each)}${h >= 62 && w >= 46 ? `<span>${money(each.money)}</span>` : ""}</button>`;
             return `<button class="${each.kind}${w < 128 || h < 105 ? " small" : ""}${h < 74 ? " low" : ""}" ${place} ${label}>${logo(each)}<span>${w >= 80 && h >= 72 ? `<em>${safe(each.name.length * (w < 128 ? 7 : 7.8) > w - 18 ? each.ticker : each.name)}</em>` : ""}<b>${money(each.money)}</b>${w >= 130 && h >= 130 ? `<em class="what">${named(each)}</em>` : ""}</span></button>`;
         }).join("");
-        return `<p class="lead"><b>An option is a bet on a share, with an end date.</b> In one day, more of these traded than existed before.</p><div class="sg"><section class="card"><div class="hd0"><h2>The Largest Contract of Each ${S.fund ? "Fund" : "Stock"}</h2>${KEY}</div>${filters()}${largest.length ? `<div class="tm">${drawnTiles}</div>` : '<p class="empty">Nothing unusual with these choices.</p>'}</section><section class="card an">${one ? answer(one) : ""}</section></div>`;
+        return `<p class="lead"><b>An option is a bet on a share, with an end date.</b> Here, more contracts traded in one day than existed before. Who bought and who sold isn’t known.</p><div class="sg"><section class="card"><div class="hd0"><h2>The Largest Contract of Each ${S.fund ? "Fund" : "Stock"}</h2>${KEY}</div>${filters()}${largest.length ? `<div class="tm">${drawnTiles}</div>` : '<p class="empty">Nothing unusual with these choices.</p>'}</section><section class="card an">${one ? answer(one) : ""}</section></div>`;
     }
     /** The largest trade that is probably one half of another, with the larger half first. */
     function pair() {
@@ -244,7 +244,7 @@ async function tool(data, host, root) {
         const found = pair();
         if (!found) return "";
         const [one, its] = found, way = its[S.way] ?? its[0], first = most(X.filter((each) => !each.fund))[0] === one, quiet = one.link.days.length && Math.max(...one.link.before) * 10 < one.volume && Math.max(...one.link.others) * 10 < one.link.volume;
-        return `<section class="card hero"><div><div class="w">${logo(one)}<h2>${first ? "The Largest Trade" : `${owner(one.name)} ${money(one.money)} Trade`} Is Probably Only Half of One</h2></div><p>Almost as many ${one.link.kind === CALL ? "calls" : "puts"} traded at ${exact(one.link.strike)}, with the same end date.${quiet ? " On the days before, hardly any did." : ""}</p>${traded(one)}</div>
+        return `<section class="card hero"><div><div class="w">${logo(one)}<h2>${first ? "The Largest Contract" : `${owner(one.name)} ${money(one.money)} Contract`} Is Probably Half of a Bigger Trade</h2></div><p>Almost as many ${one.link.kind === CALL ? "calls" : "puts"} traded at ${exact(one.link.strike)}, with the same end date.${quiet ? " On the days before, hardly any did." : ""}</p>${traded(one)}</div>
             <div><h3>What Could It Have Been? Press One.</h3><div class="pl wrap">${its.map((each, at) => `<button data-way="${at}" ${pressed(each === way)}>${each.title}</button>`).join("")}</div><p class="net"><small>About</small> ${way.sum} <small>${way.what}</small></p><p>${way.text}</p>${payoff(way.legs, one)}<p class="warn">Equal sizes make a link likely. They don’t prove it.</p><button class="bt dark" data-contract="${one.id}">Open This Contract</button></div></section>`;
     }
     const behind = (its) => [its.filter((one) => one.result < 0).length, its.filter((one) => one.result > 0).length];
@@ -270,14 +270,14 @@ async function tool(data, host, root) {
     const line = (one, here) => `<button class="rw" data-contract="${one.id}" ${here ? 'aria-current="true"' : ""}><span class="n">${logo(one)}<span><b>${safe(one.name)}</b>${tag(one)} <small>${monthOf(one.ends)}${one.link ? " · linked" : ""}</small></span></span><span>${signed(one.move)}</span><span class="lo">${times(one)}</span><span>${money(one.money)}</span><b>${one.score.toFixed(1)}</b></button>`;
     function rows(its = listed(), here = null) {
         const head = (key, name) => `<button data-sort="${key}" ${pressed(S.sort === key)}>${name}${S.sort === key ? (S.up ? " ↑" : " ↓") : ""}</button>`;
-        return `<div class="hr"><span>${whole(its.length)} ${its.length === 1 ? "contract" : "contracts"}</span>${head("move", "To Break Even")}<span class="lo">${head("times", "Traded per Open")}</span>${head("money", "Paid")}${head("score", "Score of 10")}</div>${its.slice(0, S.shown).map((one) => line(one, one === here)).join("")}${its.length ? "" : '<p class="empty">Nothing unusual with these choices.</p>'}${its.length > S.shown ? '<button class="more" data-more>Show More</button>' : ""}`;
+        return `<div class="hr"><span>${whole(its.length)} ${its.length === 1 ? "contract" : "contracts"}</span>${head("move", "To Break Even")}<span class="lo">${head("times", "Traded to Open")}</span>${head("money", "Paid")}${head("score", "Score of 10")}</div>${its.slice(0, S.shown).map((one) => line(one, one === here)).join("")}${its.length ? "" : '<p class="empty">Nothing unusual with these choices.</p>'}${its.length > S.shown ? '<button class="more" data-more>Show More</button>' : ""}`;
     }
     const option = (value, name, now) => `<option value="${value}" ${String(now) === String(value) ? "selected" : ""}>${name}</option>`;
     const finder = () => `<input class="in" data-find type="search" placeholder="Company or ticker" value="${safe(S.find)}" aria-label="Company or ticker">`;
     function contracts() {
         const its = listed(), here = X.find((one) => one.id === S.open) ?? (phone() ? null : its[0]);
         drawn.one = here;
-        return `<div class="wk ${here && S.open ? "open" : ""}"><div class="ls"><div class="fl">${finder()}${filters()}<select class="in" data-set="show" aria-label="Which contracts">${[["", `One of Each ${S.fund ? "Fund" : "Stock"}`], ["all", `Every Contract (${whole(pool().length)})`], ["long", "More Than 45 Days Left"], ["kept", "Still Open the Next Morning"], ["linked", "Probably Part of a Larger Trade"]].map(([value, name]) => option(value, name, S.show)).join("")}</select><select class="in" data-set="least" aria-label="Size">${[[0, "Any Size"], [1e6, "$1M or More"], [5e6, "$5M or More"], [1e7, "$10M or More"]].map(([value, name]) => option(value, name, S.least)).join("")}</select></div><div class="rows">${rows(its, here)}</div></div>${here ? `<div class="md">${middle(here)}</div><div class="ev">${proof(here)}</div>` : ""}</div>`;
+        return `<div class="wk ${here && S.open ? "open" : ""}"><div class="ls"><div class="fl">${finder()}${filters()}<select class="in" data-set="show" aria-label="Which contracts">${[["", `Top Score of Each ${S.fund ? "Fund" : "Stock"}`], ["all", `Every Contract (${whole(pool().length)})`], ["long", "More Than 45 Days Left"], ["kept", "Still Open the Next Morning"], ["linked", "Probably Part of a Larger Trade"]].map(([value, name]) => option(value, name, S.show)).join("")}</select><select class="in" data-set="least" aria-label="Size">${[[0, "Any Size"], [1e6, "$1M or More"], [5e6, "$5M or More"], [1e7, "$10M or More"]].map(([value, name]) => option(value, name, S.least)).join("")}</select></div><div class="rows">${rows(its, here)}</div></div>${here ? `<div class="md">${middle(here)}</div><div class="ev">${proof(here)}</div>` : ""}</div>`;
     }
     const marked = (one) => S.mark ?? { days: Math.max(1, Math.round(one.days / 2)), share: one.share };
     function weeks(one) { // five days to a candle, up to the day of the trades
@@ -325,9 +325,9 @@ async function tool(data, host, root) {
         const why = [one.open ? `Traded ${D.most ? "at least " : ""}${times(one).slice(0, -1)} times what was open` : "None open before", `${money(one.money)} paid`, `${whole(one.days)} ${one.days === 1 ? "day" : "days"} left`, `Strike ${Math.abs((one.strike / one.share - 1) * 100).toFixed(0)}% away`];
         return `<h3>What It May Mean</h3>${one.link || one.beside ? hint(one) : ""}<p class="may"><b>Bought?</b> ${one.calls ? "A bet on a rise, or a limit for a bet against the share." : "A bet on a fall, or insurance for shares somebody owns."}</p><p class="may"><b>Sold?</b> ${one.calls ? `Money now, in return for the gains above ${exact(one.strike)}.` : `Money now, for the promise to buy the share at ${exact(one.strike)}.`}</p>
             ${odds === null ? "" : `<h3>Chance in the Price: ${Math.round(odds * 100)} in 100</h3><p>That a buyer gets the money back at the end. Not our forecast.</p>`}
-            ${one.swing && one.usual ? `<h3>${one.swing / one.usual < 0.93 ? "The Price Expects Calmer Days" : one.swing / one.usual > 1.07 ? "The Price Expects Wilder Days" : "The Price Expects Days Like the Last"}</h3><div class="cmp"><span>Option’s price</span><i class="own" style="width: ${(one.swing / top) * 100}%"></i><b>${(one.swing * 100).toFixed(0)}%</b><span>Last 60 days</span><i style="width: ${(one.usual / top) * 100}%"></i><b>${(one.usual * 100).toFixed(0)}%</b></div><small>Yearly swings of the share</small>` : ""}
+            ${one.swing && one.usual ? `<h3>${one.swing / one.usual < 0.93 ? "The Option Expects Calmer Days" : one.swing / one.usual > 1.07 ? "The Option Expects Wilder Days" : "The Option Expects Days Like the Last"}</h3><div class="cmp"><span>Option’s price</span><i class="own" style="width: ${(one.swing / top) * 100}%"></i><b>${(one.swing * 100).toFixed(0)}%</b><span>Last 60 days</span><i style="width: ${(one.usual / top) * 100}%"></i><b>${(one.usual * 100).toFixed(0)}%</b></div><small>Yearly swings of the share</small>` : ""}
             ${due ? `<h3>Before It Ends</h3><p>Company results ${one.results[1] ? "expected around" : "on"} ${dated(one.results[0])}.</p>` : ""}
-            <h3>Why It Scores ${one.score.toFixed(1)}</h3><dl class="sum">${why.map((text, at) => `<div><dt>${text}</dt><dd>${points[at]} of ${STEPS[at]}</dd></div>`).join("")}${past > 0.05 ? `<div><dt>How far past these steps</dt><dd>+${past.toFixed(1)}</dd></div>` : ""}</dl>${SCORE}<p class="m">Information only, not advice to trade.</p>`;
+            <h3>Why It Scores ${one.score.toFixed(1)}</h3><dl class="sum">${why.map((text, at) => `<div><dt>${text}</dt><dd>${points[at]} of ${STEPS[at]}</dd></div>`).join("")}${past > 0.05 ? `<div><dt>Extra for going well past these steps</dt><dd>+${past.toFixed(1)}</dd></div>` : ""}</dl>${SCORE}<p class="m">Information only, not advice to trade.</p>`;
     }
 
     // ---------------------------------------------------------------- Stocks

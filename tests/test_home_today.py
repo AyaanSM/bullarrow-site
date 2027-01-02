@@ -96,7 +96,7 @@ def test_the_next_open_skips_weekends_and_holidays(now, opens):
 def test_a_change_can_be_renewed_in_two_parts():
     page = view.market_html(_snapshot(), NOON)
     assert page.count('data-tick="^GSPC"') == 1 and page.count('data-move="^GSPC"') == 2
-    assert 'href="markets?part=US+Stocks#index=GSPC"' in page and set(view.OF_FUTURE) == set(fetch_market.FUTURES)
+    assert 'href="markets?view=Prices#index=GSPC"' in page and set(view.OF_FUTURE) == set(fetch_market.FUTURES)
     assert '<span class="down" data-move="^GSPC">−0.40%</span>' in page and "data-open" in page and page.count("data-line") == 1
 
 
@@ -117,6 +117,27 @@ def test_a_story_stays_for_some_days_as_it_was():
     tomorrow, week = NOON + pd.Timedelta(days=1), NOON + pd.Timedelta(days=7)
     assert day_stories.find(_snapshot(_stock("AAA", .01), at=tomorrow), CLOSES, told, tomorrow) == told
     assert day_stories.find(_snapshot(_stock("AAA", .01), at=week), CLOSES, told, week) == []
+
+
+def test_a_kept_story_that_faded_says_how_its_day_ended(monkeypatch):
+    closes = pd.concat([CLOSES, pd.DataFrame({"AAA": [103.73], "BBB": [50.5], "TOP": [121.0]}, index=[pd.Timestamp("2026-12-29")])])
+    monkeypatch.setattr(landing_view.tool_data, "load", lambda name: closes)
+    monkeypatch.setattr(landing_view.country_choice, "current", lambda: countries.US)
+    told = {"kind": "move", "ticker": "AAA", "company": "AAA Inc.", "day": "2026-12-29", "change": .05, "price": 106.05}
+    kept = lambda one, **more: story_record.entry(day_stories.story_of(one, CLOSES, True, exact, countries.US), "us", 100, pd.Timestamp("2026-12-29"), "day", **{"settled": False} | more)
+    move, high = kept(told), kept(told | {"kind": "high", "ticker": "TOP", "company": "Top Inc.", "price": 151.0})
+    assert move["story"]["title"] == "AAA is up 5.0% today."
+    later = _snapshot(at=pd.Timestamp("2026-12-30 12:00-05:00"))
+    ended = {one["id"]: one for one in landing_view._left_behind(later, pd.Timestamp("2026-12-30 12:00-05:00"), [move, high, kept(told | {"ticker": "BBB"}, settled=True)], [])}
+    assert list(ended) == [move["id"], high["id"]] and all(one["settled"] for one in ended.values())
+    story = ended[move["id"]]["story"]
+    assert (story["title"], story["text"], story["drawing"]["end"]) == ("AAA rose 2.7% on Tuesday.", "It had been up 5.0% earlier that day. The chart shows three months.", "$103.73")
+    story = ended[high["id"]]["story"]
+    assert story["title"].endswith("hadn’t cost this much in a year.") and story["text"].startswith("$151.00 at one point on Tuesday, above") and story["text"].endswith("It closed at $121.00.")
+    merged, _ = story_record.joined([move, high], ended.values())
+    assert merged["added"] == 100 and merged["first"]["title"] == "AAA is up 5.0% today."
+    assert not landing_view._left_behind(_snapshot(), NOON, [move], [])  # its day still goes on
+    assert not landing_view._left_behind(later, pd.Timestamp("2026-12-30 12:00-05:00"), [move], [move])  # the snapshot still tells it
 
 
 def test_small_companies_and_quiet_days_have_no_story():

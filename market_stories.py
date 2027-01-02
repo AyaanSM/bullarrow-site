@@ -14,7 +14,7 @@ COMPANIES = 500  # the largest ones, so that the thousands of tiny ones don't de
 MONTH = 21  # trading days
 FEWEST = 12  # companies in a sector, for its share to mean something
 FAR = .30  # below the high of a year
-LINK = ("markets?view=Big+Movers", "See What Is Moving")
+LINK = ("markets?view=Movers", "See What Is Moving")
 
 
 def largest(stocks, prices):

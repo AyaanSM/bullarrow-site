@@ -127,4 +127,4 @@ def share_movers(name, period, ranked, notes, through):
     note = notes.get(first["ticker"])
     title = f"{research.short_name(first['company'])} {'rose' if first['change'] > 0 else 'fell'} {research.size(first['change'])}{'' if period == '1 Day' else f' in {period.lower()}'}."
     st.html(research.share("move", f"{name}, {pd.Timestamp(through):%B} {through.day}", title, {"type": "bars", "rows": [(research.short_name(row.company), move(row.change), round(row.change, 4)) for row in top.itertuples()]},
-                           f"What we know about it: {note}." if note else "", "share-corner", "Big Movers"))
+                           f"What we know about it: {note}." if note else "", "share-corner", "Movers"))

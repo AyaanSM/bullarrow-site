@@ -127,8 +127,8 @@ export default function start({ country, trading, newest, pricesNow, follow, pag
         const size = Math.abs(change), way = size < .00005 ? "flat" : change > 0 ? "up" : "down";
         tile.classList.remove("heat-up", "heat-down", "heat-flat");
         tile.classList.add(`heat-${way}`);
-        tile.style.setProperty("--near", `${way === "flat" ? 0 : Math.min(1, .15 + 1.25 * size / .01) * 100}%`);
-        tile.style.setProperty("--far", `${Math.max(0, Math.min(1, (size - .01) / .02)) * 100}%`);
+        tile.style.setProperty("--near", `${way === "flat" ? 0 : Math.min(1, .35 + .65 * size / .02) * 100}%`);
+        tile.style.setProperty("--far", `${Math.max(0, Math.min(1, (size - .02) / .03)) * 100}%`);
     }
 
     const isNew = (found) => found && now() - found.at < NEW;

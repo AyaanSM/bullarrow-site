@@ -12,11 +12,12 @@ from pathlib import Path
 import pandas as pd
 
 import landing_view
+import story_covers
 import story_record
 import story_sheet
 from home_stories import Story
 
-KNOWN = {"id", "country", "day", "dated", "by", "story", "sources", "applies", "chart", "limits", "tickers"}  # dated is only for the writer
+KNOWN = {"id", "country", "day", "dated", "by", "story", "sources", "applies", "chart", "limits", "tickers", "cover"}  # dated is only for the writer
 DRAWN = {"type", "title", "names", "texts", "sizes", "colors", "unit", "means", "events", "note", "total", "groups", "rest", "named", "rows", "values", "mark", "marked", "end", "now", "aim", "ends", "part", "up", "leads"}
 BY = ("daily", "news")  # what the market did that day, or any other story of the reporter
 
@@ -63,10 +64,13 @@ def entry_of(written, now):
     chart = written.get("chart")
     if chart and not may_be_used(chart, written):
         raise ValueError("The chart's own words are incomplete, or it isn't one that others may use")
+    cover = written.get("cover")
+    if cover and not story_covers.fits(cover):
+        raise ValueError("The large picture is incomplete, or its kind isn't known")
     day = pd.Timestamp(written["day"])
     if not written["id"].startswith("20") or day > pd.Timestamp(now, unit="s"):
         raise ValueError("The id begins with the day, which can't be in the future")
-    return story_record.entry(story, written["country"], now, day, written["by"], key=written["id"], sources=sources, applies=applies, chart=chart, limits=written.get("limits"), tickers=written.get("tickers"))
+    return story_record.entry(story, written["country"], now, day, written["by"], key=written["id"], sources=sources, applies=applies, chart=chart, limits=written.get("limits"), tickers=written.get("tickers"), cover=cover)
 
 
 def main():
