@@ -25,7 +25,7 @@ _part = st.components.v2.component("offherd_private_loans", isolate_styles=False
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    """The page as one tool. private_loans.js starts it, and shows the older page if it doesn't load."""
     folder = data.DATA_DIR.parent / "visitor_tools"
     return (folder / "private.js").read_text().replace('"/* private.css */"', json.dumps((folder / "private.css").read_text()))
 
@@ -104,5 +104,7 @@ def draw_page(c):
         return
     draw_style(c)
     private_fund_check.draw_style(c)
+    if NEXT and SAVE:
+        st.html("<style>@media (scripting: enabled) {.block-container:not(.older) .tl-head {display: none;}}</style>")
     with st.container(key="private_loans"):
         _part(key="private_loans_part", data=({"file": SAVE()} if SAVE else found) | prices(found) | {"market": data.private_market(), "checks": private_fund_check.checks()} | ({"next": NEXT(), "companies": ALONE()} if NEXT and SAVE else {}))
