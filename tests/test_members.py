@@ -22,7 +22,7 @@ import settings
 from test_account_lists import HERE, MODULES, address, config, in_browsers, os  # noqa: F401
 
 PAGES = {"us": {"Portfolio": "portfolio"}, "in": {"Strategies": "strategies", "Portfolio": "portfolio"}}  # those that only members see at all
-WITH_PARTS = {"company_page.py": "stock", "scans_view.py": "screener", "screener_pro.py": "screener", "smart_money_view.py": "top-investors", "option_activity_view.py": "options", "basket_view.py": "strategies", "live_test_page.py": "strategies", "strategy_pair_view.py": "strategies", "screener_view.py": "strategies", "all_tests_view.py": "backtest"}
+WITH_PARTS = {"company_page.py": "stock", "scans_view.py": "screener", "screener_pro.py": "screener", "smart_money_view.py": "top-investors", "top_investors_view.py": "top-investors", "option_activity_view.py": "options", "basket_view.py": "strategies", "live_test_page.py": "strategies", "strategy_pair_view.py": "strategies", "screener_view.py": "strategies", "all_tests_view.py": "backtest"}
 
 
 def test_the_worker_knows_every_page_with_something_for_members(monkeypatch):

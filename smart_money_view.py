@@ -46,6 +46,7 @@ HOLDINGS_FILE, MOVES_FILE, QUARTERS_FILE = (DATA_DIR / name for name in ("smart_
 FIRMS_FILE, FIRM_TOTALS_FILE = DATA_DIR / "all_investors.parquet", DATA_DIR / "all_investor_totals.parquet"
 INDIAN_FILE = DATA_DIR / "in" / "smart_money.csv"
 TITLE = "Top Investors"
+FINISHED = None  # what draws the page as one tool, top_investors_view.draw_page. Only fast_site/build.py sets it
 PARAM, FIRM, LIST = "investor", "firm", "list"
 EVERYONE, TOGETHER, OWNERS = "all", "together", "owners"
 OLD_LISTS = ("top", "all")  # in the USA, everyone had a table of their own until December 2026. Now it is on the page itself
@@ -815,6 +816,11 @@ def _copied(modified):
     return investor_story.copied(moves, quarters, data.load("stocks", countries.US)["ticker"], data.load("prices", countries.US), data.load("funds", countries.US)["SPY"])
 
 
+def copied_rows():
+    """What came of the stocks that most of them bought and sold, a row per quarter, see investor_story.copied."""
+    return _copied(tuple(data.modified(name) for name in ("prices", "funds", "stocks")) + tuple(path.stat().st_mtime_ns for path in (MOVES_FILE, QUARTERS_FILE)))
+
+
 def _average(value):
     return "0%" if abs(value) < .0005 else f"{value:+.1%}".replace("-", "−")
 
@@ -827,7 +833,7 @@ def _sold_did(better, ahead, count):
 
 def draw_copied(stocks):
     """What the stocks did that most of them bought and sold, from the day on which everybody could read it."""
-    rows = _copied(tuple(data.modified(name) for name in ("prices", "funds", "stocks")) + tuple(path.stat().st_mtime_ns for path in (MOVES_FILE, QUARTERS_FILE)))
+    rows = copied_rows()
     if len(rows) < 2:
         return
     count, behind = len(rows), sum(row["bought"] < row["market"] for row in rows)
@@ -1168,6 +1174,8 @@ def draw_american(investors, colors):
     asked = _asked(investors, TABS["us"], firms.index)
     if FIRM in asked:
         return draw_firm(asked[FIRM], firms, colors)
+    if FINISHED and FINISHED(asked, investors, holdings, quarters, last, stocks):
+        return
     if PARAM in asked:
         return draw_investor(asked[PARAM], investors, holdings, moves, quarters, colors)
     which = asked.get(LIST, "")

@@ -113,6 +113,7 @@ import today_view  # noqa: E402
 import what_next_view  # noqa: E402
 import tool_data  # noqa: E402
 import watchlist_view  # noqa: E402
+import top_investors_view  # noqa: E402
 import visits  # noqa: E402
 import visitor_tools  # noqa: E402
 import what_moves_view  # noqa: E402
@@ -196,6 +197,9 @@ risk_tool_view.SAVE = lambda found: named_by_content("risks.json", page_writer.a
 risk_tool_view.KNOWN = lambda found: named_by_content("known.json", page_writer.as_json(found))
 risk_tool_view.NEXT = lambda: named_by_content("risks.js", risk_tool_view.script())
 risk_tool_view.STYLED = with_pairs
+top_investors_view.SAVE = lambda name, found: named_by_content(name, page_writer.as_json(found))  # for visitor_tools/top_investors.js
+top_investors_view.NEXT = lambda: named_by_content("top_investors.js", top_investors_view.script())
+smart_money_view.FINISHED = top_investors_view.draw_page
 
 
 def save_new_shares():
@@ -416,6 +420,8 @@ def changing(name, shown, styles, start):
         waits = f"if (!params.has('view') && !params.has('strategy')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "strategies":  # and so does the tool there
         waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "top-investors" and Site.country is countries.US and top_investors_view.is_ready():
+        waits = f"if (params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -657,7 +663,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies", "risks")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies", "risks", "top_investors")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -743,6 +749,10 @@ def build_pages(workers, search, only, with_firms=True):
         their_moves_view.SOURCE = named_by_content("theirs.json", page_writer.as_json({ticker: with_addresses(with_pairs(row)) for ticker, row in their_moves_view.all_rows().items()}))
     if "/markets" in first:
         save_moves()
+    if "/top-investors" in first and Site.country is countries.US:
+        started = time.time()
+        top_investors_view.save_all(workers)
+        print(f"Their figures took {time.time() - started:.0f} s", flush=True)
     for link in first:  # fills the caches, which the workers then share and which the browser gets as well
         visits.open(link[1:])
     pages.ONLY = only
