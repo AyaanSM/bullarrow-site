@@ -154,16 +154,16 @@ const best = (options, measure) => options
 const TOPICS = [
     ["Debt", "debt-due", "debt|debts|loans|bonds|borrowing|debt due"],
     ["Earnings and Forecasts", "estimates", "earnings|earnings date|next earnings|forecast|forecasts|estimate|estimates|eps|guidance|analysts|analyst|price target|target price|target|prediction|outlook"],
-    ["Is the Price Fair?", "the-price", "overvalued|undervalued|valuation|fair value|expensive|cheap|worth|p/e|pe|pe ratio|p/e ratio|fair price"],
+    ["Is the Price Fair?", "valuation", "overvalued|undervalued|valuation|fair value|expensive|cheap|worth|p/e|pe|pe ratio|p/e ratio|fair price"],
     ["Who Owns It", "investors", "owners|owner|ownership|investors|shareholders|holders|insiders|insider trading|who owns|who owns the most of"],
-    ["News", "the-news", "news|latest news|headlines|why is|why did"],
+    ["News", "news", "news|latest news|headlines|why is|why did"],
     ["Financials", "financials", "financials|financial statements|revenue|sales|profit|profits|net income|income statement|margins|margin"],
     ["Balance Sheet", "balance-sheet", "balance sheet|assets|cash"],
     ["Cash Flow", "cash-flow", "cash flow|free cash flow"],
     ["Competitors", "peers", "competitors|competitor|peers|rivals"],
     ["Returns", "returns", "returns|return|performance"],
     ["Chart", "chart", "price history|history|graph"],
-    ["Business", "the-business", "business|what does|business model"],
+    ["Business", "business", "business|what does|business model"],
 ].map(([name, part, words]) => [name, part, words.split("|")]);
 const FILLER = /^(is|are|of|the|for|in|s|did|do|does|what|who|how|when|much|a|its|has|have|go|up|down|falling|rising|dropping|today)$/;
 

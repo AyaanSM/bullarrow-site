@@ -124,6 +124,13 @@ const CHECKS = {
     "/charts": chart,
     "/stock/AAPL": async (page) => {
         await story(page);
+        const tabs = page.locator(".co-nav a");
+        for (const tab of [...(await tabs.all()).slice(1), tabs.first()]) { // each tab shows its own part and no other
+            await tab.click();
+            const shown = await page.evaluate(() => [...document.querySelectorAll('[class*="st-key-group_"]')].filter((part) => part.offsetHeight).map((part) => part.className.match(/group_([\w-]+)/)[1]).filter((name) => name !== "open" && name !== "top").join());
+            if (`#${shown}` !== await tab.getAttribute("href")) throw new Error(`The tab ${await tab.innerText()} shows ${shown}`);
+        }
+        await page.locator('.ov-go[href="#key-numbers"]').filter({ visible: true }).first().click();
         await page.getByRole("button", { name: /Add a Number/ }).first().click();
         await page.locator('.st-key-block_key-numbers [data-testid="stPopoverBody"]').first().waitFor();
         await page.keyboard.press("Escape");
