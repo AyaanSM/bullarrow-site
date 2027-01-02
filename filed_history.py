@@ -11,6 +11,7 @@ import pandas as pd
 
 import company_database as database
 import company_quarters
+import statements
 
 YEAR, QUARTER = "year", "quarter"
 FIGURES = (*database.MAIN, *database.EXTRA)
@@ -108,6 +109,23 @@ def with_newest_debt(table, periods):
     table, place = table.copy(), FIGURES.index("debt")
     table.at[at, "debt"] = new["debt"].iloc[0] * 1e6
     table.at[at, "how"] = table.at[at, "how"][:place] + "t" + table.at[at, "how"][place + 1:]
+    return table
+
+
+def possible(table):
+    """The table without last quarters' costs below zero that were worked out: the year and its nine months were stated differently.
+
+    A cost below zero that a report states stays. Cheniere Energy had some, from the contracts for its gas.
+    """
+    if not len(table):
+        return table
+    worked_out, table = table["kind"].eq(QUARTER), table.copy()
+    for name in statements.COSTS:
+        wrong = worked_out & table[name].lt(0) & table["how"].str[FIGURES.index(name)].str.lower().isin(["w", "f"])
+        if wrong.any():
+            table.loc[wrong, [name, f"{name}First"]] = np.nan
+            place = FIGURES.index(name)
+            table.loc[wrong, "how"] = [how[:place] + "s" + how[place + 1:] for how in table.loc[wrong, "how"]]
     return table
 
 
