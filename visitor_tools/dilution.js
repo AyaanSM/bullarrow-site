@@ -362,7 +362,7 @@ async function tool(D, host, root, tabs) {
             p = f && root.activeElement.selectionStart,
             a = rows();
         el.innerHTML =
-            (mayStart() ? `<div class="ophone">${opening()}<h3 class="oall">All Companies</h3></div>` : "") +
+            `<div class="ophone">${opening()}<h3 class="oall">All Companies</h3></div>` +
             filters() +
             '<p class="what"><b>12M Risk</b>: our estimated chance that a company adds 25% or more new shares within 12 months. Not the chance of a falling price.</p>' +
             count(a) +
@@ -386,11 +386,9 @@ async function tool(D, host, root, tabs) {
             most = S.allown ? 99 : 5;
         return `<div class="own0"><h2>${hot.length ? `${hot.length === all.length && hot.length > 1 ? `All ${all.length} of` : `${hot.length} of`} your ${all.length === 1 ? "one company" : hot.length === all.length ? "companies" : `${all.length} companies`} ${hot.length === 1 ? "needs" : "need"} attention` : all.length === 1 ? "Your company needs no attention today" : `None of your ${all.length} companies needs attention today`}</h2><p class="nt">From ${mine.length ? "your list" : "My Stocks"}, filings up to ${when(NEWEST)}.${gone.length ? ` Not rated here: ${gone.slice(0, 8).map(esc).join(", ")}${gone.length > 8 ? ` and ${gone.length - 8} more` : ""}.` : ""}</p>${hot.slice(0, most).map(row).join("")}${hot.length > most ? `<button class="lk" data-allown>Show All ${hot.length}</button>` : ""}${
             rest.length ? `<details class="ors"${hot.length ? "" : " open"}><summary>${hot.length ? `The Other ${rest.length}` : "Your Companies"}</summary>${rest.map(row).join("")}</details>` : ""
-        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months.${BIG ? ' <button class="lk" data-picture>Big Picture</button>: what dilution is, and where it is likeliest.' : ""}</p></div>`;
+        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months. <button class="lk" data-picture>Big Picture</button>: what dilution is, and where it is likeliest.</p></div>`;
     };
     // ---- Big Picture: what people without stocks of their own start with. All of it comes from the newest figures
-    const BIG = wish.has("big"), // waits for the check of 300 figures, until then only with ?big=1
-        mayStart = () => watched().length || BIG;
     const painting = () => {
         const P = START.picture || { industries: [], year: [] },
             c = by[START.example],
@@ -423,7 +421,7 @@ async function tool(D, host, root, tabs) {
 <div class="bpw">${most?.[1] ? `<section><h3>${esc(most[0])}: ${Math.abs(one - near) > 0.15 ? "about " : ""}one in ${some[near] || near} companies is rated Very High.</h3><p class="nt">Share of companies with a ${Math.round(D.limits[2] * 100)}% or higher chance of 25% more shares in a year. Press one to see them.</p>
 <div class="bpt">${tiles.map((x) => `<button data-sector="${esc(x[0])}" style="--p:${Math.min(36, Math.round(share(x) * 1.4))}%"${x[1] ? "" : " disabled"}><span>${esc(x[0])}</span><b>${share(x)}%</b>${x[3] ? logo({ t: x[3] }) : ""}</button>`).join("")}${P.industries.length > 12 ? `<button data-allind class="a"><span>${S.allind ? "Show Fewer" : `All ${P.industries.length} Industries`}</span><b>${S.allind ? "↑" : "→"}</b></button>` : ""}</div></section>` : ""}
 <section><h3>Did it happen? ${right(3)} of 100 times.</h3><p class="nt">How often 25% or more new shares followed within a year of a rating.</p>${[3, 0].map((l) => `<div class="bpe"><div><b>${right(l)}</b><small>${NAMES[l]}</small></div>${dots(right(l))}</div>`).join("")}<p class="nt">Ratings from 2017 to 2025, worked out in 2026 and not published at the time. ${lost} of 100 Very High ratings have no result and aren't counted. <button class="lk" data-torec>See Every Hit and Miss</button></p></section></div>
-<p class="nt bpf">Filings to ${dt(NEWEST, 1)}. New after each day of filings.${watched().length ? "" : ` <a class="lk" href="${SITE}/watchlist">Add Your Stocks</a>, and they come first here.`}</p></div>`;
+<p class="nt bpf">Filings to ${dt(NEWEST, 1)}. New after each day of filings. Read by our program, so open a company's filing before you rely on a figure.${watched().length ? "" : ` <a class="lk" href="${SITE}/watchlist">Add Your Stocks</a>, and they come first here.`}</p></div>`;
     };
     // the year again, one report after the other
     const play = (b) => {
@@ -825,7 +823,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         ];
         const tile = ([n, v, s, h]) => `<div><small>${n}</small>${h ? `<a target="_blank" rel="noopener" href="${h}" title="${h === src(c) ? `Open its newest report, for the period to ${dt(c.end, 1)}` : "Open the SEC filing"}"><b>${v}</b></a>` : `<b>${v}</b>`}<small>${s}</small></div>`;
         $(".mid").innerHTML =
-            `${mayStart() ? `<button class="lk toown" data-home>← ${watched().length ? "Your Companies" : "Big Picture"}</button>` : ""}<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
+            `<button class="lk toown" data-home>← ${watched().length ? "Your Companies" : "Big Picture"}</button><div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
  <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "After 25% more shares an owner's part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span></span></div>
  ${c.mg ? `<div class="warn mg"><b>It finished a merger on ${when(c.mg[0])}</b><span>Someone else controls the company now. Its figures and the ${pct(c.p)} on this page are those of the company before the merger, until its next quarterly report. <a target="_blank" rel="noopener" href="${link(c, c.mg[1])}">Read It ↗</a></span></div>` : ""}${sum(c)}${c.nt ? `<p class="sum">${esc(c.nt)}</p>` : ""}${
      NEW(c).length || c.sp.length || c.uq > 1e6
@@ -1203,7 +1201,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             .join("")}</div>
 <div class="sc edge"><table class="rows"><thead><tr>${ledCols().map(([k, v]) => `<th class="o-${k}"${OFF.s === k ? ` aria-sort="${OFF.up ? "ascending" : "descending"}"` : ""}><button data-osort="${k}">${v[0]}</button></th>`).join("")}</tr></thead><tbody>${a
             .map((x, i) => `<tr tabindex="${i ? -1 : 0}" data-deal="${esc(x.path)}"${x.plan ? " data-plan" : ""}${OFF.at === x.path ? ' class="me" aria-expanded="true"' : ""}>${ledCols().map(([k, v]) => `<td class="o-${k}${["w", "pt", "si"].includes(k) && v[1](x) == null ? " no" : ""}">${v[2](x)}</td>`).join("")}</tr>${OFF.at === x.path ? `<tr class="dl"><td colspan="${ledCols().length}">${x.c.full ? terms(x) : '<p class="empty">One moment.</p>'}</td></tr>` : ""}`)
-            .join("")}</tbody></table>${a.length ? "" : '<p class="empty">Nothing fits. Take a filter away.</p>'}${F.total > a.length ? `<button class="lk more" data-omore>Show More of ${F.total.toLocaleString("en-US")}</button>` : ""}<p class="nt">Read by our program from SEC filings of the companies in this tool, so a sale whose terms it couldn't read for certain is missing. "Net" is after costs. New Shares compares a sale with today's other shares. Left of Plan is the plan less the sales that we know, so it can be less than shown. Sales without a filing of their own aren't here.</p></div></div>`;
+            .join("")}</tbody></table>${a.length ? "" : '<p class="empty">Nothing fits. Take a filter away.</p>'}${F.total > a.length ? `<button class="lk more" data-omore>Show More of ${F.total.toLocaleString("en-US")}</button>` : ""}<p class="nt">Read by our program from SEC filings of the companies in this tool, so a sale whose terms it couldn't read for certain is missing. In our check on January 2, 2027, 19 of 50 sales had a wrong description or none, so open the filing before you rely on one. "Net" is after costs. New Shares compares a sale with today's other shares. Left of Plan is the plan less the sales that we know, so it can be less than shown. Sales without a filing of their own aren't here.</p></div></div>`;
         if (at) {
             $(".off .sc").scrollLeft = at[0];
             $(".off .sc").scrollTop = at[2];
@@ -1473,7 +1471,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
      .join(
          "",
      )}</tbody></table></section><section><h3>What It Can't Tell You</h3><p class="nt" style="font-size:13px">Whether to buy or sell. Why the shares are added: a takeover paid in shares counts like a sale for cash. How well our newest step works: we now count money and shares that came after a report and leave out sales of bonds. The test above is without that step. How good it will be from now on.</p></section>
- <section><h3>Ratings Published Before the Result</h3><table><tbody><tr><td>First saved</td><td>December 31, 2026</td></tr><tr><td>Results so far</td><td>None yet</td></tr><tr><td>First results</td><td>From the end of 2027</td></tr></tbody></table><p class="nt">Each week's ratings are saved with their date and never changed. Their hits and misses will stand here, apart from the test.</p></section></div>
+ <section><h3>Our Last Check Against Filings</h3><table><tbody><tr><td>Checked</td><td>January 2, 2027</td></tr><tr><td>Figures that matched, of 300</td><td>293</td></tr><tr><td>Share sales described right, of 50</td><td>31</td></tr></tbody></table><p class="nt">The other figures and sales were wrong or had no description. We are repairing the causes, and a larger check follows. Before you rely on a figure, open its filing.</p></section><section><h3>Ratings Published Before the Result</h3><table><tbody><tr><td>First saved</td><td>December 31, 2026</td></tr><tr><td>Results so far</td><td>None yet</td></tr><tr><td>First results</td><td>From the end of 2027</td></tr></tbody></table><p class="nt">Each week's ratings are saved with their date and never changed. Their hits and misses will stand here, apart from the test.</p></section></div>
  ${
      D.year
          ? `<div><div class="fil"><h3>Check Every Rating of 2024 <small>${YEAR.of.toLocaleString("en-US")}</small></h3><input id="rq" placeholder="Company" type="search" value="${esc(S.rq)}"><div class="pl">${Object.entries(
@@ -2345,6 +2343,6 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
     if (!by[S.t] || (!asked && !mayRead(by[S.t]))) S.t = START.example;
     S.cmp = (wish.get("with")?.toUpperCase().split(".") || last?.cmp || []).filter((t) => by[t]).slice(0, SIDE);
     if (tabs.some(([key]) => key === tab)) S.v = tab;
-    S.home = by[asked] || !mayStart() ? 0 : 1;
+    S.home = by[asked] ? 0 : 1;
     draw();
 }
