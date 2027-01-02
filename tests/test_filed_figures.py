@@ -215,6 +215,12 @@ def test_everything_that_depends_on_the_price_moves_with_the_last_close():
     assert row["dividendYield"] == pytest.approx(0.02 / 0.995)
 
 
+@pytest.mark.parametrize("margin, pe", [(-0.08, None), (0.08, 20.0)])
+def test_a_company_that_lost_money_has_no_pe(margin, pe):  # SpaceX showed a P/E of 662 beside a net margin of -8.6%
+    row = priced(100.0, 100.0, profitMargins=margin)
+    assert np.isnan(row["trailingPE"]) and np.isnan(row["trailingEps"]) if pe is None else row["trailingPE"] == pe
+
+
 def test_a_new_high_counts_as_the_highest_price():
     assert priced(100.0, 115.0)[["yearHigh", "allTimeHigh"]].tolist() == [115, 115]
 
