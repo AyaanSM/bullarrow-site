@@ -40,6 +40,7 @@ import stock_brief as brief
 import stock_case as case
 import filed_figures
 import filings_engine
+import filed_history
 import financials_view
 import forensic_checks as forensic
 import home_stories
@@ -1323,7 +1324,7 @@ def draw_company_page(ticker, stocks, colors, came_back, watch_button, draw_scan
                     panels.draw_quarter(ticker, changes, today)
             past = long_record.page(data.long_record(ticker), years)
             cards, *every_year = long_record.parts(data.long_record(ticker), years)
-            filed = foreign if len(foreign) or country is not countries.US or ticker not in data.filed_tickers() else data.filed_history(ticker)
+            filed = foreign if len(foreign) or country is not countries.US or ticker not in data.filed_tickers() else filed_history.with_newest_debt(data.filed_history(ticker), periods)
             money, rise, abroad, each = foreign["money"].iloc[0] if len(foreign) else money_names.DOLLARS, True, "", ""
             if len(foreign):
                 cards, every_year = "", ()  # those are in dollars, which some of these companies state beside their own currency

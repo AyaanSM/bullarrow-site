@@ -51,6 +51,7 @@ def prepare(table):
         own = rows["report"].notna()
         new = {name: np.array([how[at].isupper() for how in rows["how"]], dtype=bool) for at, name in enumerate(history.FIGURES)}  # not in the period's own report
         old = {name: rows[f"{name}First"].fillna(rows[name].mask(new[name])).where(own) if name not in ("eps", "shares") else rows[name] for name in history.FIGURES}
+        old["eps"] = rows["epsFirst"].fillna(rows["eps"])
         rest = rows[["cik", "kind", "end", "yearEnd", "quarter", "firstFiled", "report"]]
         ready[kind, False] = pd.concat([rest, rows[list(history.FIGURES)], calc], axis=1)
         ready[kind, True] = pd.concat([rest, pd.DataFrame(old), calc], axis=1)

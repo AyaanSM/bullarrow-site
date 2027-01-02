@@ -23,6 +23,9 @@ BROKEN = 0.10  # sales moved by more than this: the years before are of another 
 SWINGS = {"operatingIncome", "netIncome", "freeCash", "eps"}  # can be close to nothing for a while
 NEAR = 1.6  # times the shares of the period after
 SPLIT_LEAST = 0.3  # a smaller one is a stock dividend, or the count was corrected
+SAME_LOANS = 0.02  # two ways to add up a company's debt that are closer than this count the same loans
+SAME_SHARES = 0.005  # a later report that moves the number of shares by less than this didn't split them
+CENT = 0.0099, 0.0051, 0.0201  # dollars: what moves earnings per share of the same shares, what rounding takes from each figure, and what moves those that were worked out
 TINY = 0.20  # of its usual size: growth from so little says how bad the start was, not how good the end is
 
 
@@ -61,7 +64,51 @@ def on_todays_shares(table, splits):
         told = pd.notna(table["splitDone"][at])
         part = left[at] if not len(later) and told or away < before else 1 if not told and before < np.log(NEAR) else np.nan
         shares[at], eps[at] = shares[at] * part, eps[at] / part  # blank where the years after it speak against the split
-    return table.assign(shares=shares, eps=eps)
+    return table.assign(shares=shares, eps=eps, epsFirst=table["epsFirst"] / (table["eps"] / eps).where(eps.ne(0) & table["eps"].ne(0), 1) if "epsFirst" in table else np.nan)
+
+
+def first_eps(table):
+    """What each period's own report said of earnings per share, for the shares of the newest report, where a later one corrected it.
+
+    Most changes only come from a split. Those are taken out, and where it isn't clear whether there was one, this stays blank. So it
+    does where the profit stayed the same: small stock dividends, which some banks give every year, change only the shares.
+    table has the periods of every company, each oldest first.
+    """
+    done = table["splitDone"]
+    beside = [done.groupby(table["cik"]).ffill(), done.groupby(table["cik"]).bfill()]  # a last quarter has no number of shares of its own
+    done = done.fillna(beside[0].where((beside[0] / beside[1] - 1).abs() <= SAME_SHARES))
+    same = (done - 1).abs() <= SAME_SHARES
+    times = np.maximum(done, 1 / done)
+    split = (np.log(times) > SPLIT_LEAST) & ((times - (2 * times).round() / 2).abs() <= SAME_SHARES * times)  # 8 or 1.5 for 1
+    done = done.where(~split, ((2 * times).round() / 2) ** np.sign(np.log(done)))
+    first = (table["epsFirst"] / done.where(~same, 1)).where(same | split)
+    least = pd.Series(np.where(split, CENT[1] * (1 + 1 / done), CENT[0]), index=table.index)
+    least = least.mask(table["epsState"].eq(database.WORKED_OUT), np.maximum(least, CENT[2])) if "epsState" in table else least
+    moved = (table["netIncome"] - table["netIncomeFirst"]).abs() > ROUNDED[1] * table["netIncomeFirst"].abs()
+    return first.where(moved & ((table["eps"] - first).abs() >= least))
+
+
+def with_newest_debt(table, periods):
+    """One company's table with the debt of its newest quarter, which the lists of balance sheets behind the yearly debt reach months later.
+
+    periods are its rows from statements.py. Theirs is only taken if it counted the same loans as the table at the last year's end:
+    Caesars' has $12 billion there, without the $13 billion that it owes the owners of its casinos.
+    """
+    rows = periods[periods["debt"].notna()].assign(end=lambda own: pd.to_datetime(own["periodEnd"])) if len(periods) else periods
+    quarters, years = table[table["kind"].eq(QUARTER)].sort_values("end"), table[table["kind"].eq(YEAR)].sort_values("end")
+    if not len(rows) or not len(quarters) or not len(years):
+        return table
+    at, theirs = quarters.index[-1], lambda end: rows[(rows["end"] - end).dt.days.abs() <= 10].tail(1)
+    new, year = theirs(quarters["end"].iloc[-1]), theirs(years["end"].iloc[-1])
+    if pd.notna(table.at[at, "debt"]) or not len(new) or not len(year):
+        return table
+    close = lambda a, b: abs(a - b) <= SAME_LOANS * abs(b)  # also false for a blank
+    if not close(year["debt"].iloc[0] * 1e6, years["debt"].iloc[-1]) or not close(new["assets"].iloc[0] * 1e6, table.at[at, "assets"]):
+        return table
+    table, place = table.copy(), FIGURES.index("debt")
+    table.at[at, "debt"] = new["debt"].iloc[0] * 1e6
+    table.at[at, "how"] = table.at[at, "how"][:place] + "t" + table.at[at, "how"][place + 1:]
+    return table
 
 
 def complete(table):
@@ -85,14 +132,15 @@ def pack(years, quarters, companies):
         table = table.assign(kind=kind, quarter=table["quarter"] if "quarter" in table else 0, yearEnd=table["yearEnd"] if "yearEnd" in table else table["end"])
         new, done = {}, table["shares"] / table["sharesFirst"]
         table["splitDone"] = done.where(done.gt(0) & np.isfinite(done))
+        first = first_eps(table.sort_values(["cik", "end"], kind="stable"))
         for name in FIGURES:
             if name not in table:  # quarters have no debt yet
                 table[name], table[f"{name}First"] = np.nan, np.nan
             new[name] = table["report"].notna() & table[name].notna() & table[f"{name}First"].isna() & (name not in database.PER_SHARE)
             moved = (table[name] - table[f"{name}First"]).abs()
             same = moved.lt(1) | moved.lt(ROUNDED[0]) & moved.le(ROUNDED[1] * table[f"{name}First"].abs())
-            # Earnings per share and shares change with every split, which corrects nothing.
-            table[f"{name}First"] = table[f"{name}First"].mask(same | table[name].isna() | (name in database.PER_SHARE))
+            # Shares change with every split, which corrects nothing. For earnings per share see first_eps().
+            table[f"{name}First"] = table[f"{name}First"].mask(same | table[name].isna() | (name in database.PER_SHARE)) if name != "eps" else first
         states = [table[f"{name}State"].map(LETTERS).fillna("n") if f"{name}State" in table else pd.Series("n", index=table.index) for name in names]
         states = [letters.mask(new[name], letters.str.upper()) for name, letters in zip(names, states)]
         table["how"] = states[0].str.cat(states[1:])
