@@ -2,9 +2,11 @@
 // Auth0 would say about the person.
 
 import site, { AdminLog, Alerts as Real, Desk, Lists as Kept, Visitors } from "../fast_site/worker.js";
+import { copyPeople } from "../fast_site/copies.js";
+import { join } from "../fast_site/join.js";
 
 export { AdminLog, Desk, Visitors };
-export class Lists extends Kept { later() { return this.alarm(); } } // an alarm can't be called from outside
+export class Lists extends Kept { later() { return this.alarm(); } lose() { return this.ctx.storage.deleteAll(); } } // an alarm can't be called from outside
 // Emails stay here. test_alerts.py sets the time, the news and what the sending answers
 export class Alerts extends Real {
     constructor(state, env) {
@@ -38,7 +40,7 @@ function manage(url, { method, body }) {
     if (method === "PATCH") Object.assign(people.get(id), JSON.parse(body));
     if (id) return Response.json(people.get(id));
     const q = url.searchParams.get("q") ?? "", from = q.match(/(\w+):\[(\S+) TO \*\]/), words = [...q.matchAll(/\(email:\*?((?:\\.|[^*\\])+)\*/g)].map(([, word]) => word.replace(/\\/g, "").toLowerCase());
-    const found = [...people.values()].filter((one) => (!from || one[from[1]] >= from[2]) && (!q.includes("blocked:true") || one.blocked) && (!q.includes("email_verified:false") || !one.email_verified) && words.every((word) => `${one.email} ${one.name}`.toLowerCase().includes(word))).sort((one, other) => (one.created_at < other.created_at ? 1 : -1));
+    const found = [...people.values()].filter((one) => (!from || one[from[1]] >= from[2]) && (!q.includes("blocked:true") || one.blocked) && (!q.includes("email_verified:false") || !one.email_verified) && words.every((word) => `${one.email} ${one.name}`.toLowerCase().includes(word))).sort((one, other) => (one.created_at < other.created_at ? 1 : -1) * (url.searchParams.get("sort") === "created_at:1" ? -1 : 1));
     const size = Number(url.searchParams.get("per_page")), start = Number(url.searchParams.get("page") ?? 0) * size;
     return Response.json({ total: found.length, users: found.slice(start, start + size) });
 }
@@ -72,6 +74,12 @@ export default {
         if (url.pathname === "/test/runs") return request.json().then((sent) => Response.json(Object.assign(runs, sent)));
         if (url.pathname === "/test/visits") return request.json().then((counts) => env.VISITORS.get(env.VISITORS.idFromName("all")).add(counts)).then(() => Response.json("done"));
         if (url.pathname.startsWith("/test/files/")) return env.FILES.put(url.pathname.slice("/test/files/".length), request.body).then(() => Response.json("done"));
+        if (url.pathname === "/test/night") return copyPeople({ ...env, NOW: Date.parse(url.searchParams.get("at")), ...(url.searchParams.get("off") && { COPIES_SINCE: undefined }) }).then(() => Response.json("done"), (error) => Response.json(error.message)); // for test_copies.py, as all below
+        if (url.pathname === "/test/copies") return (async () => { const all = []; for (let found; !found || found.truncated;) { found = await env.BACKUPS.list({ prefix: "people/", cursor: found?.cursor }); all.push(...found.objects.map((one) => one.key)); } return Response.json(all); })(); // a list has 1,000 at most
+        if (url.pathname === "/test/copy") return env.BACKUPS.get(url.searchParams.get("key")).then((found) => found.text()).then((text) => new Response(text));
+        if (url.pathname === "/test/old-copy") return env.BACKUPS.put(url.searchParams.get("key"), "{}").then(() => Response.json("done"));
+        if (url.pathname === "/test/join") return request.json().then((both) => join(env, both)).then((found) => Response.json(found));
+        if (url.pathname === "/test/lose") return env.LISTS.get(env.LISTS.idFromName(url.searchParams.get("id"))).lose().then(() => Response.json("done"));
         if (url.pathname === "/test/now") return Response.json(now = url.searchParams.get("at"));
         if (url.pathname.startsWith("/test/alerts/")) {
             const store = env.ALERTS.get(env.ALERTS.idFromName("all")), what = url.pathname.split("/").pop();

@@ -118,7 +118,7 @@ def address(tmp_path_factory):
         subprocess.run([sys.executable, ROOT / "fast_site/build.py", "--out", built, "--stocks", "NKE,KO,AAPL", "--pages", "portfolio,watchlist,screener", "--host", "cloudflare", "--accounts"], check=True, capture_output=True)
     settings = config()
     del settings["routes"]
-    settings |= {"main": str(HERE / "auth0_worker.mjs"), "vars": {"AUTH0_DOMAIN": "auth0.test", "AUTH0_CLIENT_ID": "id", "AUTH0_CLIENT_SECRET": "s", "AUTH0_DELETE_CLIENT_ID": "d", "AUTH0_DELETE_CLIENT_SECRET": "s", "LIVE_FILES": "http://127.0.0.1:9/", "EMAIL": "-", "JOIN_OPEN_TO": "members", "POSTAL_ADDRESS": "1 Test Street", "ADMIN_EMAILS": "Boss@example.com, second@example.com", "VISITORS_KEY": hashlib.sha256(b"test-key").hexdigest(), "BACKUP_KEY": hashlib.sha256(b"copy-key").hexdigest(), "BUILD": json.dumps({"at": 1799443800000, "made": 3, "missing": ["ALTB"]})}}
+    settings |= {"main": str(HERE / "auth0_worker.mjs"), "vars": {"AUTH0_DOMAIN": "auth0.test", "AUTH0_CLIENT_ID": "id", "AUTH0_CLIENT_SECRET": "s", "AUTH0_DELETE_CLIENT_ID": "d", "AUTH0_DELETE_CLIENT_SECRET": "s", "LIVE_FILES": "http://127.0.0.1:9/", "EMAIL": "-", "JOIN_OPEN_TO": "members", "POSTAL_ADDRESS": "1 Test Street", "ADMIN_EMAILS": "Boss@example.com, second@example.com", "VISITORS_KEY": hashlib.sha256(b"test-key").hexdigest(), "BACKUP_KEY": hashlib.sha256(b"copy-key").hexdigest(), "COPIES_SINCE": "2027-02-01", "BUILD": json.dumps({"at": 1799443800000, "made": 3, "missing": ["ALTB"]})}}
     settings["r2_buckets"] = [{"binding": "BACKUPS", "bucket_name": "test-backups"}, {"binding": "FILES", "bucket_name": "test-files"}]
     settings["assets"]["directory"] = str(built)
     settings["assets"]["run_worker_first"].append("/test/*")

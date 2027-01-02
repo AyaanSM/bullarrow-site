@@ -204,7 +204,7 @@ $("after").addEventListener("click", () => { page += 1; list(); });
 // ---------------------------------------------------------------- the log
 
 const LISTS = { "portfolio": "Portfolios", "portfolio-in": "Portfolios (India)", "watchlist": "Watchlist", "watchlist-in": "Watchlist (India)", "watchlists": "Named Watchlists", "watchlists-in": "Named Watchlists (India)", "reasons": "Reasons" };
-const DID = { "marketing post": "Changed a post", "marketing add": "Added a post", "marketing numbers": "Typed in a post's numbers", "marketing network": "Added a network", list: "Looked through the accounts", open: "Opened the account", block: "Blocked it", unblock: "Unblocked it", "sign-out": "Signed them out", delete: "Deleted it" };
+const DID = { "marketing post": "Changed a post", "marketing add": "Added a post", "marketing numbers": "Typed in a post's numbers", "marketing network": "Added a network", list: "Looked through the accounts", open: "Opened the account", block: "Blocked it", unblock: "Unblocked it", "sign-out": "Signed them out", delete: "Deleted it", "bring-back": "Brought back a copy", "lost lists": "Brought back lost lists" };
 const didOf = (entry) => (DID[entry.what] ?? "Changed: " + (LISTS[entry.what.slice(5)] ?? entry.what)) + (entry.done ? "" : " (didn't finish)");
 function table(names, rows) { return el("table", {}, el("thead", {}, el("tr", {}, ...names.map((name) => el("th", { scope: "col", textContent: name })))), el("tbody", {}, ...rows.map((row) => el("tr", {}, ...row.map((it) => el("td", {}, it)))))); }
 $("log").addEventListener("toggle", async () => {
@@ -279,6 +279,17 @@ function actions(one) {
     };
     const choice = (title, text, go, look = "") => pressed(look, go, el("b", { textContent: title }), el("small", { textContent: text }));
     all.append(choice("Sign Out Everywhere", "Every device has to sign in again. Nothing is deleted.", async (it) => { if (confirm("Sign them out on every device?") && await act(it, "sign-out", "Signed out everywhere.")) open(one.id); }));
+    if (!one.since) all.append(choice("Bring Back a Copy", "Their lists as they were on one of the last 30 nights.", async (it) => {
+        it.disabled = true;
+        try {
+            const { copies } = await ask("copies?" + new URLSearchParams({ id: one.id }));
+            if (!copies.length) return sure.replaceChildren(box("tell gap", "There is no copy of this account yet."));
+            const pick = el("select", {}, ...copies.map((copy, n) => el("option", { value: n, textContent: (copy.before ? "Before a copy was brought back, " : "Night to ") + short(new Date(copy.day)) }))), go = el("button", { className: "bt main", textContent: "Bring It Back" }), form = el("form", { className: "sure" }, pick, go);
+            pick.setAttribute("aria-label", "Which copy");
+            form.addEventListener("submit", async (event) => { event.preventDefault(); const { day, before } = copies[pick.value]; if (await act(go, "bring-back", "Brought back. Their browsers show it the next time they open a page.", { day, before })) open(one.id); });
+            sure.replaceChildren(box("tell gap", el("b", { textContent: "Which night? " }), "It replaces the lists they have now, and those are kept first, so you can undo it. Lists that the copy doesn't have stay.", form)); pick.focus();
+        } catch (error) { say(error.message); } finally { it.disabled = false; }
+    }));
     if (one.admin) return [all, small("This is an admin's account, so it can't be blocked or deleted here.", "note small gap")];
     all.append(one.blocked ? choice("Unblock", "They can sign in again and find their lists as they were.", async (it) => { if (await act(it, "unblock", "Unblocked.")) { listed = false; counted = null; list().then(tell); open(one.id); } })
         : choice("Block", "They can't sign in until you undo it. Their lists stay.", async (it) => { if (confirm("Block this account? You can undo it.") && await act(it, "block", "Blocked.")) { listed = false; counted = null; list().then(tell); open(one.id); } }, "x"));
@@ -384,6 +395,10 @@ async function overview() {
         run.replaceChildren(el("h2", { textContent: "Is Everything Running?" }), ...all, ...(good.length ? [pressed("ln fold", () => { run.dataset.all = "1"; drawRun(); }, el("span", { className: "ib" }, icon("check")), el("span", {}, el("b", { textContent: good.length === all.length ? "Everything Runs" : "Everything Else" }), el("small", { textContent: "Show each" })), tag(good.length + " Fine", "g"))] : []));
     };
     drawRun();
+    ask("copies").then(({ copies }) => { // only if something is wrong. Otherwise it stands with the records
+        const wrong = troubleOf(copies);
+        if (wrong) { rows.lists = line("copy", "Copy of People's Lists", wrong, tag("Check", "a"), "#system/records"); drawRun(); }
+    }).catch(() => {});
 
     let accounts = null;
     const grown = card(), drawGrown = () => {
@@ -635,9 +650,26 @@ async function work() {
         small("Times are Central. If something stays yellow for two days, tell Claude.", "end")];
 }
 
+/** What is wrong with the nightly copies of accounts (copies.js), or "". */
+const troubleOf = (it) => (!it ? "" : it.fewer ? "Less than half as many accounts have lists as the night before" : it.late ? (it.at ? "Not finished since " + central(it.at) : "No copy yet") : it.failed ? many(it.failed, "account", "accounts") + " couldn't be copied" : "");
+/** The copies of people's lists, and what to do if the storage of all accounts was lost. */
+function peopleCard(it) {
+    if (!it) return null;
+    const wrong = troubleOf(it), day = el("input", { type: "date", required: true, max: it.day ?? "" }), go = el("button", { className: "bt", textContent: "Bring Back Lost Lists" }), form = el("form", { className: "sure" }, day, go);
+    day.setAttribute("aria-label", "The night whose copy to use");
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!confirm("Give every account that has nothing saved its lists of that night? Accounts that have something stay as they are.")) return;
+        go.disabled = true;
+        try { let back = 0, after = null; do { const done = await ask("copies", { day: day.value, after }); back += done.back; ({ after } = done); } while (after); say(many(back, "account has", "accounts have") + " their lists again."); } catch (error) { say(error.message); } finally { go.disabled = false; }
+    });
+    return card(over("People's Accounts and Lists", wrong ? tag("Check", "a") : it.at ? tag("Fine", "g") : null), small(wrong ? wrong + "." : it.at ? many(it.accounts, "account", "accounts") + " copied " + central(it.at) + ". " + many(it.days, "night is", "nights are") + " kept, 30 at most." : "The first copy is made in the night to " + long(new Date(it.since)) + "."),
+        it.at ? el("details", { className: "gap" }, el("summary", { textContent: "If Everybody's Lists Were Lost" }), small("Choose the last night when all was well. For one person, open their account instead."), form) : null);
+}
+
 async function records() {
-    const { records: it } = await ask("records");
-    if (!it) return [parts("Records"), el("p", { className: "lead" }, el("b", { textContent: "The records can't be read. " }), "The private storage gave no list of copies. That doesn't mean that anything is lost.")];
+    const [{ records: it }, people] = await Promise.all([ask("records"), ask("copies").then(({ copies }) => peopleCard(copies)).catch(() => null)]);
+    if (!it) return [parts("Records"), el("p", { className: "lead" }, el("b", { textContent: "The records can't be read. " }), "The private storage gave no list of copies. That doesn't mean that anything is lost."), people];
     const begun = Math.max(0, Math.min(...it.records.map((one) => one.days.findIndex((state) => state !== "before")).filter((n) => n >= 0), it.days.length - 2)); // days before any record are left out
     it.days = it.days.slice(begun); for (const one of it.records) one.days = one.days.slice(begun);
     const title = (day) => short(new Date(day)), gone = it.records.flatMap((one) => one.days.flatMap((state, n) => (state === "missing" ? [one.name + ", " + title(it.days[n])] : []))), late = Date.now() - it.copied > 30 * 36e5;
@@ -653,6 +685,7 @@ async function records() {
             proof("copy", !late && !it.problems, "Second Copy Made", number(it.files) + " files, " + central(it.copied) + (it.problems ? ". " + many(it.problems, "file", "files") + " couldn't be copied" : "")),
             proof("back", it.tested && Date.now() - Date.parse(it.tested) < 35 * 864e5, "Restore Tested", it.tested ? "Every file compared, " + title(it.tested) : "Not yet"),
             proof("code", it.code && Date.now() - it.code < 3 * 864e5, "Code Copied", it.code ? "With its history, " + central(it.code) : "Not yet"))),
+        people,
         small("A day counts once its copy is in our private storage. A missed day stays marked and is never filled in later. Risk Monitor and Our Strategies are saved only when something is new.", "end")];
 }
 

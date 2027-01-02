@@ -16,6 +16,7 @@
 // the application that looks after accounts. Without the first three there is no sign-in. ADMIN_EMAILS names the admins.
 
 import { answerAbout, forgetAlerts, keepAlerts } from "./alerts.js";
+import { forgetCopies } from "./copies.js";
 import { aboutJoining, bothOf, homeOf, join, JOIN_FOR, mayJoin, refusal, separate } from "./join.js";
 
 const WAYS = { google: "google-oauth2", email: "Username-Password-Authentication" };
@@ -225,10 +226,12 @@ export async function erase(env, id) {
         const done = await managed(env, `users/${encodeURIComponent(one)}`, { method: "DELETE" });
         if (done.status !== 204) throw new Error(`the delete request answered ${done.status}`);
     }
+    await forgetCopies(env, all); // while both stores still know of each other, as whoever presses again after a fault needs that
     for (const one of all) { // only once the accounts are gone
         await forgetAlerts(env, one);
         await storeOf(env, { id: one })?.forget(seconds());
     }
+    await forgetCopies(env, all).catch((error) => console.error(`Copies of a deleted account: ${error.message}`)); // one that the night made in between. copies.js looks for that too
 }
 
 async function remove(env, url, user) {

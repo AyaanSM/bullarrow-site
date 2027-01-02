@@ -5,7 +5,9 @@
 //   /admin/counts               how many are new, came lately or are blocked, and how many were opened on each day
 //   /admin/account?id=          one of them with its lists
 //   /admin/log                  what admins did
-//   POST /admin/account         {id, do}: block, unblock, sign-out, delete (with the address typed again) or save (a list)
+//   /admin/copies               how last night's copies of accounts went, and with ?id= the days that one has a copy of (copies.js)
+//   POST /admin/account         {id, do}: block, unblock, sign-out, delete (with the address typed again), save (a list) or bring-back (a copy)
+//   POST /admin/copies          {day, after}: after everything was lost, gives each account without anything its lists of that day
 //   /admin/history              a company's whole past, not yet for everybody, see history_files.js
 //   /admin/data/...             questions to the data service, before programs may ask, see data_admin.js
 //   /admin/check-up             a check-up of funds and portfolios, see check_up.js
@@ -21,6 +23,7 @@
 import { framed } from "./admin_frame.js";
 import { PAGE } from "./admin_page.js";
 import { aboutEmails } from "./alerts.js";
+import { aboutCopies, bringAllBack, bringBack, copiesOf } from "./copies.js";
 import { checkUp, checkUpPage } from "./check_up.js";
 import { desk } from "./desk.js";
 import { fundReport, fundReportPage, newReportPage, openReport } from "./fund_report.js";
@@ -111,17 +114,19 @@ const DO = {
     "sign-out": async (env, { id }) => storeOf(env, { id: await homeOf(env, id) }).signOut(Math.floor(Date.now() / 1000)),
     delete: (env, { id }) => erase(env, id),
     save: async (env, { id, name, rev, text }) => storeOf(env, { id: await homeOf(env, id) }).put(name, rev, text),
+    "bring-back": async (env, { id, day, before }) => ({ saved: await bringBack(env, await homeOf(env, id), day, before === true) }),
 };
 
 async function change(env, user, sent) {
     if (!ID.test(sent?.id ?? "") || !Object.hasOwn(DO, sent.do ?? "")) return say({ error: "That isn't something this page can do." }, 400);
     if (sent.do === "save" && !fits(sent)) return say({ error: "That list can't be saved." }, 400);
-    if (sent.do === "save" && !mayLook(env, user, await homeOf(env, sent.id))) return say({ error: "Lists can't be opened yet." }, 403);
+    if (["save", "bring-back"].includes(sent.do) && !mayLook(env, user, await homeOf(env, sent.id))) return say({ error: "Lists can't be opened yet." }, 403);
     const found = await asked(env, `users/${encodeURIComponent(sent.id)}?fields=user_id,email&include_fields=true`);
     if (["block", "delete"].includes(sent.do) && (await bothOf(env, sent.id)).some((id) => isAdmins(env, { id, email: found.email }))) return say({ error: "An admin's account can't be blocked or deleted here." }, 403);
     if (sent.do === "delete" && String(sent.sure ?? "").trim().toLowerCase() !== (found.email || sent.id).toLowerCase()) return say({ error: "The address you typed isn't this account's." }, 400);
     const log = logOf(env), entry = await log.begin(user.email, sent.do === "save" ? `save ${sent.name}` : sent.do, await codeOf(sent.id));
     const done = await DO[sent.do](env, sent);
+    if (done?.saved === false && sent.do === "bring-back") return say({ error: "There is no copy of that day." }, 404);
     if (done?.saved === false) return say({ error: "They changed this list in the meantime. Open the account again to see it." }, 409);
     await log.finish(entry);
     return say({ done: true });
@@ -167,6 +172,11 @@ export async function admin(request, env, context, url) {
     try {
         if (!reading) {
             if (request.headers.get("origin") !== url.origin) return say({ error: "not allowed" }, 403);
+            if (what === "copies" && request.method === "POST") {
+                const sent = await request.json().catch(() => null), entry = await logOf(env).begin(who.user.email, "lost lists"), done = await bringAllBack(env, sent?.day, sent?.after);
+                if (done) await logOf(env).finish(entry);
+                return done ? say(done) : say({ error: "That isn't a day." }, 400);
+            }
             if (what !== "account") {
                 const entry = ["post", "add", "numbers", "network"].includes(what) ? await logOf(env).begin(who.user.email, `marketing ${what}`) : null, done = await desk(request, env, context, url, what);
                 if (entry !== null && done?.ok) await logOf(env).finish(entry);
@@ -183,6 +193,7 @@ export async function admin(request, env, context, url) {
         const shown = await desk(request, env, context, url, what);
         if (shown) return shown;
         const id = url.searchParams.get("id") ?? "";
+        if (what === "copies") return id && !ID.test(id) ? null : say(id ? { copies: await copiesOf(env, await homeOf(env, id)) } : { copies: await aboutCopies(env) });
         if (!["accounts", "counts", "account"].includes(what) || (what === "account" && !ID.test(id))) return null;
         const entry = what === "counts" ? null : await logOf(env).begin(who.user.email, what === "account" ? "open" : "list", what === "account" ? await codeOf(id) : "");
         const found = what === "accounts" ? await accounts(env, url) : what === "counts" ? await counts(env) : await account(env, who.user, id);
