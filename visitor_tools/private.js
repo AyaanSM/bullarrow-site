@@ -1,7 +1,8 @@
-// Private Market as a tool: a big picture to begin with, then every loan, every fund, what startups and buyout funds raise, and 22 years. It stands at ?new=1 until
-// it takes the place of the older page in private_loans.js, which starts it. All sentences are worked out from the figures, so a new quarter brings new ones.
+// Private Market as a tool: a big picture to begin with, then every loan, every fund, what startups and buyout funds raise, and 22 years.
+// private_loans.js starts it. All sentences are worked out from the figures, so a new quarter brings new ones.
 const STYLES = "/* private.css */"; // put in by private_loans_view.py
 const TABS = [["big", "Big Picture"], ["loans", "Loans"], ["funds", "Funds"], ["equity", "Equity and Startups", "Equity"], ["history", "History"]];
+const OLDER = { industries: "big", moves: "loans", compare: "loans", funds: "funds", equity: "equity", startups: "equity" }; // tabs of the page before January 2027, in links that people kept
 const PICKS = [["all", "All"], ["apart", "$5+ Apart"], ["cut", "Cut $1+"], ["up", "Raised $1+"], ["weak", "Weak"], ["one", "No Second Value"]];
 const WEAK = 90, GOOD = 98, NEAR = 1, TWO = 2, FAR = 5, HIGH = 95, MANY = 5, FINDS = 5, ODD = 15, STEP = 40, ROWS = 8, YEAR = 4;
 const KEPT = "offherd:private-funds", POPULAR = ["ARCC", "OBDC", "BXSL", "MAIN"]; // the same list as on the page before
@@ -81,15 +82,15 @@ async function tool(data, host, root, tools) {
     let mine = stored().filter((key) => F.some((fund) => fund.key === key)), timer = 0;
     const P = { at: 0, who: null, step: null, pick: "all", kind: "", ask: "", shown: STEP, funds: "all", fundAsk: "", fundShown: STEP, rows: ROWS, view: "" };
     function place() {
-        const asked = new URLSearchParams(location.search), loan = asked.get("loan"), company = asked.get("company"), fund = asked.get("fund"), tab = asked.get("view");
+        const asked = new URLSearchParams(location.search), loan = asked.get("loan"), company = asked.get("company"), fund = asked.get("fund"), tab = asked.get("view") ?? OLDER[asked.get("tab")];
         return { loan, company, fund, tab: loan || company ? "loans" : fund ? "funds" : TABS.some(([key]) => key === tab) ? tab : "big", deep: !!(loan || company || fund) };
     }
-    const link = (wanted) => `?${new URLSearchParams({ new: 1, ...wanted })}`, goes = (wanted) => `data-go="${safe(link(wanted))}"`;
+    const link = (wanted) => `?${new URLSearchParams(wanted)}`, goes = (wanted) => `data-go="${safe(link(wanted))}"`;
     let S = place();
     function go(address, stay) {
-        if (address !== location.search) {
+        if ((address === "?" ? "" : address) !== location.search) { // "?" alone is Big Picture
             history.replaceState({ ...history.state, privatetool: true, at: scrollY }, "");
-            history.pushState({ ...history.state, at: 0 }, "", here + address);
+            history.pushState({ ...history.state, at: 0 }, "", here + (address === "?" ? "" : address));
         }
         S = place();
         P.who = null; P.rows = ROWS; P.view = "";

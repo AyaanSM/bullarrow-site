@@ -346,7 +346,7 @@ def save_part(name, key, data):
     if name == "offherd_picture_reader":
         parts = page_writer.COMPONENTS[name]
         return [f'<script type="application/json">{page_writer.as_json(data)}</script><template shadowrootmode="open"><style>{parts["css"]}</style>{parts["html"]}</template>']
-    if name in ("offherd_worries", "offherd_dilution", "offherd_private_loans", "offherd_industries", "offherd_boss_years", "offherd_realistic"):
+    if name in ("offherd_worries", "offherd_dilution", "offherd_private_loans", "offherd_industries", "offherd_boss_years", "offherd_realistic", "offherd_trades"):
         return [f'<script type="application/json">{page_writer.as_json(data).replace("</", "<\\/")}</script>']
     if name == "offherd_quote":
         quotes[data["symbol"]] = data

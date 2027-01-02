@@ -1,4 +1,4 @@
-// What Company Financial History (history.js, data_page.js) asks the data service. admin.js has checked who asks.
+// What Company Financials (history.js, data_page.js) asks the data service. admin.js has checked who asks.
 //
 //   /admin/data                         the earlier address of the view Connect a Program, leads there
 //   /admin/data/questions               every question with what it takes, and whether programs can ask yet

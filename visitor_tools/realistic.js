@@ -109,18 +109,19 @@ async function tool(data, host, root) {
     const number = (text, low, high) => (text !== null && text.trim() !== "" && Number(text) >= low && Number(text) <= high ? Number(text) : null);
     function read() {
         const asked = new URLSearchParams(location.search), ticker = asked.get("company")?.toUpperCase();
-        Object.assign(S, fresh(), { tab: TABS.some(([key]) => key === asked.get("tab")) ? asked.get("tab") : "big", ticker: at.has(ticker) ? ticker : last() });
+        const tab = asked.get("tab") ?? { one: "companies", two: "compare", own: "mine", past: "history" }[asked.get("view")] ?? (["growth", "want", "years"].some((key) => asked.has(key)) ? "companies" : "big"); // view is from links before January 2027
+        Object.assign(S, fresh(), { tab: TABS.some(([key]) => key === tab) ? tab : "big", ticker: at.has(ticker) ? ticker : last() });
         one = S.tab === "companies" && at.has(ticker);
         const pe = asked.get("pe"), years = Number(asked.get("years")), want = number(asked.get("want"), 1, 30), own = number(asked.get("growth"), D.low, 60);
         if (pe === "usual" || pe === "now") S.pe = pe; else S.pe = number(pe, 3, 200) ?? USUAL.pe;
         if (YEARS.includes(years)) S.years = years;
         if (want !== null) S.want = want / 100;
         if (own !== null) S.own = own / 100;
-        const beside = (asked.get("with") ?? "").toUpperCase().split(",").filter((name) => at.has(name));
+        const beside = `${asked.get("view") === "two" && ticker ? `${ticker},` : ""}${asked.get("with") ?? ""}`.toUpperCase().split(",").filter((name) => at.has(name));
         S.with = beside.length ? [...new Set(beside)].slice(0, MOST) : ["AAPL", "NVDA", "MSFT", "TSLA"].filter((name) => at.has(name));
     }
     function address() {
-        const asked = new URLSearchParams({ new: 1 });
+        const asked = new URLSearchParams();
         if (S.tab !== "big") asked.set("tab", S.tab);
         if (S.tab === "big" || S.tab === "companies" && (one || !phone())) {
             asked.set("company", S.ticker);
@@ -132,10 +133,13 @@ async function tool(data, host, root) {
             if (S.own !== null) asked.set("growth", +(S.own * 100).toFixed(1));
         }
         if (S.tab === "compare") asked.set("with", S.with.join(","));
-        return `${location.pathname}?${asked}`;
+        return `${location.pathname}${asked.size ? `?${asked}` : ""}`;
     }
-    const go = (step) => { // a step that Back undoes, or only the newest address
-        if (step) { history.replaceState({ ...history.state, realistic: true, at: scrollY }, ""); history.pushState({ ...history.state, at: 0 }, "", address()); } else history.replaceState({ ...history.state, realistic: true }, "", address());
+    const go = (change) => { // change is a step that Back undoes. Without one, only the address is renewed
+        history.replaceState({ ...history.state, realistic: true, at: scrollY }, "");
+        if (!change) return history.replaceState(history.state, "", address());
+        change();
+        history.pushState({ ...history.state, at: 0 }, "", address()); // after the change, as search_box/page.js takes a push of the same address for none
     };
     const choose = (ticker) => { Object.assign(S, { ticker, pe: USUAL.pe, own: null }); keep("growth-company", ticker); };
 
@@ -351,12 +355,12 @@ async function tool(data, host, root) {
         pictures();
     };
     const list = () => { $(".rows").innerHTML = rows(); };
-    const open = (ticker, up) => { go(false); choose(ticker); go(true); draw(up ? 0 : null); };
+    const open = (ticker, up) => { go(() => choose(ticker)); draw(up ? 0 : null); };
 
     function take(key, ticker) { // from a search field
         if (key === "open") return open(ticker);
         if (!S.with.includes(ticker)) S.with.push(ticker);
-        go(false);
+        go();
         draw(null);
     }
     on(root, "click", ({ target }) => {
@@ -364,14 +368,11 @@ async function tool(data, host, root) {
         if (!target.closest(".finder")) for (const box of all(".sug")) box.hidden = true;
         if (!button) return;
         if (its.take) take(its.key, its.take);
-        else if (its.tab) { go(true); S.tab = its.tab; one = false; go(false); draw(); if (its.to) $(`#${its.to}`).scrollIntoView(); }
+        else if (its.tab) { go(() => { S.tab = its.tab; one = false; }); draw(); if (its.to) $(`#${its.to}`).scrollIntoView(); }
         else if (its.open) open(its.open, "up" in its);
         else if (its.row) {
             const inside = S.tab === "companies" && !phone();
-            go(true);
-            S.tab = "companies"; one = true;
-            choose(its.row);
-            go(false);
+            go(() => { S.tab = "companies"; one = true; choose(its.row); });
             if (inside) { for (const row of all(".rows [data-row]")) row.setAttribute("aria-pressed", row === button); $(".mid").innerHTML = detail(); $(".mid").scrollTop = 0; pictures(); } else draw();
         } else if (its.set) {
             const { set, value } = its;
@@ -379,12 +380,12 @@ async function tool(data, host, root) {
             if (set === "what" || set === "span") { S[set] = set === "span" ? Number(value) : value; return draw(null); }
             if (set === "want") S.own = null;
             S[set] = set === "pe" ? value : Number(value);
-            go(false);
+            go();
             redraw();
             $(`[data-set="${set}"][data-value="${value}"]`)?.focus({ preventScroll: true });
         } else if ("next" in its) { S.shown += STEP; list(); }
-        else if (its.drop) { S.with = S.with.filter((ticker) => ticker !== its.drop); if (!S.with.length) S.with = [last()]; go(false); draw(null); }
-        else if ("back" in its) { one = false; go(true); draw(); }
+        else if (its.drop) { S.with = S.with.filter((ticker) => ticker !== its.drop); if (!S.with.length) S.with = [last()]; go(); draw(null); }
+        else if ("back" in its) { go(() => { one = false; }); draw(); }
     });
     let typing;
     const typed = (field) => {
@@ -393,7 +394,7 @@ async function tool(data, host, root) {
         const { type } = field.dataset, text = field.value.replace("%", "").replace("−", "-"), focused = root.activeElement === field;
         if (type === "pe") S.pe = number(text, 3, 200) ?? USUAL.pe;
         else { const growth = number(text, D.low, 60); S.own = growth === null ? null : growth / 100; }
-        go(false);
+        go();
         redraw();
         const next = $(`[data-type="${type}"]`);
         next.replaceWith(field); // the same field stays, so that typing goes on
@@ -419,10 +420,10 @@ async function tool(data, host, root) {
         if (pick === "kind") { S.kind = target.value; draw(null); }
         if (type) { clearTimeout(typing); typing = setTimeout(() => typed(target), 300); } // after the press that ended it, which would miss its button otherwise
     });
-    on(window, "popstate", ({ state }) => { if (!new URLSearchParams(location.search).has("new")) return location.reload(); read(); draw(state?.at ?? 0); });
+    on(window, "popstate", ({ state }) => { if (!state?.realistic) return; read(); draw(state?.at ?? 0); });
     let wide = innerWidth, waits;
     on(window, "resize", () => { if (innerWidth === wide) return; clearTimeout(waits); waits = setTimeout(() => { const other = innerWidth < 900 !== wide < 900; wide = innerWidth; other ? draw(null) : pictures(); }, 120); });
     read();
-    go(false);
+    history.replaceState({ ...history.state, realistic: true }, ""); // the address stays as it came until something is pressed
     draw(null);
 }

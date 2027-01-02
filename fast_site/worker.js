@@ -48,6 +48,8 @@ async function fromLive(request, env, context, path) {
 
 // The page for an address that isn't here. A file of the next version can have the same name, so no browser may keep this answer
 async function missing(env, url) {
+    const grown = url.pathname.match(/^\/realistic-growth\/(?:company-([a-z0-9-]+)|.*)/); // its companies had files of their own until January 2027
+    if (grown) return Response.redirect(`${url.origin}/realistic-growth${/^[a-z]+$/.test(grown[1] ?? "") ? `?company=${grown[1].toUpperCase()}` : ""}`, 301);
     const page = await env.ASSETS.fetch(new URL("/404", url));
     return new Response(page.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "strict-transport-security": "max-age=31536000" } });
 }

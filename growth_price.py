@@ -81,6 +81,8 @@ def _start(ticker, row, final_pe, margin, today):
 def _reported(periods, now):
     """The profit of the last twelve months as in the reports. The sums start from profit per share, which times today's shares comes a little off after buybacks."""
     newest = tables.pick(periods, LATEST)["netIncome"].dropna() if len(periods) else ()
+    if not len(newest) and len(periods):  # the last twelve months are the last full year
+        newest = tables.pick(periods, YEAR)["netIncome"].tail(1).dropna()
     return float(newest.iloc[-1]) * 1e6 if len(newest) and now / 1.15 < newest.iloc[-1] * 1e6 < now * 1.15 else now
 
 

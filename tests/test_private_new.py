@@ -1,4 +1,4 @@
-"""The new page Private Market, visitor_tools/private.js, which private_loans.js starts at ?new=1."""
+"""The new page Private Market, visitor_tools/private.js, which private_loans.js starts."""
 
 import json
 import re
@@ -68,3 +68,9 @@ def test_small_rules():
 def test_companies_without_a_second_value_have_what_the_page_reads():
     rows = json.loads(data.PRIVATE_COMPANIES_FILE.read_text())["rows"]
     assert all(len(row) == 10 for row in rows)
+
+
+def test_links_to_the_tabs_of_the_page_before_still_open_one():
+    before = re.search(r"const VIEWS = (\[.*\]);", (TOOLS / "private_market.js").read_text())[1]
+    assert {key for key, *_ in json.loads(before) if key} == set(_run("Object.keys(OLDER)"))
+    assert set(_run("Object.values(OLDER)")) <= set(_run("TABS.map(([key]) => key)"))

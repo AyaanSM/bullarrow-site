@@ -179,8 +179,10 @@ private_loans_view.NEXT = lambda: named_by_content("private.js", private_loans_v
 company_signs_view.SAVE = lambda found: named_by_content("industries.json", page_writer.as_json(found))  # for visitor_tools/industries.js
 company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json", page_writer.as_json(found))  # for the new page, which also shows the reports
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
-growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for the new page, visitor_tools/realistic.js
+growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
 
 
 def save_new_shares():
@@ -383,9 +385,9 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
-    if path == "realistic-growth":  # only its new page reads the address itself
-        waits = f"if (params.has('new')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
+        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -527,13 +529,16 @@ def build_move():
 
 
 def build_history():
-    """Company Financial History, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
+    """Company Financials, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
     out = draw("privacy")
-    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financial History</h1>
+    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financials</h1>
 <p class="page-lead" id="history-lead">What companies told the SEC in every year and quarter, as first reported and as corrected since, ready for Excel and for programs.</p></div></div>"""
     body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
-    code = named_by_content("history.js", (HERE / "history.js").read_text().replace("WORKBOOK", named_by_content("workbook.js", (HERE / "workbook.js").read_text())).replace("DATA_PAGE", named_by_content("data_page.js", (HERE / "data_page.js").read_text())).replace("HISTORY_START", named_by_content("history_start.js", (HERE / "history_start.js").read_text())))
-    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financial History | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
+    code = (HERE / "history.js").read_text()
+    for mark, name in {"WORKBOOK": "workbook.js", "DATA_PAGE": "data_page.js", "HISTORY_START": "history_start.js", "COMPANY_ONE": "company_one.js", "COMPANY_STATEMENTS": "company_statements.js"}.items():
+        code = code.replace(f'"{mark}"', f'"{named_by_content(name, (HERE / name).read_text())}"')
+    code = named_by_content("history.js", code)
+    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financials | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
 
 
 def build_admin_frame():
@@ -622,7 +627,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)

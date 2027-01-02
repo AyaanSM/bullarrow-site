@@ -55,7 +55,7 @@ async function fill(version = 1, round = 0) {
 
 const cases = {
     async history() {
-        const paths = ["/admin/history", "/admin/history.html", "/admin/history/list", "/admin/history/company?id=77", "/admin/history/start", "/admin/history/sold?of=77"], member = await device(user("ann")), one = await device(boss, { acceptDownloads: true }), out = {};
+        const paths = ["/admin/history", "/admin/history.html", "/admin/history/list", "/admin/history/company?id=77", "/admin/history/start", "/admin/history/sold?of=77", "/admin/history/notes?id=77"], member = await device(user("ann")), one = await device(boss, { acceptDownloads: true }), out = {};
         const text = gzipSync(JSON.stringify(COMPANY)), head = Buffer.alloc(16);
         [1, 77, 16, text.length].forEach((value, at) => head.writeUInt32LE(value, 4 * at));
         const put = (file, body) => fetch(`${address}/test/files/company-history/${file}`, { method: "PUT", body });
@@ -65,6 +65,7 @@ const cases = {
         out.nothingYet = [await one.status("/admin/history/list"), await one.status("/admin/history/company?id=77"), await one.status("/admin/history/start")];
         const row = { id: 77, name: "Test Company", t: "TST", say: "Up 10 years in a row", title: "Test Company Has Sold More Every Year", what: "sales", from: 2022, v: [1000, 2000], old: 0 };
         await put("start.json", JSON.stringify({ made: "2027-01-03", lists: { streaks: [row] }, stories: [row], latest: [{ id: 77, name: "Test Company", t: "TST", money: "USD", period: "Quarter to Dec 2026", filed: "2027-01-02", report: "77/1", sales: [3e9, 2e9, 2.5e9], profit: [-1e8, 2e8, 2e8], changed: 1, first: ["Revenue", "2025", 9e9, 8e9] }] }));
+        await put("notes-13.json", JSON.stringify({ made: "2027-01-03", companies: { 77: { head: "Test Sold More.", fear: { "2023-12-31": 3 }, tiles: [{ title: "Which Funds Hold It?", big: "2", small: "of 9 funds", text: "They have it.", of: "Fund Reports", to: "fund-reports?fund=VOO" }] } } }));
         await put("sold.json", JSON.stringify({ "77/1": ["sold", "Soap"], "8/1": ["sold", "Other"] }));
         await put("files-1.bin", Buffer.concat([head, text]));
         await put("list.json", JSON.stringify({ made: "2027-01-03", companies: [[77, "Test Company", ["TST"], ["Old Name"], "", "2022", "2023", 2, 1, "USD", 5]] }));
@@ -74,19 +75,22 @@ const cases = {
         page.on("pageerror", (error) => wrong.push(error.message));
         out.named = await one.json("/admin/history/sold?of=77");
         await page.goto(`${address}/admin/history`);
-        out.start = [await page.locator(".hs-story h2").innerText(), await page.locator(".hs-row").count(), await page.locator(".hi-head").count()];
-        await page.getByRole("tab", { name: "Latest Results" }).click();
+        out.start = [await page.locator(".hs-story h2").innerText(), await page.locator(".hs-row").count(), await page.locator(".co-main").count()];
+        await page.getByRole("button", { name: "Latest Results" }).click();
         out.latest = (await page.locator(".hs-in").innerText()).replaceAll(/\s+/g, " ");
-        await page.getByRole("tab", { name: "My Stocks" }).click();
+        await page.getByRole("button", { name: "My Stocks" }).first().click();
         out.none = await page.locator(".hs-none h2").innerText();
         await page.evaluate(() => localStorage.setItem("offherd:watchlist", '["TST","SPY"]')); await page.reload();
         await page.locator(".hs-row svg").waitFor();
         out.own = await page.locator(".hs-rows, .hi-source").allInnerTexts().then((all) => all.map((one) => one.replaceAll(/\s+/g, " ")));
         await page.locator(".hs-row").click();
-        await page.locator(".hi-head h2").waitFor();
+        out.title = await page.locator(".co-main h2").innerText();
         out.at = new URL(page.url()).search;
-        await page.locator(".hi-table[aria-label=Figures] table").waitFor();
-        out.title = await page.locator(".hi-head h2").innerText();
+        out.tile = await page.locator(`a[href$="/fund-reports?fund=VOO"]`).count();
+        out.without = [await one.json("/admin/history/notes?id=78"), await one.json("/admin/history/notes?id=x")];
+        await page.getByRole("tab", { name: "Statements", exact: true }).click();
+        await page.locator(".cs-table").first().waitFor();
+        out.statements = [new URL(page.url()).search, await page.locator(".cs-head h2").innerText()];
         const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Excel/ }).first().click()]);
         out.file = file.suggestedFilename(); out.wrong = wrong;
         if (pictures) await page.screenshot({ path: `${pictures}/history.png`, fullPage: true });
