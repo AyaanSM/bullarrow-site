@@ -459,7 +459,7 @@ function wire() {
     for (const part of all('[data-part="offherd_dilution"]', main)) import(site.code.dilution).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
     for (const part of all('[data-part="offherd_boss_years"]', main)) import(site.code.boss_years).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
     for (const part of all('[data-part="offherd_realistic"]', main)) import(site.code.realistic).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
-    for (const part of all('[data-part="offherd_trades"]', main)) import(site.code.trades).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
+    for (const part of all('[data-part="offherd_trades"]', main)) import(site.code.trades).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part })).catch(() => part.closest(".block-container").classList.add("older"));
     for (const part of all('[data-part="offherd_strategies"]', main)) import(site.code.strategies).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
     for (const part of all('[data-part="offherd_risks"]', main)) import(site.code.risks).then(({ default: run }) => run({ data: JSON.parse($("script", part).textContent), parentElement: part }));
     for (const window of all("dialog", main)) if (!window.open) window.showModal();
@@ -740,7 +740,7 @@ async function catchUp(isLate) {
 async function open(lent) {
     tools = lent;
     const asked = Object.fromEntries(new URLSearchParams(location.search));
-    const other = Object.keys(asked).length > 0 && !["company-worries", "share-dilution-risk", "private-loans", "industry-sales", "boss-pay", "takeovers", "realistic-growth", "what-happens-next"].includes(page.address) && !(page.address === "options" && ["new", "tab", "day", "contract", "of"].some((name) => name in asked)) && !(page.address === "strategies" && ("of" in asked || "tab" in asked)); // an address that has no file of its own. These read theirs themselves
+    const other = Object.keys(asked).length > 0 && !["company-worries", "share-dilution-risk", "private-loans", "industry-sales", "boss-pay", "takeovers", "realistic-growth", "what-happens-next"].includes(page.address) && !(page.address === "options" && !asked.view && !asked.strategy) && !(page.address === "strategies" && ("of" in asked || "tab" in asked)); // an address that has no file of its own. These read theirs themselves
     if (page.address === "screener" && (MOVED[asked.kind] || asked.investor)) {
         const { kind, ...rest } = asked;
         return location.replace(`${site.base}/${MOVED[kind] ?? "top-investors"}${Object.keys(rest).length ? `?${new URLSearchParams(rest)}` : ""}`);

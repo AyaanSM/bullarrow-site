@@ -232,7 +232,7 @@ svg polyline { fill: none; stroke: var(--ink); stroke-width: 2; }
 circle[data-contract] { cursor: pointer; stroke: var(--back); stroke-width: 1; fill-opacity: .6; }
 circle.C { fill: var(--call); }
 circle.P { fill: var(--put); }
-svg .in { pointer-events: none; }
+svg .in { pointer-events: none; paint-order: stroke; stroke: var(--back); stroke-width: 4px; stroke-opacity: .7; }
 .rw.five { grid-template-columns: minmax(0, 1fr) 62px 66px 40px; padding-right: 0; padding-left: 0; }
 .ev { padding: 20px 20px 30px; border-left: 1px solid var(--l); }
 .ev h3 { margin: 22px 0 6px; }
