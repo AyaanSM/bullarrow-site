@@ -18,7 +18,6 @@ import account
 import blocks
 import countries
 import country_choice
-import insights
 import investor_list
 import look
 import market_names
@@ -263,27 +262,24 @@ def _draw_more(pages, current, here):
 
 
 def _draw_insights(pages, current, here):
-    """The list of our own research: under each question its pages, each with what it found."""
+    """The list of our own research: only the names of its pages. What they are for and what they found stands on its front page."""
     if not _is_here(FRONT):
         return
-    found = insights.everything()
     with _list(INSIGHTS, "insights", "insights_menu", [FRONT, *MENU[INSIGHTS]], current, here):
-        with st.container(key="insights_head", horizontal=True, vertical_alignment="center"):
-            st.html(f'<div class="menu-brand"><i role="img" aria-label="{BRAND}"></i><b>{INSIGHTS}</b><span>{blocks.PRO_MARK}</span></div><p class="menu-promise">{GROWING}</p>')
+        st.html(f'<div class="menu-brand"><i role="img" aria-label="{BRAND}"></i><b>{INSIGHTS}</b><span>{blocks.PRO_MARK}</span></div>')
+        with st.container(key="insights_names"):
+            _draw_page_links([item for items in questions().values() for item in items], pages, here, place="insights")
+        with st.container(key="insights_foot", horizontal=True):
             st.page_link(pages[FRONT.page], label="See All Insights")
-        for question, items in questions().items():
-            with st.container():
-                st.html(f'<div class="menu-group">{question}</div>')
-                _draw_page_links([item._replace(about=found[item.page].line if item.page in found else item.about) for item in items], pages, here, about=True)
 
 
 def _draw_insights_row(pages, here):
-    """The same on a phone: one line that opens the names in place, each with what it is for. It stands open on the pages themselves."""
+    """The same on a phone: one line that opens the names in place. It stands open on the pages themselves."""
     if not _is_here(FRONT):
         return
     items = [item for named in questions().values() for item in named]
     with st.container(key="insights_row"), st.expander(INSIGHTS, icon=f":material/{FRONT.icon}:", expanded=here in {FRONT.page, *(item.page for item in items)}):
-        _draw_page_links(items, pages, here, about=True, place="phone")
+        _draw_page_links(items, pages, here, place="phone")
         with st.container(key="insights_all"):
             st.page_link(pages[FRONT.page], label="See All Insights")
 

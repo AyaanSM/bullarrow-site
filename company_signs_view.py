@@ -249,11 +249,16 @@ def keep_files(found):
         table_files.KEEP(FILE + slug(name), {"history": (f"industry-sales-{slug(name)}.xlsx", table_files.workbook(name, "Industry Sales", "US companies with $25 million or more in sales in the quarter a year before", {"By Quarter": (heads, [None] * len(heads), [("", lines)])}))})
 
 
+def newest():
+    """The figures that the page shows: those of the file, with the newest quarters counted again. Insights takes its finding from here, too."""
+    rows = data.industry_rows()
+    return signs.table() if rows is None else industry_sales.longer(signs.table(), rows, data.company_industries())
+
+
 def draw_page(colors):
-    found, rows = signs.table(), data.industry_rows()
+    found, rows = newest(), data.industry_rows()
     if rows is not None:
         industries = data.company_industries()
-        found = industry_sales.longer(found, rows, industries)
         made = with_heat(industry_sales.put_together(rows, industries, {ticker: home_stories.short_name(name) for ticker, name in data.scan_table()["company"].items()}), found)
         table, days = monthly_sales.load(MONTHLY)
         made["monthly"] = monthly_sales.so_far(table, days, made["next"], found)
