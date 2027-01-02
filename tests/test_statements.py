@@ -543,3 +543,11 @@ def test_a_part_of_the_amortization_is_not_shown_as_the_total():
     assert found(alone, year("DepreciationAndAmortization", 2025, 9000e6)) == 9000e6  # only a little less: without a sold business
     assert found(year("Depreciation", 2025, 9204e12), part) == 200e6  # filed in the wrong units
     assert np.isnan(found(year("Revenues", 2025, 10e9), alone, part))  # most of the sales: all past years together, so neither is trusted
+
+
+def test_a_sum_that_is_only_close_proves_nothing():
+    # Bristow in 2023: costs and profit before tax came within 0.1% of one line of its sales, by chance.
+    known = pit.known_on(filed(
+        year("Revenues", 2025, 1297.429e6), year(history.CONTRACTS, 2025, 1263.855e6), year("CostsAndExpenses", 2025, 1244.955e6), year(history.PRETAX, 2025, 18.012e6),
+    ), "2026-03-01")
+    assert history.revenue_series(known, [pd.Timestamp("2025-12-31").toordinal()]) == [1297.429e6]
