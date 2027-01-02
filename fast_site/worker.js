@@ -12,6 +12,7 @@ import { companyWatch } from "./company_watch.js";
 import { dataDoor } from "./data_door.js";
 import { decisions, isPost, links } from "./desk.js";
 import { dilution } from "./dilution.js";
+import { ownRisks } from "./own_risks.js";
 import { feed, newest, pricesOf, quick } from "./newest.js";
 import { beganSince, forgotten, mayOpen, signIn } from "./sign_in.js";
 import { tables } from "./tables.js";
@@ -143,6 +144,8 @@ export default {
         if (counted) return counted;
         const rated = await dilution(request, env, url, tooManyRatings);
         if (rated) return rated;
+        const risks = await ownRisks(request, env, url, tooManyRatings);
+        if (risks) return risks;
         const table = await tables(request, env, url);
         if (table) return table;
         if (request.method === "GET" || request.method === "HEAD") {

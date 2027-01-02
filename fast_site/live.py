@@ -209,6 +209,7 @@ class Live:
         writing.fit_to(settings)
         Site.live = True
         build.set_host(settings["host"], settings["accounts"])
+        build.own_risks_view.IS_ON = bool(settings.get("own_risks"))
 
     def round(self, snapshot, news):
         """One bundle, as bytes."""
