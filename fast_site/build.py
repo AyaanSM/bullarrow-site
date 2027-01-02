@@ -73,6 +73,7 @@ import landing_view  # noqa: E402
 import logos  # noqa: E402
 import market_files  # noqa: E402
 import look  # noqa: E402
+import macro_engine  # noqa: E402
 import market_today  # noqa: E402
 import markets_view  # noqa: E402
 import members  # noqa: E402
@@ -935,7 +936,9 @@ def build(asked, started):
         build_move()
         offers, closes = tool_data.load("takeovers"), tool_data.load("prices")
         if len(offers) and len(closes):
-            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1])))
+            newest = macro_engine.read_rates().iloc[-1]
+            rates = [(years, newest[name]) for name, (_, years) in macro_engine.MATURITIES.items() if years <= 3 and pd.notna(newest[name])]
+            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1], rates, takeovers.over(offers, closes.index[-1]))))
     if Site.accounts and Site.country is countries.US:
         build_history()
         build_admin_frame()
