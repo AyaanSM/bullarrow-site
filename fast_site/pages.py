@@ -71,6 +71,8 @@ def is_ours(link):
         return params.keys() in ({stories_view.DAY}, {stories_view.MONTH}, {stories_view.STORY}) and not Site.live
     if path == "strategies" and "tab" in params:  # a part of visitor_tools/strategies.js, which reads it itself
         return False
+    if path == "what-happens-next" and params:  # and of visitor_tools/risks.js
+        return False
     return path in (ONLY or writing.PAGES) and path not in OWN and not US_ONLY & set(params) and "q" not in params and not (params and path in ENDLESS)
 
 

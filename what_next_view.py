@@ -15,6 +15,7 @@ import market_risk_view as wide
 import risk_dials as dials
 import members
 import research_view as research
+import risk_tool_view
 import search_box
 import tool_data as data
 import tool_look
@@ -169,6 +170,8 @@ def sign_html(row, now, companies, large):
 def draw_page(c, load, limit):
     """The four answers on top, and one of the four parts. load() gives the stocks and their daily closes, and limit is from when on two holdings are close to one bet."""
     part, found = wide.asked(), wide.counted()
+    if risk_tool_view.SAVE and found:
+        return risk_tool_view.draw(found, limit, c)
     if found is None and part in (wide.MARKET, wide.ECONOMY):
         part = wide.COMPANIES
     tool_look.draw_styles(c)
@@ -177,6 +180,9 @@ def draw_page(c, load, limit):
     st.html(wide.tiles_html(found, part))
     if part == wide.MARKET:
         wide.draw_market(found, c)
+        import markets_view  # here, as the finished page needs none of it
+
+        markets_view.draw_health(data.load("breadth"), c, blocks.block("health"))
     elif part == wide.ECONOMY:
         wide.draw_economy(found, c)
     elif part == wide.YOURS:

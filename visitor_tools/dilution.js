@@ -22,15 +22,14 @@ export default function ({ data, parentElement }) {
         host.append(title);
     }
     const tabs = [
-        ["co", "Companies"],
-        ["tab", "Full Table"],
+        ["ov", "Overview"],
+        ["co", "Companies"], // with its two other views, Full Table and Compare
         ["off", "Offerings"],
-        ["cmp", 'Compare <span id="cn"></span>'],
         ["al", 'Alerts <span id="an"></span>'],
         ["rec", "Track Record"],
     ];
     const made = new Date(`${data.made}T12:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-    root.innerHTML = `<style>${STYLES}</style><div id="app"><header class="top"><slot name="title"></slot><nav aria-label="Parts of Share Dilution Risk">${tabs.map(([key, name]) => `<button data-v="${key}"${key === "tab" ? ' class="tabv"' : ""}>${name}</button>`).join("")}</nav><span class="d">SEC filings up to ${made} · For information only, not investment advice</span></header><main id="w"><p class="empty">Loading every rated company…</p></main></div><p class="days"></p><p class="sr" id="say" role="status"></p><div class="pop" role="status" hidden></div>`;
+    root.innerHTML = `<style>${STYLES}</style><div id="app"><header class="top"><slot name="title"></slot><nav aria-label="Parts of Share Dilution Risk">${tabs.map(([key, name]) => `<button data-v="${key}">${name}</button>`).join("")}</nav><span class="d">SEC filings up to ${made} · For information only, not investment advice</span></header><main id="w"><p class="empty">Loading every rated company…</p></main></div><p class="days"></p><p class="sr" id="say" role="status"></p><div class="pop" role="status" hidden></div>`;
     parentElement.append(host);
     const begin = () =>
         tool(data, host, root, tabs).catch((error) => {
@@ -170,7 +169,7 @@ async function tool(D, host, root, tabs) {
     try {
         mine = JSON.parse(localStorage.getItem(LIST) || "[]");
     } catch {}
-    const S = { m0: "", m1: "", v0: "", v1: "", v: "co", t: "INO", g: null, ind: "", cash: "", plan: "", val: "", more: "", q: "", s: "v", d: -1, mine: 0, cmp: [], seg: 0, rf: "wrong", rq: "" };
+    const S = { m0: "", m1: "", v0: "", v1: "", v: "ov", t: "INO", g: null, ind: "", cash: "", plan: "", val: "", more: "", q: "", s: "v", d: -1, mine: 0, cmp: [], seg: 0, rf: "wrong", rq: "" };
     // worked out by the server
     const says = (c) => c.says,
         moved = (c) => c.moved,
@@ -197,6 +196,16 @@ async function tool(D, host, root, tabs) {
             doubt: "Doubts It Can Go On",
             room: "Open At-the-Market Plan",
         };
+    // the three ways to look at companies, above each of them
+    const views = () =>
+            `<div class="vws" role="group" aria-label="Ways to look at companies">${[
+                ["co", "List"],
+                ["tab", "Full Table"],
+                ["cmp", `Compare <span class="cn">${S.cmp.length || ""}</span>`],
+            ]
+                .map(([v, name]) => `<button data-v="${v}" aria-pressed="${S.v === v}">${name}</button>`)
+                .join("")}</div>`,
+        picks = () => root.querySelectorAll(".cn").forEach((x) => (x.textContent = S.cmp.length || ""));
     // the answer for the list as it is filtered and sorted now. What was there stays until the next one comes
     let A = { total: 0, rows: [], counts: {}, here: true, some: null, many: false },
         turn = 0;
@@ -337,7 +346,7 @@ async function tool(D, host, root, tabs) {
                 JSON.stringify({
                     made: MADE,
                     was: LAST && LAST.made !== MADE ? { made: LAST.made, p: LAST.p } : LAST && LAST.was,
-                    p: Object.fromEntries(mine.filter((t) => by[t]).map((t) => [t, [by[t].p, by[t].sl[0]?.[0] || ""]])),
+                    p: Object.fromEntries([...mine, ...ours()].filter((t) => by[t]).map((t) => [t, [by[t].p, by[t].sl[0]?.[0] || ""]])),
                 }),
             );
         } catch {}
@@ -362,7 +371,8 @@ async function tool(D, host, root, tabs) {
             p = f && root.activeElement.selectionStart,
             a = rows();
         el.innerHTML =
-            `<div class="ophone">${opening()}<h3 class="oall">All Companies</h3></div>` +
+            views() +
+            (watched().length && !S.zoned ? `<div class="ophone">${owned()}<h3 class="oall">All Companies</h3></div>` : "") +
             filters() +
             '<p class="what"><b>12M Risk</b>: our estimated chance that a company adds 25% or more new shares within 12 months. Not the chance of a falling price.</p>' +
             count(a) +
@@ -386,61 +396,109 @@ async function tool(D, host, root, tabs) {
             most = S.allown ? 99 : 5;
         return `<div class="own0"><h2>${hot.length ? `${hot.length === all.length && hot.length > 1 ? `All ${all.length} of` : `${hot.length} of`} your ${all.length === 1 ? "one company" : hot.length === all.length ? "companies" : `${all.length} companies`} ${hot.length === 1 ? "needs" : "need"} attention` : all.length === 1 ? "Your company needs no attention today" : `None of your ${all.length} companies needs attention today`}</h2><p class="nt">From ${mine.length ? "your list" : "My Stocks"}, filings up to ${when(NEWEST)}.${gone.length ? ` Not rated here: ${gone.slice(0, 8).map(esc).join(", ")}${gone.length > 8 ? ` and ${gone.length - 8} more` : ""}.` : ""}</p>${hot.slice(0, most).map(row).join("")}${hot.length > most ? `<button class="lk" data-allown>Show All ${hot.length}</button>` : ""}${
             rest.length ? `<details class="ors"${hot.length ? "" : " open"}><summary>${hot.length ? `The Other ${rest.length}` : "Your Companies"}</summary>${rest.map(row).join("")}</details>` : ""
-        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months. <button class="lk" data-picture>Big Picture</button>: what dilution is, and where it is likeliest.</p></div>`;
+        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months.</p></div>`;
     };
-    // ---- Big Picture: what people without stocks of their own start with. All of it comes from the newest figures
-    const painting = () => {
-        const P = START.picture || { industries: [], year: [] },
-            c = by[START.example],
-            Y = P.year,
+    // ---- Overview: where the reader's companies stand, what dilution does, the highest risk, the newest sales and how often we were right
+    const short = (n) => n.replace(/(,? (Inc|Corp|Corporation|Ltd|Limited|Holdings?|Group|Company|PLC|N\.V)\.?)+$/i, "").replace(/ (Therapeutics|Pharmaceuticals?|Biotechnology|Biosciences|&) ?.*$/, ""),
+        round = (n) => big(Number(n.toPrecision(2 + (String(Math.round(n)).length % 3 === 0)))),
+        rate = (l) => Number((D.record.levels[l].share * 100).toFixed(l ? 0 : 1)); // as Track Record has it
+    // what moved since the last visit, or else in three months
+    const moves = (all) => {
+        const o = LAST && LAST.made !== MADE ? LAST : LAST && LAST.was,
+            told = (from) =>
+                all
+                    .map((c) => [c, from(c)])
+                    .filter(([c, p]) => p != null && pct(p) !== pct(c.p))
+                    .sort((x, y) => Math.abs(y[0].p - y[1]) - Math.abs(x[0].p - x[1])),
+            since = o ? told((c) => o.p?.[c.t]?.[0]) : [],
+            found = since.length ? since : told((c) => (moved(c) ? c.pr0 : null));
+        return found.length
+            ? `<p class="ovm"><b>${since.length ? "Since your last visit" : "In three months"}:</b> ${found
+                  .slice(0, 2)
+                  .map(([c, p]) => `${esc(short(c.n))} <span class="${c.p > p ? "w" : "u"}">${c.p > p ? "rose" : "fell"}</span> from ${pct(p)} to ${pct(c.p)}`)
+                  .join(", ")}${found.length > 2 ? ` and ${found.length - 2} more` : ""}.</p>`
+            : "";
+    };
+    const hill = (own, zones) => {
+        const most = Math.max(1, ...zones.map((z) => z.n)),
+            small = innerWidth < 900,
+            tall = small ? 172 : 330;
+        return `<div class="ovh">${zones
+            .map((z, l) => {
+                const h = Math.max(10, Math.round((tall * z.n) / most)),
+                    inside = h > 150,
+                    these = own ? own.filter((c) => c.l === l).sort((x, y) => (y.v || 0) - (x.v || 0)) : z.top.map((t) => ({ t, n: t })),
+                    room = inside ? (small ? 6 : 12) : small ? 3 : 7,
+                    logos = these.slice(0, these.length > room ? room - 1 : room).map((c) => `<button data-go="${esc(c.t)}" aria-label="${esc(c.n)}" title="${esc(c.n)}">${logo(c)}</button>`).join("") + (these.length > room ? `<button class="ovn" data-look aria-label="All your companies">+${these.length - room + 1}</button>` : "");
+                return `<div class="z${l}">${inside ? "" : `<div class="ovo">${logos}</div>`}<div class="ovb" style="height:${h}px">${inside ? logos : ""}</div><button class="ovz" data-zone="${l}"><b>${NAMES[l]}</b><small>${z.n.toLocaleString("en-US")}</small></button></div>`;
+            })
+            .join("")}</div>`;
+    };
+    const disc = (Y) => {
+        const c = by[START.example],
             n0 = Y[0]?.[1],
-            n1 = Y.at(-1)?.[1],
-            g = n1 / n0,
-            part = (n) => (n0 / n).toFixed(2) + "%", // of an owner who had 1.00%
-            tall = Math.max(...Y.map((y) => y[1])),
-            name = c && esc(c.n.split(" ")[0]),
-            some = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
-            [most] = P.industries,
-            one = most && most[2] / most[1],
-            near = Math.round(one),
-            share = ([, a, b]) => Math.round((100 * a) / b),
-            tiles = S.allind ? P.industries : P.industries.slice(0, 11),
-            dots = (n) => `<div class="bpd" aria-hidden="true">${Array.from({ length: 100 }, (_, i) => `<i${i < n ? ' class="y"' : ""}></i>`).join("")}</div>`,
-            right = (l) => Math.round(D.record.levels[l].share * 100),
+            n1 = Y.at(-1)?.[1];
+        if (!c || Y.length < 2 || n1 / n0 < 1.1) return "";
+        const r = 100 * Math.sqrt(n0 / n1),
+            name = esc(short(c.n).split(" ")[0]),
+            inside = r < 78; // whether the count of the new shares fits over the old ones
+        return `<section class="ovd"><h3>What ${Q("dilution", "dilution")} does to you</h3><div class="ovf"><svg viewBox="0 0 200 200" role="img" aria-label="${name}: ${big(n0)} shares on ${dt(Y[0][0], 1)}, ${big(n1)} on ${dt(Y.at(-1)[0], 1)}"><circle class="new" cx="100" cy="100" r="100"/><circle class="old" cx="100" cy="${200 - r}" r="${r}"/><text class="u" x="100" y="${206 - r}">${round(n0)}</text>${inside ? `<text class="w" x="100" y="${(200 - 2 * r) / 2 + 7}">+${round(n1 - n0)}</text>` : ""}</svg>
+<div><p class="ovx w" data-part>${Math.round((100 * n0) / n1)}%</p><p class="ovs">is what was left of an owner's slice of ${name} after a year of new shares.${START.picture.raised > 0 ? ` The company raised ${usd(START.picture.raised)}.` : ""}</p><button class="bt" data-play>▶ Play</button><small data-when></small></div></div></section>`;
+    };
+    function overview() {
+        const P = START.picture,
+            these = watched().map((t) => by[t]),
+            high = these.filter((c) => c.l > 1).sort((x, y) => y.p - x.p),
+            look = these.filter((c) => c.needs?.length).length,
+            gone = mine.length ? [] : [...new Set(own)].filter((t) => !by[t]),
+            n = these.length,
+            very = P.zones[3].n,
+            head = !n
+                ? `${very.toLocaleString("en-US")} of ${OF.toLocaleString("en-US")} companies are at very high risk`
+                : n === 1
+                  ? `${esc(short(these[0].n))} is at ${NAMES[these[0].l].toLowerCase()} risk`
+                  : high.length
+                    ? `${high.length === n ? `All ${n} of` : `${high.length} of`} your ${high.length === n ? "" : `${n} `}companies ${high.length === 1 ? "is" : "are"} at high risk`
+                    : these.every((c) => !c.l)
+                      ? `All ${n} of your companies are at low risk`
+                      : `None of your ${n} companies is at high risk`,
+            names = high.length && n > 1 ? `${high.slice(0, 2).map((c) => `${esc(short(c.n))} ${pct(c.p)}`).join(", ")}${high.length > 2 ? ` and ${high.length - 2} more` : ""}. ` : "",
             lost = Math.round((D.test.levels[3].gone + D.test.levels[3].unclear) * 100);
-        const year =
-            c && Y.length > 1 && g >= 1.1
-                ? `<div class="bph"><div><div class="bpn">${logo(c)}<h2>${name} has ${g >= 1.95 ? `${g >= 10 ? Math.round(g) : g.toFixed(1).replace(".0", "")} times as many shares as` : `${Math.round(100 * (g - 1))}% more shares than`} a year ago.</h2></div>
-<div class="bpx"><b class="u">${part(n0)}</b><i>→</i><b class="w" data-part>${part(n1)}</b></div><p class="bpl">An owner's part shrank without selling a share. That is ${Q("dilution", "dilution")}.</p>
-<div class="bpq">${P.raised > 0 ? `<span class="u">+${usd(P.raised)} raised</span>` : ""}${c.m == null ? "<span>Makes cash</span>" : open(c) || c.m <= 0 ? "" : `<span>Cash for ${c.m < 0.95 ? "under a month" : `${Math.round(c.m)} month${Math.round(c.m) === 1 ? "" : "s"}`}</span>`}<span${c.l > 1 ? ' class="w"' : ""}>${pct(c.p)} chance of 25% more shares in a year</span></div>
-<div class="bpb"><button class="bt ink" data-go="${c.t}">Open ${name}, Free</button><button class="bt bps" data-find>Find a Company</button></div></div>
-<div><div class="bpk"><span><i class="u"></i>Old shares</span><span><i class="w"></i>New shares</span><button class="bt" data-play>▶ Play the Year</button></div>
-<div class="bpy" role="img" aria-label="${name}: ${Y.map(([d, n]) => `${big(n)} shares on ${dt(d, 1)}, ${part(n)} left`).join("; ")}" style="--n:${Y.length}">${Y.map(([d, n], i) => `<div><b>${big(Number(n.toPrecision(2 + (String(Math.round(n)).length % 3 === 0))))}</b><u class="w" style="height:${(200 * Math.max(0, n - n0)) / tall}px"></u><u class="u" style="height:${(200 * Math.min(n, n0)) / tall}px"></u><em${i === Y.length - 1 ? ' class="w"' : ""}>${part(n)}</em><small>${new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}</small></div>`).join("")}</div></div></div>`
-                : "";
-        return `<div class="own0 bp">${watched().length ? '<button class="lk toown bpo" data-home>← Your Companies</button>' : ""}${year}
-<div class="bpw">${most?.[1] ? `<section><h3>${esc(most[0])}: ${Math.abs(one - near) > 0.15 ? "about " : ""}one in ${some[near] || near} companies is rated Very High.</h3><p class="nt">Share of companies with a ${Math.round(D.limits[2] * 100)}% or higher chance of 25% more shares in a year. Press one to see them.</p>
-<div class="bpt">${tiles.map((x) => `<button data-sector="${esc(x[0])}" style="--p:${Math.min(36, Math.round(share(x) * 1.4))}%"${x[1] ? "" : " disabled"}><span>${esc(x[0])}</span><b>${share(x)}%</b>${x[3] ? logo({ t: x[3] }) : ""}</button>`).join("")}${P.industries.length > 12 ? `<button data-allind class="a"><span>${S.allind ? "Show Fewer" : `All ${P.industries.length} Industries`}</span><b>${S.allind ? "↑" : "→"}</b></button>` : ""}</div></section>` : ""}
-<section><h3>Did it happen? ${right(3)} of 100 times.</h3><p class="nt">How often 25% or more new shares followed within a year of a rating.</p>${[3, 0].map((l) => `<div class="bpe"><div><b>${right(l)}</b><small>${NAMES[l]}</small></div>${dots(right(l))}</div>`).join("")}<p class="nt">Ratings from 2017 to 2025, worked out in 2026 and not published at the time. ${lost} of 100 Very High ratings have no result and aren't counted. <button class="lk" data-torec>See Every Hit and Miss</button></p></section></div>
-<p class="nt bpf">Filings to ${dt(NEWEST, 1)}. New after each day of filings. Read by our program, so open a company's filing before you rely on a figure.${watched().length ? "" : ` <a class="lk" href="${SITE}/watchlist">Add Your Stocks</a>, and they come first here.`}</p></div>`;
-    };
-    // the year again, one report after the other
+        $(".full").innerHTML = `<div class="ov"><section class="ova"><h2>${head}</h2>${
+            n
+                ? `<p class="ovs">${names}${gone.length ? `Not rated: ${gone.slice(0, 4).map(esc).join(", ")}${gone.length > 4 ? ` and ${gone.length - 4} more` : ""}. ` : ""}${look ? `<button class="lk" data-look>${look === 1 ? "1 needs a look" : `${look} need a look`}</button>` : `<button class="lk" data-look>See Each One</button>`}</p>${moves(these)}`
+                : `<p class="ovs"><a class="lk" href="${SITE}/watchlist">Add Your Stocks</a>, and you see where they stand.</p>`
+        }${hill(n ? these : null, P.zones)}<p class="nt">Risk: our estimated ${Q("chance", "chance")} of 25% or more new shares in a year. Not the chance of a falling price.</p><label class="ovq"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l4.5 4.5"/></svg><input id="ovq" type="search" autocomplete="off" placeholder="Check ${n ? "another" : "a"} company" aria-label="Company or ticker"></label><div class="ovr" aria-live="polite"></div></section>
+${disc(P.year)}
+<section class="ove"><h3>Did it happen?<button class="lk" data-torec>Track Record</button></h3><div class="ovf"><div class="ovp" aria-hidden="true">${Array.from({ length: 100 }, (_, i) => `<i${i < rate(3) ? ' class="y"' : ""}></i>`).join("")}</div><div><p class="ovx">${rate(3)}<span> of 100</span></p><p class="ovs">rated Very High did add 25% or more. Of Low, ${rate(0)} of 100.</p></div></div><p class="nt">Past years, tested in 2026 and not published before. ${lost} of 100 Very High ratings have no result and aren't counted.</p></section>
+<section class="ovc"><h3>Highest risk now<button class="lk" data-zone="3">All ${very.toLocaleString("en-US")}</button></h3><div class="ovt">${P.top.map((c) => `<button data-go="${c.t}"><span class="ovg" style="--p:${Math.round(c.p * 100)}">${logo(c)}</span><b class="w">${pct(c.p)}</b><small>${esc(short(c.n))}</small></button>`).join("")}</div><p class="nt">The ${P.top.length} largest companies rated Very High.</p></section>
+${P.sold.length ? `<section class="ovw"><h3>New shares just sold<button class="lk" data-v="off">Offerings</button></h3><div class="ovt two">${P.sold.map((x) => `<button data-go="${x.t}"><span>${logo(x)}<b class="w">${x.part >= 10 ? `${Math.round(x.part + 1)}×` : `+${x.part < 0.01 ? "1" : Math.round(x.part * 100)}%`}</b></span><strong>${esc(short(x.n))}</strong><small>${usd(x.m)}, ${dt(x.d)}</small></button>`).join("")}</div><p class="nt">New shares against those there were before. The largest sales of two weeks.</p></section>` : ""}</div>`;
+    }
+    // names for what is typed into Overview
+    async function search() {
+        const q = $("#ovq").value.trim(),
+            box = $(".ovr");
+        if (!q) return void (box.innerHTML = "");
+        const found = (await ask(D.folder, "list", { g: null, q, s: "v", d: -1 }).catch(() => ({ rows: [] }))).rows.map(know);
+        if (!box.isConnected || $("#ovq").value.trim() !== q) return;
+        found.sort((x, y) => (y.t === q.toUpperCase()) - (x.t === q.toUpperCase()));
+        box.innerHTML = found.length ? found.slice(0, 5).map((c) => `<button data-go="${c.t}">${who(c)}${ch(c)}</button>`).join("") : '<p class="nt">No rated company found.</p>';
+    }
+    // the year again, one report after the other: the circle of all shares grows around the old ones
     const play = (b) => {
-        const box = b.closest(".bph"),
-            bars = [...box.querySelectorAll(".bpy > div")],
-            out = box.querySelector("[data-part]"),
-            end = out.textContent,
-            mark = (box.dataset.run = String(Math.random()));
-        bars.forEach((x, i) => x.classList.toggle("off", i > 0));
-        out.textContent = bars[0].querySelector("em").textContent;
-        bars.slice(1).forEach((x, i) =>
-            setTimeout(() => {
-                if (box.dataset.run !== mark) return;
-                x.classList.remove("off");
-                out.textContent = i === bars.length - 2 ? end : x.querySelector("em").textContent;
-            }, 700 * (i + 1)),
-        );
+        const box = b.closest(".ovd"),
+            Y = START.picture.year,
+            n1 = Y.at(-1)[1],
+            all = box.querySelector(".new"),
+            mark = (box.dataset.run = String(Math.random())),
+            show = ([day, n], last) => {
+                all.style.transform = `scale(${Math.sqrt(n / n1)})`;
+                box.querySelector("[data-part]").textContent = `${Math.round((100 * Y[0][1]) / n)}%`;
+                box.querySelector("[data-when]").textContent = new Date(day + "T12:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+                box.classList.toggle("run", !last);
+            };
+        Y.forEach((y, i) => setTimeout(() => box.dataset.run === mark && show(y, i === Y.length - 1), 850 * i));
     };
-    const opening = () => (watched().length && S.home !== 2 ? owned() : painting());
     // Blocks that can be closed. What a reader opens stays open at the next company
     const FOLDS = "offherd:dilution-open";
     let unfolded = {};
@@ -750,7 +808,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         app.classList.toggle("home", !!S.home);
         if (S.home) {
             app.classList.remove("shut");
-            $(".mid").innerHTML = opening();
+            $(".mid").innerHTML = owned();
             $(".rt").innerHTML = "";
             return;
         }
@@ -823,7 +881,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         ];
         const tile = ([n, v, s, h]) => `<div><small>${n}</small>${h ? `<a target="_blank" rel="noopener" href="${h}" title="${h === src(c) ? `Open its newest report, for the period to ${dt(c.end, 1)}` : "Open the SEC filing"}"><b>${v}</b></a>` : `<b>${v}</b>`}<small>${s}</small></div>`;
         $(".mid").innerHTML =
-            `<button class="lk toown" data-home>← ${watched().length ? "Your Companies" : "Big Picture"}</button><div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
+            `${watched().length ? '<button class="lk toown" data-home>← Your Companies</button>' : ""}<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
  <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "After 25% more shares an owner's part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span></span></div>
  ${c.mg ? `<div class="warn mg"><b>It finished a merger on ${when(c.mg[0])}</b><span>Someone else controls the company now. Its figures and the ${pct(c.p)} on this page are those of the company before the merger, until its next quarterly report. <a target="_blank" rel="noopener" href="${link(c, c.mg[1])}">Read It ↗</a></span></div>` : ""}${sum(c)}${c.nt ? `<p class="sum">${esc(c.nt)}</p>` : ""}${
      NEW(c).length || c.sp.length || c.uq > 1e6
@@ -1102,7 +1160,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             .map((k) => `<label><input type="checkbox" data-col="${k}"${shownCols().includes(k) ? " checked" : ""}>${COL[k][0]}</label>`)
             .join("")}<button class="lk" data-allcols>Show All Columns</button></div>`;
     async function wide(keep) {
-        if (!MEMBER) return void ($(".full").innerHTML = `<div class="alone">${join("Every Company in One Table", "Sort and filter all rated companies by risk, cash, cash burn, share count, money raised and potential shares.")}</div>`);
+        if (!MEMBER) return void ($(".full").innerHTML = `${views()}<div class="alone">${join("Every Company in One Table", "Sort and filter all rated companies by risk, cash, cash burn, share count, money raised and potential shares.")}</div>`);
         if (!keep)
             try {
                 if (!(await fetchRows())) return;
@@ -1112,7 +1170,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         if (S.v !== "tab") return;
 
         const a = rows();
-        $(".full").innerHTML = `<div style="display:flex;flex-direction:column;height:100%">${filters().replace('class="fil"', 'class="fil wd"')}${count(a).replace('<span class="r">', `<span class="r"><button class="lk" data-v="cmp" id="tk"${S.cmp.length ? "" : " hidden"}>Compare ${S.cmp.length} Selected</button><button class="lk" data-cols aria-expanded="${!!S.cols}">Columns ${shownCols().length} of ${WIDE.length}</button>`)}${columns()}<div class="sc edge" data-more>${table(shownCols(), a)}</div></div>`;
+        $(".full").innerHTML = `<div style="display:flex;flex-direction:column;height:100%">${views()}${filters().replace('class="fil"', 'class="fil wd"')}${count(a).replace('<span class="r">', `<span class="r"><button class="lk" data-v="cmp" id="tk"${S.cmp.length ? "" : " hidden"}>Compare ${S.cmp.length} Selected</button><button class="lk" data-cols aria-expanded="${!!S.cols}">Columns ${shownCols().length} of ${WIDE.length}</button>`)}${columns()}<div class="sc edge" data-more>${table(shownCols(), a)}</div></div>`;
         edge();
     }
     // ---- every sale of new shares, and every plan that is still open
@@ -1306,7 +1364,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         $("#an").textContent = "";
     }
     async function compare() {
-        if (!MEMBER) return void ($(".full").innerHTML = `<div class="alone">${join("Up to Six Companies Side by Side", "Compare their risk over the years, cash, sales of new shares, warrants and notes.")}</div>`);
+        if (!MEMBER) return void ($(".full").innerHTML = `${views()}<div class="alone">${join("Up to Six Companies Side by Side", "Compare their risk over the years, cash, sales of new shares, warrants and notes.")}</div>`);
         const a = S.cmp.map((t) => by[t]);
         try {
             await fulls(a);
@@ -1403,6 +1461,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
                 .join("")}</svg>`;
         };
         $(".full").innerHTML =
+            views() +
             `<div class="cmp" style="--n:${a.length}"><h3 style="margin-bottom:6px;flex-wrap:wrap">Compare <small>up to six. Bold: the highest risk of the row. Money raised and size aren't marked, as more isn't worse.</small><button class="bt" data-cmpcsv title="With a free account, 5 a month" style="margin-left:auto">↓ Excel</button><button class="bt" data-print>Print</button><input class="sel" id="cq" list="cl" placeholder="Add a company or ticker" style="width:230px"${a.length >= SIDE ? " disabled" : ""}><datalist id="cl"></datalist></h3>${
                 a.length
                     ? `<table><thead><tr><th></th>${a.map((c) => `<th><div style="display:flex;align-items:center"><button data-go="${c.t}">${who(c)}</button><button data-rm="${c.t}" aria-label="Remove ${esc(c.n)}" style="margin-left:auto;width:32px;height:32px;text-align:center">✕</button></div></th>`).join("")}</tr></thead><tbody><tr><td>Risk over the years<small class="to">0 to 100%. Red: a sale in the last year</small></td>${a.map((c) => `<td style="height:54px">${line(c)}</td>`).join("")}</tr>${R.map(
@@ -1748,22 +1807,22 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             src(c),
         ];
     function draw() {
-        root.querySelectorAll("nav [data-v]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === S.v));
+        root.querySelectorAll("nav [data-v]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === (S.v === "tab" || S.v === "cmp" ? "co" : S.v)));
         app.classList.toggle("one", S.v === "co" && !!S.phone);
         app.dataset.s = S.seg;
         const w = $("#w");
         if (S.v === "co") {
             if (!$(".work")) {
-                w.innerHTML = `<div class="work"><div class="bk"><button data-back>← List</button><b></b></div><div class="seg">${["Overview", "Cash and Filings", "What If"].map((n, i) => `<button data-seg="${i}">${n}</button>`).join("")}</div><div class="list"></div><div class="mid"></div><div class="rt"></div></div>`;
+                w.innerHTML = `<div class="work"><div class="bk"><button data-back>← Back</button><b></b></div><div class="seg">${["Overview", "Cash and Filings", "What If"].map((n, i) => `<button data-seg="${i}">${n}</button>`).join("")}</div><div class="list"></div><div class="mid"></div><div class="rt"></div></div>`;
             }
             side();
             company();
             seg();
         } else {
             w.innerHTML = '<div class="full" style="height:100%"></div>';
-            ({ tab: wide, off: offerings, cmp: compare, al: alerts, rec: record })[S.v]();
+            ({ ov: overview, tab: wide, off: offerings, cmp: compare, al: alerts, rec: record })[S.v]();
         }
-        $("#cn").textContent = S.cmp.length || "";
+        picks();
         badge();
         keepView();
     }
@@ -1784,6 +1843,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
     };
     const keepView = () => {
         if (innerWidth >= 900 || S.v !== "co") history.replaceState(history.state, "", place());
+        else if (!S.phone) history.replaceState(history.state, "", `${location.pathname}?view=co`);
         try {
             localStorage.setItem(LAST_VIEW, JSON.stringify({ v: S.v, t: S.t, cmp: S.cmp, f: now(), auto: S.auto }));
         } catch {}
@@ -1792,8 +1852,9 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         const u = place(),
             was = history.state || {};
         if (innerWidth < 900) {
-            if (!was.dilution || was.dilution === "list") history.replaceState({ ...was, dilution: "list" }, "");
-            (was.dilution && was.dilution !== "list" ? history.replaceState : history.pushState).call(history, { ...was, dilution: t }, "", u);
+            const inside = was.dilution && was.dilution !== "list" && !was.dilution.startsWith("v:"); // another company is open already
+            if (!inside) history.replaceState({ ...was, dilution: "list" }, "");
+            (inside ? history.replaceState : history.pushState).call(history, { ...was, dilution: t }, "", u);
         } else history.replaceState({ ...was, dilution: t }, "", u);
     };
     const again = async () => {
@@ -1817,7 +1878,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             S.cmp.push(t);
             keepView();
             compare();
-            $("#cn").textContent = S.cmp.length;
+            picks();
         },
         // names for what is typed into Compare
         suggest = async (q) => {
@@ -1849,8 +1910,15 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         opened = 1;
         S.seg = 0;
         if (S.v !== "co") {
+            if (innerWidth < 900) {
+                // so that Back leads to the tab it was opened from
+                history.replaceState({ ...history.state, dilution: `v:${S.v}` }, "");
+                S.v = "co";
+                history.pushState({ ...history.state, dilution: t }, "", place());
+            }
             S.v = "co";
             draw();
+            if (innerWidth < 900) top();
             return;
         }
         root.querySelectorAll(".list tr.me").forEach((x) => x.classList.remove("me"));
@@ -1940,6 +2008,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         else if (d.v) {
             S.v = d.v;
             S.phone = 0;
+            S.zoned = 0; // whether only the companies of one level were asked for, without one's own above them
             draw();
             if (innerWidth < 900) top();
         } else if (d.sort) {
@@ -1989,7 +2058,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             FILTERS.forEach((k, i) => (S[k] = kept[+d.view].f[i]));
             if (kept[+d.view].o) [S.s, S.d] = kept[+d.view].o;
             Object.assign(S, { mine: 0, q: "" });
-            if (S.v !== "co" && S.v !== "tab") return root.querySelector('nav [data-v="tab"]').click();
+            if (S.v !== "co" && S.v !== "tab") return root.querySelector('nav [data-v="co"]').click();
             again();
         } else if ("reset" in d) {
             Object.assign(S, { g: null, ind: "", cash: "", plan: "", val: "", more: "", q: "", mine: 0 });
@@ -2027,7 +2096,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
                 S.cmp.shift();
                 S.cmp.push(S.t);
             }
-            $("#cn").textContent = S.cmp.length || "";
+            picks();
             company();
         } else if ("again" in d) {
             const t = $(".rt").scrollTop;
@@ -2056,7 +2125,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             S.cmp = S.cmp.filter((x) => x !== d.rm);
             keepView();
             compare();
-            $("#cn").textContent = S.cmp.length || "";
+            picks();
         } else if (d.rf) {
             S.rf = d.rf;
             root.querySelectorAll("[data-rf]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.rf === d.rf));
@@ -2066,30 +2135,20 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             app.classList.remove("reporting");
             $(".rep").remove();
         } else if ("home" in d) {
-            const painted = S.home === 2; // no company was open, so there is nothing to go back from
             S.home = 1;
             company();
             side(1);
             $(".mid").scrollTop = 0;
-            if (innerWidth < 900 && painted) scrollTo(0, 0);
-            else if (innerWidth < 900) opened ? history.back() : toList();
-        } else if ("picture" in d) {
-            S.home = 2;
-            company();
-            side();
-            $(".mid").scrollTop = 0;
-            if (innerWidth < 900) scrollTo(0, 0);
+            if (innerWidth < 900) opened ? history.back() : toList();
         } else if ("play" in d) play(b);
-        else if ("allind" in d) {
-            S.allind = !S.allind;
-            if (S.home) company();
-            side(1);
-        } else if (d.sector) {
-            Object.assign(S, { g: 3, auto: 0, ind: d.sector, cash: "", plan: "", val: "", more: "", q: "", mine: 0 });
-            again().then(() => innerWidth < 900 && $(".list .oall")?.scrollIntoView({ block: "start" }));
-        } else if ("find" in d) {
-            $("#q").focus({ preventScroll: true });
-            $(".list .oall").scrollIntoView({ block: "start" });
+        else if (d.zone) {
+            Object.assign(S, { v: "co", phone: 0, zoned: 1, g: +d.zone, auto: 0, ind: "", cash: "", plan: "", val: "", more: "", q: "", mine: 0 });
+            draw();
+            if (innerWidth < 900) scrollTo(0, 0);
+        } else if ("look" in d) {
+            Object.assign(S, { v: "co", phone: 0, zoned: 0, home: 1 });
+            draw();
+            if (innerWidth < 900) scrollTo(0, 0);
         } else if ("torec" in d) {
             S.v = "rec";
             draw();
@@ -2131,7 +2190,10 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             return;
         }
         const i = e.target;
-        if (i.id === "q") {
+        if (i.id === "ovq") {
+            clearTimeout(pause);
+            pause = setTimeout(search, 200);
+        } else if (i.id === "q") {
             S.q = i.value.trim();
             clearTimeout(pause);
             pause = setTimeout(async () => {
@@ -2183,7 +2245,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             const t = i.dataset.tick;
             if (i.checked && S.cmp.length >= SIDE) root.querySelectorAll(`[data-tick="${CSS.escape(S.cmp.shift())}"]`).forEach((x) => (x.checked = false));
             S.cmp = i.checked ? [...S.cmp, t] : S.cmp.filter((x) => x !== t);
-            $("#cn").textContent = S.cmp.length || "";
+            picks();
             $("#tk").hidden = !S.cmp.length;
             $("#tk").textContent = `Compare ${S.cmp.length} Selected`;
             keepView();
@@ -2227,6 +2289,11 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             if (v) suggest(v).then((a) => a[0] && add((a.find((c) => c.t === v.toUpperCase()) || a[0]).t));
             return;
         }
+        if (at.id === "ovq" && e.key === "Enter") {
+            clearTimeout(pause);
+            search().then(() => $(".ovr [data-go]")?.click());
+            return;
+        }
         if (at.id === "q" && e.key === "Enter") {
             clearTimeout(pause);
             S.q = at.value.trim();
@@ -2259,7 +2326,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         if (/INPUT|SELECT|TEXTAREA/.test(at.tagName) || e.metaKey || e.ctrlKey || e.altKey || (at !== document.body && !root.contains(at))) return;
         if (e.key === "/") {
             e.preventDefault();
-            $("#q")?.focus();
+            ($("#q") || $("#ovq"))?.focus();
         }
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && S.v === "co") {
             const a = rows(),
@@ -2302,7 +2369,11 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
     on(window, "popstate", (e) => {
         const t = e.state?.dilution;
         if (t === undefined) return;
-        if (t === "list") {
+        if (t.startsWith("v:")) {
+            S.v = t.slice(2);
+            S.phone = opened = 0;
+            draw();
+        } else if (t === "list") {
             if (S.v === "co") toList();
         } else if ((by[t] && t !== S.t) || !S.phone || S.home) {
             S.t = t;
@@ -2342,7 +2413,8 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
     else if (last && by[last.t] && !tab) S.t = last.t;
     if (!by[S.t] || (!asked && !mayRead(by[S.t]))) S.t = START.example;
     S.cmp = (wish.get("with")?.toUpperCase().split(".") || last?.cmp || []).filter((t) => by[t]).slice(0, SIDE);
-    if (tabs.some(([key]) => key === tab)) S.v = tab;
-    S.home = by[asked] ? 0 : 1;
+    if ([...tabs.map(([key]) => key), "tab", "cmp"].includes(tab)) S.v = tab;
+    else if (asked || asks.length) S.v = "co";
+    S.home = by[asked] || !watched().length ? 0 : 1;
     draw();
 }
