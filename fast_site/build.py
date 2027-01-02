@@ -187,7 +187,7 @@ company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json",
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
 growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
-options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for Unusual Options, visitor_tools/trades.js
 options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
 basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer.as_json(found))  # for visitor_tools/strategies.js
 basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
@@ -416,8 +416,8 @@ def changing(name, shown, styles, start):
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth", "what-happens-next") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
-    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
-        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "options":  # only the strategies have files. All else is for visitor_tools/trades.js
+        waits = f"if (!params.has('view') && !params.has('strategy')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "strategies":  # and so does the tool there
         waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "top-investors" and Site.country is countries.US and top_investors_view.is_ready():
@@ -718,10 +718,15 @@ def save_moves():
 
 
 def save_moved_pages():
-    """The files of the tab that was called Prices until December 2026, which search engines and bookmarks still know. They lead to the same part of the Overview."""
-    for now in ["markets", *(place for place in writing.PLACES.values() if place.startswith("markets/part-"))]:
-        old, to = now.replace("markets", "markets/view-prices", 1), f"{Site.base}/{now}"
-        save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
+    """Small files at the addresses that parts of Markets had before, which search engines and bookmarks still know. They lead to where the part is now."""
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    first = lambda asked: {name: value for name, value in asked.items() if (name, value) != ("view", markets_view.FIRST)}
+    for asked, now in markets_view.other_addresses(views):
+        old, to = writing.place("markets", asked), f"{Site.base}/{writing.place('markets', first(now))}"
+        if Site.country is countries.US and markets_view.market_screen.HEALTH in asked.values():
+            to = f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}"
+        if old != "markets" and not (Site.out / f"{old}.html").exists():
+            save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
 
 
 def build_firms(workers):
@@ -760,7 +765,9 @@ def build_pages(workers, search, only, with_firms=True):
     inside = [f"/funds?fund={ticker}" for ticker in tool_data.fund_names()] if "/funds" in first else []  # only the search leads to these
     markets = [f"/market?{market_names.PARAM}={said}" for said in market_names.slugs(Site.country).values()] if "/market" in first else []
     told = stories_view.addresses() if "/stories" in first else []  # its first page leads to the newest ones only
-    made.find([*first, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    behind = [f"/markets?{urlencode({'view': name, 'part': part})}" for name, view in views.items() if view.quiet for part in list(view.parts)[1:]] if "/markets" in first else []  # these have no button
+    made.find([*first, *behind, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
     ASSETS["parts"]["search"] = named_by_content("search.json", page_writer.as_json({**search, "built": sorted(Site.stocks), "markets": market_names.slugs(Site.country), "places": sorted(writing.PLACES.values())}))
     files, charts = browser_python.collect(made.figures)
     folder = f"python/{writing.short_hash(''.join(hashlib.md5(name.encode() + files[name]).hexdigest() for name in sorted(files)))}/"

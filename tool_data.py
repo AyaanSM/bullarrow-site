@@ -663,7 +663,7 @@ STORY_INDEXES = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow", "^RUT": "
 
 def index_stories():
     """The story charts of the US stock indexes on Markets."""
-    return [story for story in map(index_story, STORY_INDEXES) if story]
+    return {symbol: story for symbol in STORY_INDEXES if (story := index_story(symbol))}
 
 
 def index_story(symbol):

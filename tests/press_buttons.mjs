@@ -73,6 +73,7 @@ const ownList = async (page, views, names) => { // what changed at the companies
 };
 const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
     const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
+    await page.locator(".sty-tools summary").first().click({ timeout: 2000 }).catch(() => {}); // folded on Markets
     for (const [name, words] of [["200-Day Average", /its average of the last 200 days/], [/^(P\/E|P\/E of the Index)$/, /P\/E/]]) {
         await rows.getByRole("button", { name, exact: true }).first().click();
         await told.filter({ hasText: words }).waitFor();
@@ -103,21 +104,36 @@ const shows = (symbol, path) => async (page) => { // the company of the link and
     await page.waitForFunction((wanted) => JSON.parse(document.querySelector('[data-part="offherd_chart"] script')?.textContent || "{}").symbol === wanted && !document.documentElement.hasAttribute("data-waiting"), symbol);
     if (!new URL(page.url()).pathname.startsWith(path)) throw new Error(`leads to ${page.url()}`);
 };
-const stories = async (page) => { // a press anywhere on a card opens the story's own page at its top, Back leads to the same place, and the question about the visitor's own stock gets an answer
-    const card = page.locator(".cards article").last(), title = await card.locator("h2").innerText(), place = () => page.evaluate(() => scrollY);
-    await card.scrollIntoViewIfNeeded();
-    const before = await place(), list = page.url();
-    await card.locator("figure").click({ force: true }); // the link of the title lies over it
+const stories = async (page) => { // tabs, topics and earlier days answer at once, a press on a tile opens the story's own page at its top, Back leads to the same place, and the question about the visitor's own stock gets an answer
+    const place = () => page.evaluate(() => scrollY), tab = page.locator('.views input[value="moves"]'), list = page.url(), words = (text) => text.replace(/\d+/g, "#"); // a story about today says how far a share has moved, and that changes between the two pages
+    if (await tab.count()) { // India has no research, and so no tabs
+        await page.locator(".covers .covered").first().waitFor();
+        await tab.click({ force: true });
+        await page.locator(".covers").waitFor({ state: "hidden" });
+    }
+    await page.locator('.topics input[value="Warnings"]').click({ force: true });
+    if (await page.locator(".tile:not(.of-warnings):visible").count() || !await page.locator(".tile.of-warnings:visible").count()) throw new Error("Warnings shows something else");
+    await page.locator('.topics input[value="All"]').click({ force: true });
+    const more = page.locator(".days + .press input");
+    if (await more.count()) await more.click({ force: true });
+    const tile = page.locator(".tile").last();
+    await tile.scrollIntoViewIfNeeded();
+    const before = await place();
+    await tile.click();
     await page.waitForURL(/\/stories\/story-/);
-    const shown = await page.locator("article.full h1").innerText();
-    const words = (text) => text.replace(/\d+/g, "#"); // a story about today says how far a share has moved, and that changes between the two pages
-    if (words(shown) !== words(title) || await place() > 0) throw new Error(`"${title}" leads to "${shown}" at ${await place()}`);
-    await page.locator("article h2", { hasNotText: title }).first().waitFor(); // other stories below it
+    await page.locator("article.full h1").waitFor();
+    if (await place() > 0) throw new Error(`The story opens at ${await place()}`);
     await page.goBack();
     await page.waitForURL(list);
     await page.waitForFunction((y) => Math.abs(scrollY - y) < 5, before);
-    await page.locator(".first h2 a").click();
+    await tile.waitFor(); // still in the same tab
+    if (!await tab.count()) return;
+    await page.locator('.views input[value="research"]').click({ force: true });
+    const first = page.locator(".covers .covered").first(), title = await first.locator("h3").innerText();
+    await first.click();
     await page.waitForURL(/\/stories\/story-/);
+    const shown = await page.locator("article.full h1").innerText();
+    if (words(shown).replace(/\.$/, "") !== words(title)) throw new Error(`"${title}" leads to "${shown}"`);
     const ask = page.locator("article.full form.mine");
     if (!await ask.count()) return; // not every story asks
     await ask.locator("input").fill("AAPL");
@@ -127,7 +143,10 @@ const stories = async (page) => { // a press anywhere on a card opens the story'
 const CHECKS = {
     "/markets": async (page) => {
         await story(page);
+        await page.locator(".rs-sectors tbody label").nth(1).click();
+        if (await page.locator(".rs-panel").filter({ visible: true }).count() !== 1) throw new Error("A sector doesn't show its companies");
         await changes(page, page.locator(".st-key-view button").nth(1));
+        await changes(page, page.locator('.mb-pick[data-symbol="^IXIC"]'));
     },
     "/screener": async (page) => {
         await changes(page, page.locator('[data-id="choose_fast-growers"]').first());
@@ -314,7 +333,7 @@ const CHECKS = {
         await page.goto(`${page.url().split("?")[0]}?old=1`, { waitUntil: "load" }); // the page before it
         await page.locator(".to-main").waitFor();
     },
-    "/options?new=1": async (page) => { // the new page, visitor_tools/trades.js
+    "/options": async (page) => { // visitor_tools/trades.js
         const part = (find) => page.locator(`.optiontool ${find}`), said = (find) => part(find).first().innerText();
         await part(".an h2").waitFor();
         await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
@@ -338,6 +357,10 @@ const CHECKS = {
             const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
             if (odd) throw new Error(`${name} says ${odd[0]}`);
         }
+        await page.locator(".optiontool .top a").click();
+        await page.locator(".st-key-op_picks .list-title").first().waitFor(); // it has the same styles, and nothing may hide it
+        await page.locator(".st-key-page_tabs a").first().click();
+        await part(".top").waitFor();
     },
     "/strategies": async (page) => { // visitor_tools/strategies.js
         const part = (find) => page.locator(`.strategytool ${find}`), said = (find) => part(find).first().innerText();

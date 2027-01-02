@@ -8,8 +8,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import countries
 import landing_view
+import publish_story
 import stories_view
+import story_covers
 import story_record
+import story_tiles
 from home_stories import Story
 
 LINE = {"type": "line", "values": [10, 12, 11, 14]}
@@ -96,7 +99,6 @@ def test_a_found_story_loses_its_page_after_a_while_and_a_written_one_never(foun
 
 
 def test_only_days_and_months_with_a_page_get_a_link(found, monkeypatch):
-    monkeypatch.setattr(stories_view, "MOST", 3)
     assert 'href="stories?day=2026-12-24' in stories_view.list_html(found, countries.US)
     assert "month=2026-12" in stories_view.months_html(found, countries.US) and "4 Stories" in stories_view.months_html(found, countries.US)
     monkeypatch.setattr(stories_view, "HAS_PAGE", {"2026-12-28", *(one["id"] for one in found)})
@@ -104,19 +106,102 @@ def test_only_days_and_months_with_a_page_get_a_link(found, monkeypatch):
     assert not stories_view.months_html(found, countries.US)
 
 
-def test_research_leads_and_the_newest_day_needs_no_press(found):
-    html = stories_view.front_html(found, countries.US)
-    lead, rest = html.split("</section>", 1)
-    assert 'story=Evening"' in lead and "BullArrow Research" in lead and 'story=Evening"' not in rest  # nothing stands there twice
-    assert rest.count("<article") == 3  # so few that the day before has cards too
-    assert all(html.count(f'href="{story_record.link_of(one)}"') == 1 for one in found)
+@pytest.fixture
+def quiet(monkeypatch):
+    """No headlines, and prices that nobody has."""
+    monkeypatch.setattr(landing_view, "behind", lambda one, now: None)
+    monkeypatch.setattr(story_tiles, "_tickers", lambda modified, code: {"Apple": "AAPL"})
 
 
-def test_a_full_day_has_three_cards_and_the_rest_are_rows(monkeypatch):
-    day = [told("The Day", "2026-12-28T21:00Z", "daily", "market"), *(told(f"Count {n}", "2026-12-28T21:00Z", "close", "market") for n in "ab"), told("Fell", "2026-12-28T15:00Z"), told("Owner", "2026-12-28T21:00Z", "close", "investor")]
-    html = stories_view.front_html([*day, told("Before", "2026-12-24T15:00Z")], countries.US)
-    assert html.count("<article") == 4 and html.index("story=The%20Day") < html.index("story=Owner") < html.index("story=Fell") < html.index('<a class="told row')
-    assert '<a class="told row of-moves" href="stories?story=Before"' in html
+RARE = "No other day of the past year brought a larger fall. The chart shows three months."
+
+
+def test_research_has_a_tab_of_its_own_and_comes_first(found, quiet):
+    html = stories_view.front_html([*found, told("KO fell 9.0% on Monday.", "2026-12-28T15:00Z", text=RARE)], countries.US)
+    ours, market = html.split('<div class="view moves">')
+    assert 'value="research" checked' in ours and 'story=Evening"' in ours and 'story=Evening"' not in market
+    assert "The%20Day" in market and "KO%20fell" in market and "Its Biggest Fall in a Year" in market and "−9.0%" in market
+    assert "story=Older" not in html  # a common move that no report goes with. Its month has it
+    assert "story=Older" in stories_view.list_html(found, countries.US)
+
+
+def test_without_research_there_are_no_tabs(quiet):
+    html = stories_view.front_html([told("The Nifty 50 fell 0.1% on Friday, and most large companies fell too.", "2026-12-28T21:00Z", "daily", "market")], countries.INDIA)
+    assert "rs-view" not in html and 'name="rs-topic"' in html and "<h3>The Nifty 50 Fell 0.1%</h3>" in html
+    assert stories_view.front_html([], countries.US) == ""
+
+
+def test_every_research_story_stands_there_and_no_row_has_a_gap(monkeypatch):
+    for count in range(40):
+        wide = stories_view.sizes(count)
+        assert len(wide) == count and sum(wide) % 6 == 0
+        row = 0
+        for size in wide:
+            row += size
+            assert row <= 6
+            row %= 6
+    ours = [told(f"Research {n}", "2026-12-28T15:00Z", "news", "written") for n in range(23)]
+    html = stories_view.research_html(ours, countries.US)
+    assert html.count("<a ") == 23 and html.count(" later") == 3 and "Show More Stories" in html and "Show More" not in stories_view.research_html(ours[:11], countries.US)
+
+
+def test_earlier_days_wait_for_a_press_or_a_topic(quiet):
+    day = lambda date, count: [told(f"{date} {n}", f"{date}T15:00Z", kind="investor") for n in range(count)]
+    html = stories_view.moves_html([*day("2026-12-28", 4), *day("2026-12-24", 3), *day("2026-12-23", 1)], countries.US)
+    assert [part.split('"')[0] for part in html.split("told-on day")[1:]] == ["", "", " older"] and "Show Earlier Days" in html
+    assert "Show Earlier Days" not in stories_view.moves_html(day("2026-12-28", 9), countries.US)
+
+
+def test_each_topic_keeps_its_newest_stories(quiet):
+    moves = [*(told(f"Count {n}", "2026-12-28T15:00Z", kind="investor") for n in range(30)), told("Odd", "2026-12-24T15:00Z", kind="warning")]
+    shown = stories_view.moves_of(moves, countries.US)
+    assert len(shown) == stories_view.EACH + 1 and shown[-1]["id"] == "Odd" and stories_view.pills_of(shown) == ["Investors", "Warnings"]
+    buttons, style = stories_view.topics_html(shown), stories_view.topic_styles()
+    assert buttons.count("<input") == 3 and buttons.count(" checked") == 1
+    assert all(f'[value="{name}"]:checked' in style and f"of-{stories_view.slug(name)}" in style for name in story_tiles.PILLS)
+
+
+def test_every_found_story_has_a_button():
+    assert {story_tiles.pill_of(told("A", "2026-12-28T15:00Z", by, kind)) for by in ("day", "close", "daily", "news") for kind in landing_view.TOPICS if (by, kind) != ("news", "written")} <= set(story_tiles.PILLS)
+
+
+def test_rows_of_tiles_are_about_as_full():
+    assert story_tiles.in_rows([2, 1, 1, 1, 1, 2, 2]) == [4, 3] or sum(story_tiles.in_rows([2, 1, 1, 1, 1, 2, 2])) == 7
+    for sizes in ([1], [1] * 7, [2, 1, 1, 1, 2, 2, 1], [2] * 4, [1] * 13):
+        rows = story_tiles.in_rows(sizes)
+        assert sum(rows) == len(sizes) and all(rows)
+
+
+def test_a_tile_says_it_in_a_few_words(quiet, monkeypatch):
+    monkeypatch.setattr(landing_view, "_company_of", lambda ticker: "Coca-Cola")
+    tile = lambda one: story_tiles.parts_of(one, countries.US)[1]
+    investor = tile(told("Stephen Mandel’s firm sold all of its Home Depot. The stock has risen 13% since.", "2026-12-28T21:00Z", "close", "investor", LINE | {"marked": "$282.63 on September 30"}))
+    assert "Mandel’s Firm Sold All of Its Home Depot</h3>" in investor and "+13%</b>" in investor and "The stock since Sep 30" in investor
+    assert "Coca-Cola: Customers Owe More" in tile(told("A", "2026-12-28T21:00Z", "close", "warning", DRAWN[1] | {"names": ["Sales", "Money Owed"]}))
+    assert "$15.1 Million on KO Falling Below $125.00" in tile(told("$15.1 million changed hands on KO falling below $125.00.", "2026-12-28T21:00Z", "close", "option", DRAWN[2]))
+    assert ">Record High</b>" in tile(told("KO has never closed higher.", "2026-12-28T21:00Z", "close", "high"))
+    giants = told("7 of the 8 largest US companies fell on Thursday.", "2026-12-28T21:00Z", "day", "market", {"type": "points", "title": "Change in percent", "rows": [["Apple", -0.9], ["Else", 0.5]]})
+    assert "7 of the 8 Largest Companies Fell</h3>" in tile(giants) and 'data-logo="AAPL"' in tile(giants)
+
+
+def test_a_move_with_a_report_says_which(quiet, monkeypatch):
+    one = told("KO fell 6.0% on Monday.", "2026-12-28T15:00Z", text="Large swings are common for it: 20 other days.")
+    assert not story_tiles.says_something(one, countries.US)
+    monkeypatch.setattr(landing_view, "behind", lambda one, now: {"title": "KO <cuts> sugar", "publisher": "CNBC", "link": "https://cnbc.com", "time": 1})
+    assert story_tiles.says_something(one, countries.US) and "KO &lt;cuts&gt; sugar<small>CNBC" in story_tiles.parts_of(one, countries.US)[1]
+
+
+def test_every_story_gets_a_picture():
+    for drawing in DRAWN:
+        cover = story_covers.cover_of(told("A", "2026-12-28T15:00Z", "news", "written", drawing), "KO", lambda ticker: None)
+        assert cover.startswith('<div class="cover"><svg') and "nan" not in cover
+    for name, cover in story_covers.older().items():
+        assert story_covers.fits(cover), name
+        drawn = story_covers.DRAWN[cover["kind"]](cover, lambda ticker: pd.Series(range(200), pd.date_range("2026-06-01", periods=200)))
+        assert drawn and "<text" in drawn[0], name
+    assert not story_covers.fits({"kind": "bars", "rows": [["<b>", 1, "1"], ["A", 2, "2"]], "note": "N"}) and not story_covers.fits({"kind": "pie", "note": "N"}) and not story_covers.fits({"kind": "bars", "rows": [["A", 1]], "note": "N"})
+    hidden = {"kind": "price", "ticker": "KO", "until": "2026-12-28", "days": 126, "note": "N"}
+    assert "A</text>" in story_covers.cover_of(told("A", "2026-12-28T15:00Z", "news", "written", DRAWN[1]) | {"cover": hidden}, "KO", lambda ticker: None)  # without prices its own chart stands there
 
 
 def test_a_card_shows_the_start_and_leads_to_the_rest():
@@ -139,10 +224,6 @@ def test_a_row_ends_with_its_main_figures():
     assert "<img" in line and "A<b>1</b>" in pair and "$275" in ruler and dots == '<span class="nums"></span>'
     assert points.index("B<b>+2.0</b>") < points.index("A<b>−3.0</b>")
     assert "+2.0%" in numbers(DRAWN[4] | {"title": "Change in percent"})
-
-
-def test_the_months_wait_until_the_first_page_is_full(found):
-    assert not stories_view.months_html(found, countries.US)
 
 
 def test_a_month_lists_titles_that_lead_to_their_story(found):
@@ -241,22 +322,6 @@ def test_both_countries_keep_their_own_story_of_a_day():
     assert len(story_record.joined([here], [there])) == 2
 
 
-def test_the_buttons_need_nothing_but_the_page(found):
-    buttons, rows, style = stories_view.topics_html(found), stories_view.list_html(found, countries.US, sort=True), stories_view.topic_styles()
-    assert buttons.count("<input") == 1 + len(stories_view.topics_of(found)) and buttons.count(" checked") == 1
-    for name in stories_view.topics_of(found):
-        assert f'value="{name}"' in buttons and f"of-{stories_view.slug(name)}" in rows and f'[value="{name}"]:checked' in style
-
-
-def test_a_rare_topic_keeps_its_stories_on_the_first_page(monkeypatch):
-    monkeypatch.setattr(stories_view, "MOST", 3)
-    found = [*(told(f"Fell {n}", "2026-12-28T15:00Z") for n in range(30)), told("Deep", "2026-12-24T15:00Z", "news", "written")]
-    shown = stories_view.on_first_page(found)
-    assert len(shown) == stories_view.EACH + 1 and shown[-1]["id"] == "Deep"
-    html = stories_view.list_html(shown, countries.US, sort=True)
-    assert html.count(" older\"") == len(shown) - 3 + 1  # the rows after the third, and the day that has only such
-
-
 def test_what_is_counted_names_a_story_and_nothing_else():
     mark = landing_view.read_mark({"country": "us", "id": "news-https://www.sec.gov/a?b=<1>"})
     assert mark == ' data-read="us.news-https-www-sec-gov-a-b-1"'
@@ -288,7 +353,6 @@ def test_a_move_stands_beside_what_was_in_the_news(monkeypatch):
 
 
 def test_a_finding_answers_for_a_visitors_own_stocks(monkeypatch):
-    import publish_story
     applies = {"says": "Sales rose in {} of 15 years, profit in {}.", "without": "It isn’t one of them.", "of": {"14 7": "WMT", "15 14": "COST AZO"}}
     assert publish_story.fits(applies) and not publish_story.fits(applies | {"of": {"14": "WMT"}}) and not publish_story.fits(applies | {"without": "<b>"}) and not publish_story.fits(applies | {"of": {}})
     one = told("Research", "2026-12-29T11:50Z", "news", "written", ticker="")

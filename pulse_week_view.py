@@ -247,7 +247,7 @@ def head(title, lead, shared, day):
     with st.container(key="pw_top"):
         st.html(f'<header class="tl-head pw-top"><p class="pw-label">Market Pulse</p><h1 class="page-title">{html.escape(title)}</h1><p>{lead}</p></header>')
         if shared:
-            st.html(research.share("move", f"Market Pulse, {research.day_name(day)}", title, {"type": "list", "rows": shared}, place="share-corner", view="Market Pulse"))
+            st.html(research.share("move", f"Market Pulse, {research.day_name(day)}", title, {"type": "list", "rows": shared}, place="share-corner", view="Movers", part="Market Pulse"))
 
 
 def draw(found, texts, names, day, c, rows, draw_rest):
