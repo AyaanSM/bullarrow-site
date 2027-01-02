@@ -1,13 +1,11 @@
-"""The groups that a stock's page is sorted into, and the short form that a part has on a phone.
+"""The short form that a part of a stock's page has on a phone.
 
-    with stock_lines.group("the-price"):
-        with stock_lines.block("estimates", "Analyst Estimates", short=stock_lines.estimates(expected)):
-            ...
+    with stock_lines.block("estimates", "Analyst Estimates", short=stock_lines.estimates(expected)):
+        ...
 
 On a computer a block looks as every block does. On a phone it shows its main figures, and a press opens the rest. The
 finished pages of bullarrow.com are the same file for every screen, so the styles decide which of the two it is. No script is
-needed to open one: its head is a checkbox. company_page.py's script opens the one that a link leads to, and all of them at
-once for a visitor who picked the full page with switch().
+needed to open one: its head is a checkbox. company_page.py's script opens the one that a link leads to, and one that is alone on its tab.
 """
 
 import html
@@ -22,10 +20,6 @@ import stock_brief as brief
 import stock_facts as facts
 import wording
 
-GROUPS = {
-    "the-price": "Is the Price Fair?", "the-business": "Business", "the-financials": "Financials", "the-people": "People", "the-news": "News and Reports",
-}
-
 
 def style(c):
     c = {**c, "down": "#cf2b2b" if c["surface"] == "#ffffff" else "#f4736e"}
@@ -33,15 +27,13 @@ def style(c):
     folded = '.st-key-company [class*="st-key-block_"]:has(> * .co-line > input'
     st.html(f"""<style>
     [class*="st-key-group_"] {{gap: 16px;}}
-    .co-group {{margin: 14px 0 0; padding: 0; font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.3; color: {c["ink"]}; scroll-margin-top: calc(var(--bar) + 60px);}}
-    .co-line > input, .co-line > :is(.main, .co-short, .co-aside, .co-all), .co-length {{display: none;}}
+    .co-line > input, .co-line > :is(.main, .co-short, .co-aside, .co-all) {{display: none;}}
     @media (min-width: 641px) {{
       .co-line.phone {{height: 0; overflow: hidden;}}
       .st-key-company :has(> [data-testid="stHtml"] > .co-line.phone) {{position: absolute; width: 1px;}}
     }}
     @media (max-width: 640px) {{
       [class*="st-key-group_"] {{gap: 0; background: {c["surface"]}; border: solid {c["line"]}; border-width: 1px 0;}}
-      .co-group {{margin: 0; padding: 18px 16px 14px; font-size: var(--number); line-height: 32px;}}
       .st-key-company [class*="st-key-group_"] [class*="st-key-block_"] {{border: 0; border-top: 1px solid {c["rule"]}; border-radius: 0; padding: 14px 16px;}}
       .st-key-company [class*="st-key-block_"]:has(> * .co-line) {{padding-top: 0; padding-bottom: 0;}}
       {folded}:checked) {{padding-bottom: 18px;}}
@@ -58,10 +50,6 @@ def style(c):
       .co-short .up {{color: {c["up"]};}} .co-short .down {{color: {c["down"]};}}
       .co-line > .co-all {{display: inline-block; margin: 8px 0 2px; font-size: var(--text); line-height: 24px; font-weight: 500; color: {c["accent"]}; text-decoration: underline; text-underline-offset: 3px;}}
       .co-line > .co-aside {{display: block; margin-top: 6px; font-size: var(--small); line-height: 20px; color: {c["muted"]};}}
-      .co-length {{display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 2px 0 6px; padding: 4px; border-radius: 12px; background: {c["tint"]};}}
-      .co-length button {{min-height: 40px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: var(--text); font-weight: 500; color: {c["muted"]}; cursor: pointer;}}
-      .co-length button[aria-pressed=true] {{background: {c["surface"]}; color: {c["accent"]}; box-shadow: 0 1px 3px rgb(0 0 0 / .14);}}
-      .co-length button:focus-visible {{outline: 2px solid {c["accent"]};}}
       .co-line > input {{display: block; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;}}
       .co-line::after {{{chevron}}}
       .co-line:has(> input:checked)::after {{top: 23px; transform: rotate(-135deg);}}
@@ -75,19 +63,6 @@ def style(c):
     </style>""")
 
 
-def group(key):
-    """One of the parts of the page, under its title."""
-    frame = st.container(key=f"group_{key}")
-    with frame:
-        st.html(f'<h2 class="co-group" id="{key}">{html.escape(GROUPS[key])}</h2>')
-    return frame
-
-
-def switch():
-    """On a phone, the choice between the short page and the full one. company_page.py's script keeps it in the browser."""
-    return '<div class="co-length" role="group" aria-label="How much to show"><button type="button" data-all="" aria-pressed="true">Main Figures</button><button type="button" data-all="1" aria-pressed="false">Show Everything</button></div>'
-
-
 def block(key, title, note="", line="", short="", phone_title=False):
     """blocks.block, with a short form on a phone. note and short may hold HTML, and line may not. short is made by table(). phone_title
     is for a block whose content has titles of its own."""
@@ -96,7 +71,7 @@ def block(key, title, note="", line="", short="", phone_title=False):
     main = f'<p class="main">{html.escape(line)}</p>' if line else ""
     more = '<span class="co-all" aria-hidden="true">Show All</span>' if short else ""
     with frame:
-        st.html(f'<div class="block-head co-line{" phone" if phone_title else ""}" id="{key}"><h3 class="block-title">{html.escape(title)}</h3>{note}{main}{short}{more}<input type="checkbox" aria-label="Show {html.escape(title, quote=True)}"></div>')
+        st.html(f'<div class="block-head co-line{" phone" if phone_title else ""}" id="{key}"><h2 class="block-title">{html.escape(title)}</h2>{note}{main}{short}{more}<input type="checkbox" aria-label="Show {html.escape(title, quote=True)}"></div>')
     return frame
 
 

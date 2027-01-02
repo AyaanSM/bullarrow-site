@@ -539,17 +539,24 @@ function startCompany() {
         if (!now?.price) return;
         if (!(Date.now() - price?.dataset.written < 2 * EVERY)) price ? price.outerHTML = now.price : $(".co-top").insertAdjacentHTML("beforeend", now.price);
         // A figure that the scan data lacks isn't sent, so what the page took from elsewhere stays
-        all("[data-now]").forEach((figure) => { const newest = now.figures?.[figure.dataset.now]; if (newest) figure.innerHTML = newest; });
+        all("[data-now]").forEach((figure) => {
+            const newest = now.figures?.[figure.dataset.now];
+            if (!newest) return;
+            figure.innerHTML = newest;
+            if (figure.closest(".ov-side, .ov-strip")) figure.textContent = figure.textContent.replace(/^([$₹]) /, "$1").replace(/ ([BMT%x])$/, "$1"); // the first tab writes $4.90T without gray parts
+        });
     };
     if (site.follow) {
         freshen().catch(console.error);
         follow(freshen);
         if ($(".co-news")) newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
             const list = $(".st-key-block_news .co-news");
-            if (list && found?.[ticker]) {
+            if (list && found?.[ticker]?.includes("co-news")) {
                 const next = document.createElement("template");
                 next.innerHTML = found[ticker];
-                list.replaceWith($(".co-news", next.content));
+                const fresh = $(".co-news", next.content), first = $(".ov-news"); // the first tab has the newest three
+                first?.replaceChildren(...[...fresh.children].slice(0, first.children.length).map((line) => line.cloneNode(true)));
+                list.replaceWith(fresh);
             }
         }).catch(console.error);
     }
