@@ -387,7 +387,7 @@ a.row {{display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) 13rem; alig
 .top {{display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin-bottom: .6rem; min-height: 2.6rem;}} .who {{display: flex;}}
 .st-key-stories_page .tile :is(.logo, .face) {{display: block; width: 2.6rem; height: 2.6rem; margin: 0; border-radius: 10px;}} .st-key-stories_page .tile .face {{border-radius: 50%;}}
 .who > span + span {{margin-left: -.75rem;}} .who > span + span .logo {{border: 2px solid {c["surface"]}; box-sizing: border-box;}}
-.tag {{border-radius: 7px; padding: .3rem .5rem; font-size: var(--text); font-weight: 700; line-height: 1.25; text-align: center; white-space: nowrap; color: {c["on_tag"]};}} .tag small {{display: block; font-size: .7rem; font-weight: 500; line-height: 1;}}
+.tag {{border-radius: 7px; padding: .3rem .5rem; font-size: var(--text); font-weight: 700; line-height: 1.25; text-align: center; white-space: nowrap; color: {c["on_tag"]};}}
 .tag.up {{background: {c["tag_up"]};}} .tag.down {{background: {c["tag_down"]};}} .tag.word {{font-size: var(--small);}} .tag.flat {{background: {c["stripe2"]}; color: {c["ink"]};}} .tag.warn {{background: {c["watch_back"]}; color: {c["watch"]};}}
 .tile .said {{display: block; margin-top: .25rem; font-size: var(--small); line-height: 1.35; color: {c["muted"]}; text-wrap: pretty;}} .tile .said small {{display: block; font-size: var(--small); margin-top: .15rem;}}
 .tile.wide .said {{color: {c["ink"]};}} .tile.wide .said small {{color: {c["muted"]};}}
@@ -430,7 +430,7 @@ a.row {{display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) 13rem; alig
   .cards > :first-child:is(:nth-last-child(3n+1), :nth-last-child(3n+2)), .cards > :first-child:nth-last-child(3n+1) ~ :nth-child(4) {{grid-column: span 2;}}
   .cards > :only-child {{grid-column: 1 / -1 !important;}}
   .covers {{grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.25rem;}} .w2 {{grid-column: span 2;}} .w3 {{grid-column: span 3;}} .w6, .covered.first {{grid-column: 1 / -1;}} .st-key-stories_page .w3 h3 {{font-size: var(--story);}}
-  .covered.first {{display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);}} .covered.first > .cover {{order: 2;}} .st-key-stories_page .covered.first p {{display: block; margin-top: .9rem; line-height: 1.5; text-wrap: pretty;}} .covered.first .cover text.soft {{font-size: 10px;}} .covered.first > div:last-child {{align-self: center; padding: 1.75rem 2rem;}}
+  .covered.first {{display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);}} .covered.first > .cover {{order: 2;}} .st-key-stories_page .covered.first p {{display: block; margin-top: .9rem; line-height: 1.5; text-wrap: pretty;}} .covered.first .cover text.soft {{transform: scale(.78); transform-box: fill-box; transform-origin: left;}} .covered.first > div:last-child {{align-self: center; padding: 1.75rem 2rem;}}
   .st-key-stories_page .research .first h3 {{font-size: var(--opening); letter-spacing: -.03em; line-height: 1.08;}}
   .tiles {{display: block;}} .tiles > .line {{display: flex; gap: 1rem;}} .line + .line {{margin-top: 1rem;}} .day > .covered {{margin-bottom: 1rem;}} .tile {{flex: 1 1 0;}} .tile.wide {{flex: 2 1 1rem;}}
   .st-key-stories_page:has([name="rs-topic"]:not([value="{ALL}"]):checked) .days {{grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem;}}
@@ -446,7 +446,7 @@ a.row {{display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) 13rem; alig
 @media (max-width: 640px) {{
   .st-key-stories_page {{gap: 1rem;}}
   .first .story figure > .line {{min-height: 11rem;}} .first .story .dots {{gap: .5rem;}}
-  .st-key-stories_page .tile .who :is(.logo, .face) {{width: 2.3rem; height: 2.3rem;}} .who {{flex: none;}} .who > span + span {{margin-left: -.9rem;}} .tag {{min-width: 0; padding: .3rem .4rem;}} .tag small {{font-size: .65rem; white-space: normal;}}
+  .st-key-stories_page .tile .who :is(.logo, .face) {{width: 2.3rem; height: 2.3rem;}} .who {{flex: none;}} .who > span + span {{margin-left: -.9rem;}} .tag {{min-width: 0; padding: .3rem .4rem;}}
   .topics {{margin-right: -.7rem; padding-right: 2.5rem; mask-image: linear-gradient(90deg, #000 calc(100% - 2.2rem), transparent);}} .topics span {{min-height: 2.75rem;}}
   .told-on + .told-on {{margin-top: 1.6rem;}}
   .first .story > :not(figure) {{margin-left: 1rem !important; margin-right: 1rem !important;}} .first .story > :is(small, header) {{margin-top: 1rem;}}

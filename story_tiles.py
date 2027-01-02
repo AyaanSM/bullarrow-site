@@ -56,8 +56,8 @@ def says_something(one, country):
 
 # ---------------------------------------------------------------- pieces
 
-def _tag(text, color="flat", small=""):
-    return f'<b class="tag {color}">{escaped(text)}{f"<small>{small}</small>" if small else ""}</b>'
+def _tag(text, color="flat"):
+    return f'<b class="tag {color}">{escaped(text)}</b>'
 
 
 def _top(story, tag):
@@ -125,8 +125,9 @@ def _investor(one, story, country):
     did, _, after = story.title.removesuffix(".").rpartition(". The stock ")
     did = re.sub(r"^.*?(\S+’s? firm )", r"\1", did or story.title.removesuffix("."))  # Mandel’s firm, as the photo shows who that is
     since = re.search(r"(risen|dropped) (\d+%)", after)
-    tag = _tag(f"{'+' if since[1] == 'risen' else '−'}{since[2]}", "up" if since[1] == "risen" else "down", f"since {_short_day(story.drawing)}".strip()) if since else _tag("Flat", "flat word")
-    return "", f"{_top(story, tag)}<h3>{escaped(in_capitals(did))}</h3>{_chart(story)}"
+    tag = _tag(f"{'+' if since[1] == 'risen' else '−'}{since[2]}", "up" if since[1] == "risen" else "down") if since else _tag("Flat", "flat word")
+    said = f'<span class="said">The stock since {day}</span>' if (day := _short_day(story.drawing)) else ""
+    return "", f"{_top(story, tag)}<h3>{escaped(in_capitals(did))}</h3>{said}{_chart(story)}"
 
 
 def _warning(one, story, country):

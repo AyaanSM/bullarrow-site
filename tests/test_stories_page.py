@@ -175,8 +175,8 @@ def test_rows_of_tiles_are_about_as_full():
 def test_a_tile_says_it_in_a_few_words(quiet, monkeypatch):
     monkeypatch.setattr(landing_view, "_company_of", lambda ticker: "Coca-Cola")
     tile = lambda one: story_tiles.parts_of(one, countries.US)[1]
-    investor = tile(told("Stephen Mandel’s firm sold all of its Home Depot. The stock has risen 13% since.", "2026-12-28T21:00Z", "close", "investor"))
-    assert "Mandel’s Firm Sold All of Its Home Depot</h3>" in investor and "+13%<small>since" in investor
+    investor = tile(told("Stephen Mandel’s firm sold all of its Home Depot. The stock has risen 13% since.", "2026-12-28T21:00Z", "close", "investor", LINE | {"marked": "$282.63 on September 30"}))
+    assert "Mandel’s Firm Sold All of Its Home Depot</h3>" in investor and "+13%</b>" in investor and "The stock since Sep 30" in investor
     assert "Coca-Cola: Customers Owe More" in tile(told("A", "2026-12-28T21:00Z", "close", "warning", DRAWN[1] | {"names": ["Sales", "Money Owed"]}))
     assert "$15.1 Million on KO Falling Below $125.00" in tile(told("$15.1 million changed hands on KO falling below $125.00.", "2026-12-28T21:00Z", "close", "option", DRAWN[2]))
     assert ">Record High</b>" in tile(told("KO has never closed higher.", "2026-12-28T21:00Z", "close", "high"))
