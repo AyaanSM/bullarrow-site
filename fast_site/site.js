@@ -58,7 +58,7 @@ const keepLists = () => account?.then(({ changed }) => changed(isFree)).then(aga
 
 // visitors.js counts them, without knowing who they are. A program that only opens pages never taps, types or scrolls, and one that drives
 // a browser says so. Whatever couldn't be sent before the next page opened goes along with that one's
-const counts = site.follow && navigator.cookieEnabled && !navigator.webdriver;
+const counts = site.follow && !/^\/admin(\/|$)/.test(location.pathname) && navigator.cookieEnabled && !navigator.webdriver;
 const UNSAID = "offherd-unsaid";
 let saying = Promise.resolve();
 const unsaid = new Set((() => { try { return JSON.parse(sessionStorage.getItem(UNSAID)) ?? []; } catch { return []; } })());
