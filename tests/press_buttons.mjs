@@ -8,6 +8,7 @@ import http from "node:http";
 import path from "node:path";
 
 import { dilution } from "../fast_site/dilution.js";
+import { ownChanges } from "../fast_site/own_changes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [where] = process.argv.slice(2);
@@ -17,10 +18,10 @@ let address = where, server;
 if (!/^https?:/.test(where)) {
     const files = { ASSETS: { fetch: async (url) => new Response(await readFile(path.join(where, new URL(url).pathname))) } };
     server = http.createServer(async (asked, answer) => { // as Cloudflare does: /charts is charts.html
-        if (asked.url.startsWith("/newshares/")) { // the one part that asks the server, here as somebody with an account
+        if (/^\/(newshares|ownchanges)\//.test(asked.url)) { // the parts that ask the server, here as somebody with an account
             const url = new URL(asked.url, address), parts = [];
             for await (const part of asked) parts.push(part);
-            const found = await dilution(new Request(url, { method: asked.method, headers: { origin: url.origin }, body: asked.method === "POST" ? Buffer.concat(parts) : undefined }), files, url, async () => false);
+            const found = await (asked.url.startsWith("/newshares/") ? dilution : ownChanges)(new Request(url, { method: asked.method, headers: { origin: url.origin }, body: asked.method === "POST" ? Buffer.concat(parts) : undefined }), files, url, async () => false, async () => false);
             answer.writeHead(found.status, { "Content-Type": "application/json" });
             return answer.end(await found.text());
         }
@@ -57,6 +58,19 @@ const chart = async (page) => {
     await page.keyboard.press("Escape");
     for (const name of ["Dark Chart", "Light Chart"]) await page.getByRole("button", { name }).filter({ visible: true }).first().click(); // it turns, and names the way back
 };
+const ownList = async (page, views, names) => { // what changed at the companies of the example, and every tab
+    await page.locator(".mc h2, .block-title").first().waitFor();
+    if (!await page.locator(".mc-own").count()) return; // a site made without that file keeps the page it had
+    await page.locator(".mc .cr").nth(1).click();
+    for (const name of [...names, "Overview"]) {
+        const tab = page.locator(`.st-key-${views} button`).filter({ hasText: new RegExp(`^${name}`) });
+        await tab.click();
+        await page.waitForFunction(([views, name]) => document.querySelector(`.st-key-${views} button[aria-checked="true"]`)?.innerText.startsWith(name), [views, name]);
+        if (name === "Changes") await page.locator(".mc .ct tbody tr").first().waitFor();
+        const odd = /undefined|NaN|Traceback|\[object/.exec(await words(page));
+        if (odd) throw new Error(`${name} says ${odd[0]}`);
+    }
+};
 const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
     const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
     await page.locator(".sty-tools summary").first().click({ timeout: 2000 }).catch(() => {}); // folded on Markets
@@ -90,21 +104,36 @@ const shows = (symbol, path) => async (page) => { // the company of the link and
     await page.waitForFunction((wanted) => JSON.parse(document.querySelector('[data-part="offherd_chart"] script')?.textContent || "{}").symbol === wanted && !document.documentElement.hasAttribute("data-waiting"), symbol);
     if (!new URL(page.url()).pathname.startsWith(path)) throw new Error(`leads to ${page.url()}`);
 };
-const stories = async (page) => { // a press anywhere on a card opens the story's own page at its top, Back leads to the same place, and the question about the visitor's own stock gets an answer
-    const card = page.locator(".cards article").last(), title = await card.locator("h2").innerText(), place = () => page.evaluate(() => scrollY);
-    await card.scrollIntoViewIfNeeded();
-    const before = await place(), list = page.url();
-    await card.locator("figure").click({ force: true }); // the link of the title lies over it
+const stories = async (page) => { // tabs, topics and earlier days answer at once, a press on a tile opens the story's own page at its top, Back leads to the same place, and the question about the visitor's own stock gets an answer
+    const place = () => page.evaluate(() => scrollY), tab = page.locator('.views input[value="moves"]'), list = page.url(), words = (text) => text.replace(/\d+/g, "#"); // a story about today says how far a share has moved, and that changes between the two pages
+    if (await tab.count()) { // India has no research, and so no tabs
+        await page.locator(".covers .covered").first().waitFor();
+        await tab.click({ force: true });
+        await page.locator(".covers").waitFor({ state: "hidden" });
+    }
+    await page.locator('.topics input[value="Warnings"]').click({ force: true });
+    if (await page.locator(".tile:not(.of-warnings):visible").count() || !await page.locator(".tile.of-warnings:visible").count()) throw new Error("Warnings shows something else");
+    await page.locator('.topics input[value="All"]').click({ force: true });
+    const more = page.locator(".days + .press input");
+    if (await more.count()) await more.click({ force: true });
+    const tile = page.locator(".tile").last();
+    await tile.scrollIntoViewIfNeeded();
+    const before = await place();
+    await tile.click();
     await page.waitForURL(/\/stories\/story-/);
-    const shown = await page.locator("article.full h1").innerText();
-    const words = (text) => text.replace(/\d+/g, "#"); // a story about today says how far a share has moved, and that changes between the two pages
-    if (words(shown) !== words(title) || await place() > 0) throw new Error(`"${title}" leads to "${shown}" at ${await place()}`);
-    await page.locator("article h2", { hasNotText: title }).first().waitFor(); // other stories below it
+    await page.locator("article.full h1").waitFor();
+    if (await place() > 0) throw new Error(`The story opens at ${await place()}`);
     await page.goBack();
     await page.waitForURL(list);
     await page.waitForFunction((y) => Math.abs(scrollY - y) < 5, before);
-    await page.locator(".first h2 a").click();
+    await tile.waitFor(); // still in the same tab
+    if (!await tab.count()) return;
+    await page.locator('.views input[value="research"]').click({ force: true });
+    const first = page.locator(".covers .covered").first(), title = await first.locator("h3").innerText();
+    await first.click();
     await page.waitForURL(/\/stories\/story-/);
+    const shown = await page.locator("article.full h1").innerText();
+    if (words(shown).replace(/\.$/, "") !== words(title)) throw new Error(`"${title}" leads to "${shown}"`);
     const ask = page.locator("article.full form.mine");
     if (!await ask.count()) return; // not every story asks
     await ask.locator("input").fill("AAPL");
@@ -133,6 +162,7 @@ const CHECKS = {
         const odd = /undefined|NaN|Traceback|\bnan\b/.exec(await page.locator("#page").innerText());
         if (odd) throw new Error(`Professional says ${odd[0]}`);
     },
+    "/portfolio": (page) => ownList(page, "portfolio_view", ["Changes", "Holdings", "Gains", "Reasons", "Risks"]),
     "/watchlist": async (page) => {
         await page.locator(".st-key-watch_add input").click();
         await page.keyboard.type("NVDA", { delay: 30 });

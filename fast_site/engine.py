@@ -26,6 +26,7 @@ import members
 import option_activity_view
 import own_history
 import own_prices
+import my_stocks_view
 import own_risks_view
 import countries
 import page_writer
@@ -127,7 +128,7 @@ def save_all(python):
         "extra": {name: named_by_content("kept.pkl.gz", _packed(value)) for name, value in extra.items()},
         "modified": {name: tool_data.modified(name) for name in tool_data.SOURCES}, "today": str(tool_data._today()),
         "files": {str(path.relative_to(ROOT)): path.stat().st_mtime_ns for path in (ROOT / "data").rglob("*") if path.is_file()},  # the caches know a table by its file's age
-        "base": Site.base, "root": Site.root, "country": Site.country.code, "live": LIVE, "filed": country_choice.has("Over the Years"), "follow": Site.follows, "accounts": Site.accounts, "members": members.IN_FILES, "own_risks": own_risks_view.IS_ON, "stocks": sorted(Site.stocks), "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "base": Site.base, "root": Site.root, "country": Site.country.code, "live": LIVE, "filed": country_choice.has("Over the Years"), "follow": Site.follows, "accounts": Site.accounts, "members": members.IN_FILES, "own_risks": own_risks_view.IS_ON, "my_stocks": my_stocks_view.IS_ON, "stocks": sorted(Site.stocks), "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
 
 

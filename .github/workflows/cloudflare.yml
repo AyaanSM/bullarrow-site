@@ -176,6 +176,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python market_files.py get records/own-risks/own-risks.json.gz .cache/own-risks
+      - name: Bring what changed at each company for My Stocks
+        if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
+        continue-on-error: true # without them the page stays as it was
+        timeout-minutes: 3
+        env:
+          PRIVATE_FILES: bullarrow-backups
+          PUBLIC_FILES: "off"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python market_files.py get records/what-changed/what-changed.json.gz .cache/what-changed
       - name: Bring the search of Company Worries and the past quarters of investors, which it doesn't have either
         if: vars.PRIVATE_FILES != '' && matrix.country == 'us'
         continue-on-error: true

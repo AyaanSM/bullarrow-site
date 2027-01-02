@@ -273,6 +273,7 @@ const KEPT = [ // [what it is, the names in the browser, how many there are in w
     ["Recent Searches", /^searches(-in)?$/, (found) => many(found.reduce((sum, name) => sum + size(kept(name)), 0), "search", "searches")],
     ["Your List in Share Dilution Risk", /^dilution-list$/, () => many(size(kept("dilution-list")), "company", "companies")],
     ["Saved Searches in Share Dilution Risk", /^dilution-views$/, () => many(size(kept("dilution-views")), "search", "searches")],
+    ["What You Wait For", /^waiting$/, () => many(size(kept("waiting")), "condition", "conditions")],
     ["Charts and Columns", /^(chart|stock-chart|look|ratios|watch-columns)$/, () => "Drawings, settings, columns"],
     ["Your Last Visits", /^(stocks-seen|warnings-seen|.+-visit)$/, () => "Used to show what is new"],
 ];

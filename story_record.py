@@ -18,6 +18,7 @@ An entry is a dict:
     first        how it was first shown, where that has changed since
     limits       what the story can't prove, and tickers, the companies it is about: see story_sheet.py
     chart        what a copy of the chart says when it stands alone: {title, about, from}. Only a chart that others may use has it, see publish_story.py
+    cover        the large picture on the Stories page, where the writer chose one: see story_covers.py
     corrections  [{at, said}], shown under the story. With "words" only the wording changed, and it stands at the end of the whole story
 
 A settled entry never changes. If one was wrong, a line in story_corrections.json corrects it, and says so under the story:
@@ -48,13 +49,13 @@ def file_name(writer):
     return f"stories_{writer}.json.gz"
 
 
-def entry(story, country, added, day, by, key="", settled=True, place=0, sources=(), applies=None, chart=None, limits=None, tickers=None):
+def entry(story, country, added, day, by, key="", settled=True, place=0, sources=(), applies=None, chart=None, limits=None, tickers=None, cover=None):
     """limits and tickers are for the open story: see story_sheet.py. applies is what the story's question gives for each company, for a visitor who asks about their own, and chart is for Use This Chart: see publish_story.py."""
     day = f"{day:%Y-%m-%d}"
     return {
         "id": key or f"{day}-{story.kind}-{story.ticker or 'market'}", "country": country, "added": int(added), "day": day, "by": by, "place": place, "settled": bool(settled),
         "story": story._asdict(), "sources": [dict(one) for one in sources], "corrections": [],
-        **({"applies": applies} if applies else {}), **({"chart": chart} if chart else {}), **({"limits": limits} if limits else {}), **({"tickers": tickers} if tickers else {}),
+        **({"applies": applies} if applies else {}), **({"chart": chart} if chart else {}), **({"limits": limits} if limits else {}), **({"tickers": tickers} if tickers else {}), **({"cover": cover} if cover else {}),
     }
 
 
@@ -128,7 +129,7 @@ def joined(kept, found):
             if one["by"] != "close" or (one["country"], one["day"]) not in chosen:
                 out[_which(one)] = one
         elif before["settled"]:
-            out[_which(one)] = before | {name: one[name] for name in ("applies", "chart", "limits", "tickers") if one.get(name)}  # these can come later than the story, whose words stay
+            out[_which(one)] = before | {name: one[name] for name in ("applies", "chart", "limits", "tickers", "cover") if one.get(name)}  # these can come later than the story, whose words stay
         else:
             changed = json.dumps(before["story"], default=float) != json.dumps(one["story"], default=float)
             ended = {"added": one["added"]} if one["story"]["kind"] in ("market", "written") and one["settled"] else {}  # what the market did that day has the time of the close
