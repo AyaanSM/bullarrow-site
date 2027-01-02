@@ -1,0 +1,15 @@
+{
+  "2027-01-01-why-netflix-fell": {"kind": "bars", "logo": "NFLX", "rows": [["Profit growth as reported", 41.5, "42%"], ["Without a one-time $2.8 billion", 20, "about 20%"]], "note": "Growth in one year"},
+  "2026-12-31-after-a-hack": {"kind": "count", "logo": "GOOGL", "marked": 9, "total": 14, "says": "were even lower six months later", "note": "Of 39 hacked stocks, 14 lost over 5% in a week"},
+  "2026-12-31-midday": {"kind": "columns", "rows": [["", 7.6, "+7.6%", "GOOGL"], ["", 6.1, "+6.1%", "AMZN"], ["", 0.9, "+0.9%", "MSFT"], ["", -23.5, "−23.5%", "META"]], "note": "Employees since 2022"},
+  "2026-12-31-morning": {"kind": "columns", "logo": "MU", "rows": [["46 Years", 43.3, "$43B", ""], ["3 Months", 47.2, "$47B", ""]], "note": "Micron’s profit"},
+  "2026-12-30-why-nvidia-fell": {"kind": "price", "ticker": "NVDA", "until": "2026-12-30", "days": 126, "text": "−43%", "note": "Share price, six months to December 30"},
+  "2026-12-30-is-it-2000-again": {"kind": "columns", "rows": [["2000", 222, "222 Years", "CSCO"], ["2026", 14.6, "15 Years", "NVDA"]], "note": "Price of the company, in years of its profit"},
+  "2026-12-31-two-funds-one-loan": {"kind": "groups", "rows": [["Lower value rose", 25], ["Higher value fell", 14], ["Neither or both", 21]], "note": "60 loans that two funds valued differently, a year on"},
+  "2026-12-30-fed-minutes": {"kind": "piles", "first": true, "rows": [["3.5–3.75%", 1], ["4.5–4.75%", 9], ["4.75–5%", 8]], "note": "Where 18 Fed officials see the rate. Each dot is one"},
+  "2026-12-30-midday": {"kind": "count", "logo": "GPRO", "marked": 18, "total": 100, "says": "went bankrupt within two years", "note": "After a warning like this. Without one: 1 of 100"},
+  "2026-12-30-morning": {"kind": "ranks", "rows": [["VICI", 99.1, "$99 million"], ["NVDA", 2.86, "$2.9 million"], ["WMT", 0.0104, "$10,000"]], "note": "Profit per employee in a year"},
+  "2026-12-29-never-a-down-year": {"kind": "count", "logo": "ORLY", "marked": 1, "total": 1240, "good": true, "says": "grew sales and profit every year", "note": "US companies, 2010 to 2025. Each dot is one"},
+  "2026-12-31-daily-market": {"kind": "sides", "rows": [["NVDA", -1.2, "−$1.2T"], ["GOOGL", -0.4, "−$0.4T"], ["ORCL", -0.3, "−$0.3T"], ["AAPL", 1.0, "+$1.0T"], ["MU", 0.4, "+$0.4T"], ["AMZN", 0.4, "+$0.4T"], ["AMD", 0.4, "+$0.4T"]], "note": "Change in value in 2026, in trillions of dollars"},
+  "2026-12-30-daily-market": {"kind": "sides", "rows": [["GOOGL", -99.7, "−$100B"], ["PANW", 18.7, "+$19B"], ["CRWD", 13.2, "+$13B"], ["FTNT", 8.8, "+$9B"], ["NET", 8.3, "+$8B"], ["ZS", 2.4, "+$2B"]], "note": "Change in value in two days, in billions of dollars"}
+}
