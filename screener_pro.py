@@ -45,7 +45,7 @@ def _style(c):
 [class*="st-key-pro_limits_"] {{gap: .4rem; flex-wrap: nowrap;}} [class*="st-key-pro_limits_"] > :not(:last-child) {{flex: 1 1 0; min-width: 0; width: auto !important;}} [class*="st-key-pro_limits_"] > :last-child {{flex: none; width: auto !important;}} [class*="st-key-pro_limits_"] input {{height: 2.1rem; font-size: var(--small);}} [class*="st-key-pro_limits_"] button {{min-height: 2.1rem; padding: 0 .5rem;}}
 [class*="st-key-pro_limits_"] .stNumberInput .field {{padding: 0;}} [class*="st-key-pro_limits_"] input {{padding: 0 .3rem; width: 100%; appearance: textfield; -moz-appearance: textfield;}} [class*="st-key-pro_limits_"] .stButton p {{position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden;}} [class*="st-key-pro_limits_"] .stNumberInput {{display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .25rem;}} [class*="st-key-pro_limits_"] .stNumberInput label p {{font-size: var(--small); color: {c["muted"]};}} [class*="st-key-pro_limits_"] .stNumberInput label {{margin: 0; min-height: 0;}}
 .st-key-pro_add [data-testid="stHorizontalBlock"] {{display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;}} .st-key-pro_add [data-testid="stColumn"] {{width: 100% !important; min-width: 0;}} .st-key-pro_add [data-testid="stColumn"]:is(:first-child, :last-child) {{grid-column: 1 / -1;}}
-.st-key-block_pro_found .block-title, .st-key-block_pro_rules .block-title, .st-key-block_pro_proof .block-title {{line-height: 1.25;}} .st-key-block_pro_found > * > #pro_found .block-title, #pro_found .block-title {{font-size: var(--story); font-weight: 700; letter-spacing: -.02em;}}
+.st-key-block_pro_found .block-title, .st-key-block_pro_rules .block-title, .st-key-block_pro_proof .block-title {{line-height: 1.25;}} .st-key-block_pro_found > * > #pro_found_title .block-title, #pro_found_title .block-title {{font-size: var(--story); font-weight: 700; letter-spacing: -.02em;}}
 .pr-three {{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem 1.8rem; border-top: 1px solid {c["line"]}; padding-top: 1rem;}} .pr-three h3 {{margin: 0 0 .4rem; padding: 0; font-size: var(--text); font-weight: 600;}} .pr-three h3 b {{font-weight: 700;}} .pr-three p {{margin: .2rem 0; font-size: var(--small); color: {c["muted"]};}}
 .pr-near {{display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .7rem; padding: .32rem 0; font-size: var(--table); line-height: 1.35; border-top: 1px solid {c["line"]};}} .pr-near a {{white-space: nowrap; color: {c["ink"]}; font-weight: 600; text-decoration: none;}} .pr-near a:hover {{text-decoration: underline;}} .pr-near span {{text-align: right; font-variant-numeric: tabular-nums;}} .pr-near small {{grid-column: 1 / -1; color: {c["muted"]}; font-size: var(--small);}}
 .pr-three summary {{cursor: pointer; padding: .5rem 0; font-size: var(--small); font-weight: 600;}}
@@ -61,7 +61,7 @@ def _style(c):
 @media (max-width: 1000px) {{
   .pr-rest summary {{cursor: pointer; list-style: none; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; border: 1px solid {c["edge"]}; border-radius: 10px; box-sizing: border-box;}} .pr-rest summary::-webkit-details-marker {{display: none;}}
   .st-key-pro_rules_body:has(.pr-rest:not([open])) > :is([data-testid="stLayoutWrapper"], [data-testid="stElementContainer"]):not(:has(.pr-rest)), .st-key-pro_rules_body:has(.pr-rest:not([open])) > :is([class*="st-key-"], .stExpander) {{display: none;}}
-  .pr-three {{grid-template-columns: 1fr;}} .pr-list {{max-height: 37rem;}} .pr-list summary {{min-height: 2.75rem;}} [class*="st-key-pro_limits_"] :is(input, button) {{height: 2.75rem; min-height: 2.75rem;}} .pr-near {{padding: .5rem 0;}} .pr-links a {{padding: .75rem .4rem;}} #pro_found .block-title {{font-size: var(--block-title) !important;}} .st-key-block_pro_found .st-key-sc_fit_head {{display: flex;}} .st-key-block_pro_found .st-key-sc_fit_head > :last-child {{position: static !important;}}
+  .pr-three {{grid-template-columns: 1fr;}} .pr-list {{max-height: 37rem;}} .pr-list summary {{min-height: 2.75rem;}} [class*="st-key-pro_limits_"] :is(input, button) {{height: 2.75rem; min-height: 2.75rem;}} .pr-near {{padding: .5rem 0;}} .pr-links a {{padding: .75rem .4rem;}} #pro_found_title .block-title {{font-size: var(--block-title) !important;}} .st-key-block_pro_found .st-key-sc_fit_head {{display: flex;}} .st-key-block_pro_found .st-key-sc_fit_head > :last-child {{position: static !important;}}
 }}
 @media (max-width: 640px) {{
   .pr-fold {{display: block;}} section:has(> .pr-fold) > h3, section:has(> .pr-fold:not([open])) > :not(.pr-fold) {{display: none !important;}}
@@ -185,7 +185,7 @@ def _draw_rule(table, at, test, several):
 def _draw_rules(table, open_list, tests, problem):
     state, known, screens = st.session_state, data.metrics(), data.screens()
     lists = {key: scan.name for key, scan in data.every_screen().items() if key in screens or key == open_list}
-    blocks.heading("pro_rules", "Rules")
+    blocks.heading("pro_rules_title", "Rules")
     state["pro_from"] = open_list or OWN
     st.selectbox("Start From", [*lists, OWN], key="pro_from", format_func=lambda key: lists.get(key, key), on_change=_start)
     with st.container(key="pro_rules_body"):
@@ -362,7 +362,7 @@ def _draw_found(table, found, tests, unknown, ratio, key, saved, query):
     kept = view._in_filters(found, name)[0]
     title, note = _title(len(found), tests) if query else (f"All {len(table):,} Stocks", "No rule is set yet. ")
     with st.container(key="sc_fit_head", horizontal=True, vertical_alignment="top"):
-        blocks.heading("pro_found", title, html.escape(note + _flags_said(found)))
+        blocks.heading("pro_found_title", title, html.escape(note + _flags_said(found)))
         if key:
             view._draw_save(st, saved, {"scan": key}, "sc_save")
         elif query:

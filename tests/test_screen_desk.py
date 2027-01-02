@@ -1,6 +1,7 @@
 """The figures of Professional on the Screener, and the list of stocks on its first two tabs."""
 
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -97,3 +98,10 @@ def test_a_phone_gets_each_part_as_a_line_with_its_number():
     page = screener_pro._folds("<section><h3>Just Missed: <b>28</b></h3><p>x</p></section><section class=a><h3>Sectors on This List</h3></section>", {"Sectors": "Energy 3"})
     assert "<summary><span>Just Missed</span><b>28</b></summary></details><h3>Just Missed: <b>28</b></h3><p>x</p>" in page  # a computer still gets its title
     assert "<section class=a><details" in page and "<span>Sectors</span><b>Energy 3</b>" in page
+
+
+def test_no_heading_takes_the_id_of_its_block():
+    """A block without a title already writes an anchor with its key, so a heading in it needs a name of its own."""
+    code = (Path(__file__).resolve().parents[1] / "screener_pro.py").read_text()
+    blocks, headings = (set(re.findall(rf'blocks\.{kind}\("(\w+)"', code)) for kind in ("block", "heading"))
+    assert blocks and headings and not blocks & headings
