@@ -74,8 +74,14 @@ def _start(ticker, row, final_pe, margin, today):
         ahead, last = [year.sales for year in coming if year.forecast and year.sales > 0], next((year.sales for year in coming if not year.forecast), np.nan)
         expected = (ahead[-1] / last) ** (1 / len(ahead)) - 1 if ahead and last > 0 else np.nan
     return {"measure": found.measure, "price": found.price, "base": found.base, "dividend": found.dividend, "margin": found.margin, "usual": found.usual, "past": past, "counted": counted, "expected": expected,
-            "adjusted": found.adjusted, "sales": sales, "profit": profit, "what": what, "thin": found.measure == "eps" and not by_profit,
+            "adjusted": found.adjusted, "sales": sales, "profit": profit, "reported": profit if found.adjusted else _reported(periods, profit), "what": what, "thin": found.measure == "eps" and not by_profit,
             "before": _before(periods, "netIncome" if by_profit else "revenue", profit if by_profit else sales)}
+
+
+def _reported(periods, now):
+    """The profit of the last twelve months as in the reports. The sums start from profit per share, which times today's shares comes a little off after buybacks."""
+    newest = tables.pick(periods, LATEST)["netIncome"].dropna() if len(periods) else ()
+    return float(newest.iloc[-1]) * 1e6 if len(newest) and now / 1.15 < newest.iloc[-1] * 1e6 < now * 1.15 else now
 
 
 @st.cache_data(show_spinner="Working out what each price needs")
@@ -222,8 +228,8 @@ def _rows(stocks, table, before):
             pasts[kind] = [past_of(one["what"], years, kind[1], growth) or "" for years in odds.YEARS]
         rows.append([
             ticker, home_stories.short_name(stock["company"]), stock["industry"] if isinstance(stock.get("industry"), str) else stock["sector"], _millions(stock["marketCap"]), int(one["what"] == odds.PROFIT), int(one["measure"] == "eps"),
-            _millions(one["profit"] if one["what"] == odds.PROFIT else one["sales"]), _number(one["price"]), _number(one["base"], 5), _number(one["dividend"], 5), _number(one["usual"], 1), _number(one["past"]), int(one["counted"] or 0), _number(one["expected"]),
-            kind[1], pasts[kind], _number(stock.get("revenueGrowth3y")), _number(one["margin"], 3), [_millions(value) for value in one["before"]], _number(before.get(ticker, np.nan)) if len(rows) < LARGEST else None])
+            _millions(one["reported"] if one["what"] == odds.PROFIT else one["sales"]), _number(one["price"]), _number(one["base"], 5), _number(one["dividend"], 5), _number(one["usual"], 1), _number(one["past"]), int(one["counted"] or 0), _number(one["expected"]),
+            kind[1], pasts[kind], _number(stock.get("revenueGrowth3y")), _number(one["margin"], 3), [_millions(value) for value in one["before"]], _number(before.get(ticker, np.nan)) if len(rows) < LARGEST else None, int(one["adjusted"] and one["measure"] == "eps")])
     return rows
 
 
