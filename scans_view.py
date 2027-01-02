@@ -992,10 +992,10 @@ def _joined(table, found, key):
     return f"{len(change.joined):,} new since {change.since:%b} {change.since.day}" if change and len(change.joined) else ""
 
 
-def _draw_alike(table, found):
+def alike_html(table, found):
     """What the stocks of a list are like: the one in the middle against all stocks, and the sectors they come from."""
     if len(found) < FEWEST:
-        return
+        return ""
     rows = ""
     for name in LIKE:
         here, everywhere = (scans.in_units(stocks, name).median() for stocks in (found, table))
@@ -1005,10 +1005,9 @@ def _draw_alike(table, found):
     sectors = found["sector"].value_counts()
     bars = "".join(f'<div><span>{html.escape(name)}</span><i style="width: {count / sectors.iloc[0]:.0%}"></i><b>{count:,}</b></div>' for name, count in sectors.head(MOST_SECTORS).items())
     rest = f'<p>{sectors.iloc[MOST_SECTORS:].sum():,} more in {len(sectors) - MOST_SECTORS} other {"sector" if len(sectors) - MOST_SECTORS == 1 else "sectors"}.</p>' if len(sectors) > MOST_SECTORS else ""
-    st.html(
+    return (
         f'<div class="sc-alike"><section><h3>The Typical Stock</h3><table><thead><tr><th></th><th scope="col">This List</th><th scope="col">All {len(table):,}</th></tr></thead><tbody>{rows}</tbody></table>'
-        f'<p>Typical is the one in the middle: half of the stocks have more, half have less.</p></section><section><h3>Sectors on This List</h3><div class="sc-sectors">{bars}</div>{rest}</section></div>'
-    )
+        f'<p>Typical is the one in the middle: half of the stocks have more, half have less.</p></section><section><h3>Sectors on This List</h3><div class="sc-sectors">{bars}</div>{rest}</section></div>')
 
 
 def _download(shown, name, place):
