@@ -734,7 +734,7 @@ async function catchUp(isLate) {
 async function open(lent) {
     tools = lent;
     const asked = Object.fromEntries(new URLSearchParams(location.search));
-    const other = Object.keys(asked).length > 0 && !["company-worries", "share-dilution-risk", "private-loans", "industry-sales", "boss-pay", "takeovers"].includes(page.address) && !(page.address === "realistic-growth" && asked.new); // an address that has no file of its own. These read theirs themselves
+    const other = Object.keys(asked).length > 0 && !["company-worries", "share-dilution-risk", "private-loans", "industry-sales", "boss-pay", "takeovers", "realistic-growth"].includes(page.address); // an address that has no file of its own. These read theirs themselves
     if (page.address === "screener" && (MOVED[asked.kind] || asked.investor)) {
         const { kind, ...rest } = asked;
         return location.replace(`${site.base}/${MOVED[kind] ?? "top-investors"}${Object.keys(rest).length ? `?${new URLSearchParams(rest)}` : ""}`);

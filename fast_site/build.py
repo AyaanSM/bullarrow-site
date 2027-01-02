@@ -179,7 +179,7 @@ private_loans_view.NEXT = lambda: named_by_content("private.js", private_loans_v
 company_signs_view.SAVE = lambda found: named_by_content("industries.json", page_writer.as_json(found))  # for visitor_tools/industries.js
 company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json", page_writer.as_json(found))  # for the new page, which also shows the reports
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
-growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for the new page, visitor_tools/realistic.js
+growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
 
 
@@ -383,9 +383,7 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
-    if path == "realistic-growth":  # only its new page reads the address itself
-        waits = f"if (params.has('new')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");

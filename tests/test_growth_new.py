@@ -1,4 +1,4 @@
-"""The new Is This Growth Realistic?: its script works out the same as growth_price.py, for every company."""
+"""Is This Growth Realistic? on the finished site: its script works out the same as growth_price.py, for every company."""
 
 import functools
 import json
@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
 import growth_odds as odds
 import growth_price as price
@@ -76,3 +77,13 @@ console.log(JSON.stringify(out));
             assert name == f"{one['what']}-{years}-{size}-{past or ''}"
             assert growth == pytest.approx(right, abs=2e-3, rel=2e-3), (row[0], years)
             assert share == pytest.approx(case.share_at(counts, low, right), abs=0.3), (row[0], years)
+
+
+def test_finished_page_answers_without_its_script(monkeypatch):
+    """Search engines and browsers without scripts read one company's answer. No button may stand there, as nothing would hear it."""
+    monkeypatch.setattr(growth_view, "SAVE", lambda found: "growth.json")
+    monkeypatch.setattr(growth_view, "NEXT", lambda: "realistic.js")
+    monkeypatch.setattr(price, "for_tool", dict)
+    app = AppTest.from_string("import growth_view, look\ngrowth_view.draw_page(look.LIGHT)", default_timeout=90).run()
+    words = "\n".join(part.proto.body for part in app.get("html"))
+    assert not app.exception and "Apple’s Price" in words and not app.button and not app.get("button_group")

@@ -1,5 +1,8 @@
-// Is This Growth Realistic? draws itself without a script. At ?new=1 stands its new page (realistic.js) until it takes the place of this one.
+// Starts the tool of Is This Growth Realistic?, realistic.js. If it doesn't load, the written answer on the page shows instead.
 export default function ({ data, parentElement }) {
-    if (parentElement.querySelector(".growtool") || !new URLSearchParams(location.search).has("new")) return;
-    import(data.next).then(({ default: run }) => run({ data, parentElement })).catch(console.error);
+    if (parentElement.querySelector(".growtool")) return;
+    import(data.next).then(({ default: run }) => run({ data, parentElement })).catch((error) => {
+        console.error(error);
+        parentElement.closest(".block-container")?.classList.add("older");
+    });
 }
