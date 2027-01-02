@@ -95,13 +95,14 @@ const cases = {
         for (const [look, options] of [["computer", { viewport: { width: 1280, height: 900 } }], ["phone", { viewport: { width: 390, height: 800 } }]]) {
             const context = await browser.newContext(options), page = await context.newPage(), shot = (what) => pictures && page.screenshot({ path: `${pictures}/${look}-${what}.png`, fullPage: true });
             page.setDefaultTimeout(15000); page.on("pageerror", (error) => wrong.push(error.message));
+            await context.addInitScript(() => localStorage.setItem("offherd:terms", '"2026-12-27"'));
             await context.addCookies(Object.entries(admin.jar).map(([key, value]) => (key.startsWith("__Host-") ? { name: key, value, url: address.replace("http:", "https:"), secure: true } : { name: key, value, url: address })));
             await page.goto(`${address}/admin#system/records`);
             const people = page.locator("section", { hasText: "People's Accounts and Lists" });
             await people.getByText("If Everybody's Lists Were Lost").click();
             out[look] = [await people.locator(".tag, .over > *").last().innerText(), await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)];
             await shot("records");
-            await page.goto(`${address}/admin#${person("ann").sub}`); await page.reload();
+            await page.goto(`${address}/404`); await later(); await page.goto(`${address}/admin#${person("ann").sub}`); // the stand-in takes two questions a second
             await page.getByText("Bring Back a Copy").click();
             await page.getByLabel("Which copy").waitFor();
             out[look].push(await page.getByLabel("Which copy").locator("option").allInnerTexts());
