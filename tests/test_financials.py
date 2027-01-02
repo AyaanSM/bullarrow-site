@@ -191,6 +191,18 @@ def test_a_saved_table_without_a_line_that_the_pages_show_counts_as_not_there(tm
         assert tool_data.filed_tickers() == (["AAA"] if name == "whole" else [])
 
 
+def test_the_long_chart_reads_the_same_table_as_the_statements(tmp_path, monkeypatch):
+    """It once had a file of its own, which kept old mistakes after they were corrected everywhere else."""
+    import tool_data
+    packed(years_of(1, 2023, [100e6, 110e6], [90e6, 110e6], netIncome=[5e6, 6e6])).to_parquet(tmp_path / "filed.parquet")
+    monkeypatch.setattr(tool_data, "FILED_FILE", tmp_path / "filed.parquet")
+    monkeypatch.setattr(tool_data, "load_splits", lambda ticker: pd.Series(dtype=float))
+    tool_data._filed_whole.clear()
+    tool_data._filed_names.clear()
+    rows = tool_data.long_record("AAA")
+    assert rows["sales"].tolist() == [100e6, 110e6] and rows["salesFirst"].tolist() == [90e6, 110e6] and rows["netIncomeFirst"].tolist() == [5e6, 6e6] and not rows["bank"].any()
+
+
 def test_growth_and_margin_stand_right_under_their_figure():
     rows, groups = sheets.sheet(company(sales=[80e6, 90e6, 100e6]), sheets.INCOME, history.YEAR, 3)
     labels = [line.label for group in groups for line in group.lines]
@@ -243,3 +255,11 @@ def test_every_changed_estimate_on_file_is_whole():
     table = pd.read_csv("data/changed_estimates.csv")
     assert table["ticker"].is_unique and table.notna().all(axis=None) and table["effect"].ne(0).all()
     assert table["report"].str.fullmatch(r"\d{10}-\d{2}-\d{6}").all() and (pd.to_datetime(table["filed"]) > pd.to_datetime(table["end"])).all()
+
+
+def test_a_table_saved_before_a_line_came_into_the_code_can_still_be_read():
+    old = pd.DataFrame({"how": ["tw", "tn"], "sales": [1.0, 2.0]})
+    table = history.complete(old)
+    assert set(history.COLUMNS) <= set(table) and table["liabilities"].isna().all() and table["how"].str.len().eq(len(history.FIGURES)).all()
+    assert table["how"].str[0].tolist() == ["t", "t"]
+    assert history.complete(table) is table

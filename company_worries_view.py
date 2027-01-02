@@ -23,13 +23,13 @@ PLAIN = ROOT / "data" / "plain_risks.json"
 TITLE = "Company Fears"
 ON_COMPANIES = "AI Tools"  # what the Companies part of Risk Monitor names, as its Market part has what the page opens with
 LEAD = "What companies fear, and how past scares ended."
-NEXT = None  # saves the code of the new page, see script(), and gives its address. Also from fast_site/build.py
+NEXT = None  # saves the code of the page, see script(), and gives its address. Also from fast_site/build.py
 SAVE = None  # fast_site/build.py puts in what saves the files and gives their address. The Streamlit site has none of this
 _part = st.components.v2.component("offherd_worries", isolate_styles=False, js=(ROOT / "visitor_tools" / "worries.js").read_text())
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    """The page itself, which worries.js starts."""
     folder = ROOT / "visitor_tools"
     return (folder / "fears.js").read_text().replace('"/* fears.css */"', json.dumps((folder / "fears.css").read_text()))
 
@@ -227,12 +227,14 @@ def draw_page(c):
     with blocks.block("worries_rules"):
         st.html(f'<details class="cw-how"><summary>How This Works</summary><ul><li>We read the part called Risk Factors in the yearly reports (10-K) that {saved["companies"]:,} companies on this site sent to the SEC in 2026, and in the reports of the year before.</li>'
                 "<li>The search finds the word itself. A company that writes about the same thing in other words isn't found. A plural counts as the same word.</li>"
-                "<li>A paragraph counts as new when under a quarter of its runs of three words were in the report before, and as rewritten when under half were. Beside a new mention we show the sentence of the year before that shares the most words with it, if at least three in ten are the same.</li>"
+                "<li>A paragraph counts as new when no single paragraph of the report before tells mostly the same, and its words don't stand elsewhere in that report either. It counts as rewritten when an old one tells the same in other words. Beside a new mention we show the sentence of the year before that shares the most words with it, if at least three in ten are the same.</li>"
                 "<li>The subject of a new paragraph, such as debt or competition, comes from the words that it uses most. A computer does this by fixed rules, so some are wrong. Without a clear subject it gets none.</li>"
                 "<li>For about 500 of the largest companies we wrote short lines in plain words, with the help of AI. They leave out details, so the company's own words stand under each. They say what the report said on its date. Where we know that something has changed, it stands under Since Then. A line goes away when the company sends a new report.</li>"
                 "<li>Text changed is the share of this year's words that stand in new or rewritten paragraphs. A paragraph counts as removed when nothing in the new report comes near it.</li>"
                 "<li>Shares since the report run from the first close after the day it was sent. For the test by number of new paragraphs we counted the 12 months after each report sent from 2023 to 2025 by a company worth $2 billion or more at that time, against the S&P 500, without dividends. It leaves out companies that have disappeared, so it can't show what always happens.</li>"
                 "<li>In Past Scares an industry can count again after 63 trading days, and falls that start within 10 trading days are one scare. Industries are Fidelity's industry funds with payouts, which also held companies that are gone today. The reasons come from news reports of those days, and a report can be wrong about why prices fell.</li>"
+                "<li>Already True: one sentence of a new paragraph plainly says that it has happened, such as a lawsuit or a notice from the stock exchange. A fixed rule looks for such sentences. We read 5,204 new paragraphs of 420 companies to check it: 70 got the mark, and 2 of them were doubtful. It misses some, so a warning without the mark may be true too.</li>"
+                "<li>Own Tie: one sentence plainly names a tie of the company itself, such as a factory in China or tariffs that it has paid. In the reports of 420 companies 84 of 87 marks were right. It misses many, so a company without the mark may have a tie too.</li>"
                 "<li>A downloaded list has at most 100 companies, in the order that you chose.</li>"
                 "<li>Writing about a risk doesn't mean that it happened. Lawyers often add risks to protect a company from being sued, and often use the same words as others. Some also write about their own products there.</li>"
                 "<li>Left out: companies without such a part, and those whose two reports differ so much in length that we may have missed some of it. Foreign companies send other reports.</li></ul></details>")

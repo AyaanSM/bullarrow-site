@@ -16,6 +16,7 @@ YEAR, QUARTER = "year", "quarter"
 FIGURES = (*database.MAIN, *database.EXTRA)
 LETTERS = {database.TAKEN: "t", database.ADDED_UP: "t", database.WORKED_OUT: "w", company_quarters.FIRST_VERSION: "f", database.STOPPED: "s"}  # how a figure was read. Blank ones have n
 COLUMNS = ["cik", "kind", "end", "yearEnd", "quarter", "firstFiled", "report", "how", *FIGURES, *(f"{name}First" for name in FIGURES)]
+NEWEST = {"liabilities", "liabilitiesFirst"}  # columns that a saved table may still lack, see complete()
 CHANGED = 0.01  # a figure that a later report moved by more than this is shown with its first version beside it, see series()
 ROUNDED = 1000, 0.001  # a smaller change than both, in dollars and as a share, is the same figure in thousands
 BROKEN = 0.10  # sales moved by more than this: the years before are of another set of businesses
@@ -63,6 +64,14 @@ def on_todays_shares(table, splits):
     return table.assign(shares=shares, eps=eps)
 
 
+def complete(table):
+    """A saved table with the lines that came into the code after it was made, as blanks. They fill with the next run that reads every company."""
+    if len(table) and table["how"].str.len().iloc[0] >= len(FIGURES):
+        return table
+    lacking = [name for name in COLUMNS if name not in table]
+    return table.assign(how=table["how"].str.pad(len(FIGURES), "right", "n"), **dict.fromkeys(lacking, np.nan))
+
+
 def pack(years, quarters, companies):
     """One table for the site. companies is {ticker: [the SEC's numbers of the company, the newest first]}.
 
@@ -99,6 +108,22 @@ def pack(years, quarters, companies):
             near = both.groupby("kind")["end"].diff().dt.days.lt(45)
             out.append(both[~near].drop(columns="age").assign(ticker=ticker))
     return pd.concat(out, ignore_index=True).sort_values(["ticker", "kind", "end"], ignore_index=True)
+
+
+def lends(rows):
+    """Whether these years are a bank's or an insurer's, which state their business without costs of sales or current assets."""
+    recent = rows.tail(4)
+    return bool(recent["deposits"].notna().any() or recent["netInterestIncome"].notna().any() and recent["currentAssets"].isna().all())
+
+
+def long_rows(table):
+    """A company's years as long_record.py reads them, oldest first. A figure that no later report changed was the same at first, if its own report had it."""
+    rows = table[table["kind"].eq(YEAR)].sort_values("end", ignore_index=True)
+    out = {"ticker": rows["ticker"], "yearEnd": rows["end"], "bank": lends(rows), "debt": rows["debt"]}
+    for name in ("sales", "netIncome"):
+        own = rows["report"].notna() & rows["how"].str[FIGURES.index(name)].str.islower()
+        out |= {name: rows[name], f"{name}First": rows[f"{name}First"].fillna(rows[name].where(own))}
+    return pd.DataFrame(out)
 
 
 def how_read(row, name):
