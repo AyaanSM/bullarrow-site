@@ -181,6 +181,8 @@ company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json",
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
 growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
 
 
 def save_new_shares():
@@ -384,6 +386,8 @@ def changing(name, shown, styles, start):
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
+        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -623,7 +627,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
