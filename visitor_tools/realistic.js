@@ -384,8 +384,23 @@ async function tool(data, host, root) {
         else if (its.drop) { S.with = S.with.filter((ticker) => ticker !== its.drop); if (!S.with.length) S.with = [last()]; go(false); draw(null); }
         else if ("back" in its) { one = false; go(true); draw(); }
     });
+    let typing;
+    const typed = (field) => {
+        clearTimeout(typing);
+        if (!field.isConnected || field.value === field.dataset.done) return;
+        const { type } = field.dataset, text = field.value.replace("%", "").replace("−", "-"), focused = root.activeElement === field;
+        if (type === "pe") S.pe = number(text, 3, 200) ?? USUAL.pe;
+        else { const growth = number(text, D.low, 60); S.own = growth === null ? null : growth / 100; }
+        go(false);
+        redraw();
+        const next = $(`[data-type="${type}"]`);
+        next.replaceWith(field); // the same field stays, so that typing goes on
+        field.dataset.done = field.value;
+        if (focused) { field.focus({ preventScroll: true }); field.setSelectionRange(field.value.length, field.value.length); }
+    };
     on(root, "input", ({ target }) => {
         if ("list" in target.dataset) { S.find = target.value; S.shown = STEP; list(); }
+        if (target.dataset.type) { clearTimeout(typing); typing = setTimeout(() => typed(target), 600); } // a phone's number keys have no Enter
         if (!target.dataset.find) return;
         const box = target.nextElementSibling, key = target.dataset.find, its = found(target.value).slice(0, 7);
         box.hidden = !target.value.trim();
@@ -400,12 +415,7 @@ async function tool(data, host, root) {
         const { pick, type } = target.dataset;
         if (pick === "sort") { S.sort = target.value; S.shown = STEP; list(); }
         if (pick === "kind") { S.kind = target.value; draw(null); }
-        if (!type) return;
-        const text = target.value.replace("%", "").replace("−", "-");
-        if (type === "pe") S.pe = number(text, 3, 200) ?? USUAL.pe;
-        else { const typed = number(text, D.low, 60); S.own = typed === null ? null : typed / 100; }
-        go(false);
-        redraw();
+        if (type) { clearTimeout(typing); typing = setTimeout(() => typed(target), 300); } // after the press that ended it, which would miss its button otherwise
     });
     on(window, "popstate", ({ state }) => { if (!new URLSearchParams(location.search).has("new")) return location.reload(); read(); draw(state?.at ?? 0); });
     let wide = innerWidth, waits;

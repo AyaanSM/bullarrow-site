@@ -57,14 +57,15 @@ console.log(JSON.stringify(out));
     got = json.loads(subprocess.run(["node", tmp_path / "sums.mjs"], capture_output=True, text=True, check=True).stdout)
     final_pe, table = price.starts()
     stocks = tool_data.scan_table()
-    shares = functools.cache(price.shares)
+    shares, low = functools.cache(price.shares), -price.paths()["low"]
+    past_of = functools.cache(lambda what, years, size, kind: price.past_of(what, years, size, {"<5": 0, "5-15": 0.1, "15-30": 0.2, "30+": 0.4}.get(kind)))
     for row, answers in zip(found["rows"], got, strict=True):
         one = table.loc[row[0]]
         for (years, want), (growth, share, name) in zip(CHOICES, answers):
             right = price.needed(one, years, want, final_pe)
             size = odds.size_of(one["sales"])
-            past = price.past_of(one["what"], years, size, stocks["revenueGrowth3y"].get(row[0]))
+            past = past_of(one["what"], years, size, odds.past_of(stocks["revenueGrowth3y"][row[0]]) if stocks["revenueGrowth3y"].notna()[row[0]] else None)
             counts = shares(one["what"], years, size, past)
             assert name == f"{one['what']}-{years}-{size}-{past or ''}"
             assert growth == pytest.approx(right, abs=2e-3, rel=2e-3), (row[0], years)
-            assert share == pytest.approx(case.share_at(counts, -price.paths()["low"], right), abs=0.3), (row[0], years)
+            assert share == pytest.approx(case.share_at(counts, low, right), abs=0.3), (row[0], years)

@@ -213,14 +213,17 @@ def _millions(value):
 
 def _rows(stocks, table, before):
     """One row a company, the most valuable first, in the order of FIELDS in the script. Money is in millions."""
-    rows = []
+    rows, pasts = [], {}  # past_of reads the whole file of counts, so each answer is kept
     for ticker in stocks["marketCap"].reindex(table.index).sort_values(ascending=False).index:
         one, stock = table.loc[ticker], stocks.loc[ticker]
-        past = {years: past_of(one["what"], years, odds.size_of(one["sales"]), stock.get("revenueGrowth3y")) for years in odds.YEARS}
+        growth = stock.get("revenueGrowth3y")
+        kind = one["what"], odds.size_of(one["sales"]), odds.past_of(growth) if pd.notna(growth) else None
+        if kind not in pasts:
+            pasts[kind] = [past_of(one["what"], years, kind[1], growth) or "" for years in odds.YEARS]
         rows.append([
             ticker, home_stories.short_name(stock["company"]), stock["industry"] if isinstance(stock.get("industry"), str) else stock["sector"], _millions(stock["marketCap"]), int(one["what"] == odds.PROFIT), int(one["measure"] == "eps"),
             _millions(one["profit"] if one["what"] == odds.PROFIT else one["sales"]), _number(one["price"]), _number(one["base"], 5), _number(one["dividend"], 5), _number(one["usual"], 1), _number(one["past"]), int(one["counted"] or 0), _number(one["expected"]),
-            odds.size_of(one["sales"]), [past[years] or "" for years in odds.YEARS], _number(stock.get("revenueGrowth3y")), _number(one["margin"], 3), [_millions(value) for value in one["before"]], _number(before.get(ticker, np.nan)) if len(rows) < LARGEST else None])
+            kind[1], pasts[kind], _number(stock.get("revenueGrowth3y")), _number(one["margin"], 3), [_millions(value) for value in one["before"]], _number(before.get(ticker, np.nan)) if len(rows) < LARGEST else None])
     return rows
 
 
