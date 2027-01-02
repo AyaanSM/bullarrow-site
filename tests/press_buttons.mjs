@@ -237,6 +237,7 @@ const CHECKS = {
     "/options?new=1": async (page) => { // the new page, visitor_tools/trades.js
         const part = (find) => page.locator(`.optiontool ${find}`), said = (find) => part(find).first().innerText();
         await part(".an h2").waitFor();
+        await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
         const first = await said(".an h2");
         await part('.tm button[aria-pressed="false"]').first().click();
         if ((await said(".an h2")) === first) throw new Error("Another contract doesn't open on the map");
@@ -247,6 +248,10 @@ const CHECKS = {
         if ((await said(".tell")) === told) throw new Error("Another price and date change nothing");
         await page.goBack();
         await part(".an h2").waitFor();
+        await part('.top [data-tab="stocks"]').click();
+        await part('.top [data-tab="overview"]').click();
+        await page.goBack();
+        await part(".spl").first().waitFor(); // the stocks again
         for (const [name, its] of [["contracts", ".rw"], ["stocks", "circle[data-contract]"], ["open-and-ended", ".one strong"]]) {
             await part(`.top [data-tab="${name}"]`).click();
             await part(its).first().waitFor();
