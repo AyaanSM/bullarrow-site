@@ -217,7 +217,7 @@ def _in_thousands(deals, price):
     return deals
 
 
-UNCLEAR = re.compile(r"^Gave |No sum named")
+UNCLEAR = re.compile(r"^Gave (?!warrants)|No sum named")
 DEAL = "Private share deal. Open the filing for its terms"
 
 
