@@ -6,7 +6,9 @@ data/takeovers.csv has a line for every offer whose terms were read in the compa
     cash, ratio, pays   what one share becomes: dollars, and shares of the ticker in pays
     extra               anything else that holders get, in words. It isn't counted in the worth
     signed              the day of the agreement, or of the offer
-    before, beforeDay   the closing price before anybody spoke of a sale, as the filing gives it. Our own old prices are lowered for later dividends
+    before, beforeDay   the closing price before anybody spoke of a sale, as the filing gives it. Our own old prices are lowered for later dividends.
+                        A beforeDay alone, where news came before the agreement or the agreement after the close, takes our own close of that day.
+                        "unknown" as beforeDay: nobody can say which price the news hadn't moved yet, so none is shown
     premium             where the filing only says by how much the offer beat that price: .46 for 46%. The price is then worked out from it
     step, stepDay       what comes next, and its day if one is set
     expected, note      when the company expects it to be done, in its own terms, and one thing worth knowing
@@ -20,6 +22,7 @@ from typing import NamedTuple
 import pandas as pd
 
 COLUMNS = ["ticker", "company", "buyer", "buyerTicker", "cash", "ratio", "pays", "extra", "signed", "before", "premium", "beforeDay", "step", "stepDay", "expected", "note", "status", "statusDay", "url", "read"]
+UNKNOWN = "unknown"  # a beforeDay that nobody can name
 OPEN, FINISHED, ENDED, CHECK = "open", "finished", "ended", "check"
 WIDE = .10  # a gap from which a deal stands out
 ABOVE = -.03  # and a price this far above the offer
@@ -48,9 +51,15 @@ def measured(offers, closes, sizes):
     # An offer paid in shares moves with the buyer's price, and so do the shares being bought, so the old price says nothing about a failure
     found["about"] = found["before"].isna() & found["premium"].notna()  # the old price is worked out, so it is only near
     found["before"] = pd.to_numeric(found["before"]).fillna(pd.to_numeric(found["cash"]) / (1 + pd.to_numeric(found["premium"])))
-    # Most filings name no such price. Then it is our own close of the day before the agreement, which later dividends lower a little
+    # Most filings name no such price. Then it is our own close of the day before the first news, which later dividends lower a little
+    found["beforeDay"] = found["beforeDay"].astype(object)
     for row in found.index[found["before"].isna()]:
-        earlier = closes.get(found.at[row, "ticker"], closes.iloc[:0, 0]).loc[:pd.Timestamp(found.at[row, "signed"]) - pd.Timedelta(days=1)].dropna()
+        last = found.at[row, "beforeDay"]
+        if last == UNKNOWN:
+            found.at[row, "beforeDay"] = None
+            continue
+        last = pd.Timestamp(last) if pd.notna(last) else pd.Timestamp(found.at[row, "signed"]) - pd.Timedelta(days=1)
+        earlier = closes.get(found.at[row, "ticker"], closes.iloc[:0, 0]).loc[:last].dropna()
         if len(earlier):
             found.loc[row, ["before", "beforeDay", "about"]] = earlier.iloc[-1], f"{earlier.index[-1]:%Y-%m-%d}", True
     found["back"] = (found["before"] / found["price"] - 1).where(found["ratio"].isna() & found["before"].lt(found["price"]))

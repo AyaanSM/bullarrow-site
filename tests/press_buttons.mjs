@@ -338,7 +338,7 @@ const CHECKS = {
         await page.locator("a.is-card", { hasText: "Industry Sales" }).click();
         await page.waitForURL("**/industry-sales");
     },
-    "/industry-sales?new=1": async (page) => { // the new page, until it takes the place of the older one
+    "/industry-sales": async (page) => {
         if (!(await page.locator('[data-part="offherd_industries"]').count())) return;
         const its = page.locator(".sales"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click(), title = its.locator(".mid h2, .page h2").first();
         const first = await its.locator(".hero h2").innerText();
@@ -370,6 +370,10 @@ const CHECKS = {
         await its.locator(".yt").waitFor();
         await its.locator(".spans button").first().click();
         await its.locator(".qt").waitFor();
+        for (const [asked, name] of [["view=overview", "big"], ["view=companies&industry=Stores", "industries"], ["company=SBUX", "industries"], ["view=quarters", "history"], ["new=1", "big"]]) { // links on other pages and older ones
+            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
+            await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
+        }
     },
     "/in/markets": (page) => changes(page, page.locator(".st-key-view button").nth(1)),
     "/in/charts": chart,

@@ -152,7 +152,7 @@ const cases = {
             await page.click(`.st-key-${menu} [data-testid="stPopoverButton"]`);
             const status = (await asked).status();
             await page.waitForTimeout(300);
-            const links = await page.$$eval(`.st-key-${list} a`, (all) => all.filter((one) => one.offsetHeight).map((one) => [one.querySelector("p").firstChild.textContent.trim(), one.getAttribute("href")]));
+            const links = await page.$$eval(`.st-key-${list} a`, (all) => all.filter((one) => one.offsetHeight).map((one) => [(one.querySelector("p") ?? one).textContent.trim(), one.getAttribute("href")]));
             if (pictures) await page.screenshot({ path: `${pictures}/insights-${menu}-${status}.png` });
             return [status, links.length, links.filter(([, link]) => link.startsWith("/admin")), await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)];
         };
@@ -160,7 +160,7 @@ const cases = {
         out.phone = await look(boss, { viewport: { width: 390, height: 844 } }, "all_pages", "full_menu");
         out.member = await look(user("ann.menu"), {}, "insights", "insights_menu");
         out.signedOut = await (await device(boss)).status("/admin/pages");
-        // The circle in the bar: the first letter of the name, and the way to the account, the stocks and out
+        // The circle in the bar: the first letter of the name, and the way to the account and out
         const one = await device(user("zoe.circle")), { page } = one;
         await one.signIn();
         await page.goto(`${address}/`);

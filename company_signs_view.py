@@ -22,7 +22,7 @@ TITLE = "Industry Sales"
 LEAD = "Which US industries sell more than a year ago, which sell less, and how each company compares."
 SOURCE = "Source: Quarterly reports to the SEC"
 SAVE = None  # fast_site/build.py puts in what saves the figures and gives their address. The Streamlit site sends them all with the page
-PROOF, NEXT = None, None  # the same for what stands behind each figure, and for the code of the new page, see script()
+PROOF, NEXT = None, None  # the same for what stands behind each figure, and for the code of the page, see script()
 _tabs = st.components.v2.component("offherd_industries", isolate_styles=False, js=(data.DATA_DIR.parent / "visitor_tools" / "industries.js").read_text())
 MONTHLY = Path(__file__).parent / "data" / "monthly_sales.csv"
 FILE = "INDUSTRY-"  # table_files.py keeps an industry's history under this and its name
@@ -53,7 +53,7 @@ TABS_STYLE = """<style>
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    """The page itself, which industries.js starts."""
     folder = data.DATA_DIR.parent / "visitor_tools"
     return (folder / "sales.js").read_text().replace('"/* sales.css */"', json.dumps((folder / "sales.css").read_text()))
 
@@ -249,11 +249,16 @@ def keep_files(found):
         table_files.KEEP(FILE + slug(name), {"history": (f"industry-sales-{slug(name)}.xlsx", table_files.workbook(name, "Industry Sales", "US companies with $25 million or more in sales in the quarter a year before", {"By Quarter": (heads, [None] * len(heads), [("", lines)])}))})
 
 
+def newest():
+    """The figures that the page shows: those of the file, with the newest quarters counted again. Insights takes its finding from here, too."""
+    rows = data.industry_rows()
+    return signs.table() if rows is None else industry_sales.longer(signs.table(), rows, data.company_industries())
+
+
 def draw_page(colors):
-    found, rows = signs.table(), data.industry_rows()
+    found, rows = newest(), data.industry_rows()
     if rows is not None:
         industries = data.company_industries()
-        found = industry_sales.longer(found, rows, industries)
         made = with_heat(industry_sales.put_together(rows, industries, {ticker: home_stories.short_name(name) for ticker, name in data.scan_table()["company"].items()}), found)
         table, days = monthly_sales.load(MONTHLY)
         made["monthly"] = monthly_sales.so_far(table, days, made["next"], found)
@@ -273,6 +278,8 @@ def draw_page(colors):
     if rows is not None:
         red = market_board.FALLING["light" if colors["surface"] == "#ffffff" or colors["surface"].startswith("var") else "dark"]
         st.html(TABS_STYLE.format(**colors).replace("RED", red))
+        if NEXT:  # what stands below is for visitors without scripts, and for the page before, which industries.js draws when sales.js doesn't load
+            st.html("<style>@media (scripting: enabled) {body:not(:has(.in-tabs)) .st-key-signs {display: none;}}</style>")
         with st.container(key="industry_tabs"):
             _tabs(key="industry_tabs_part", data=({"file": SAVE(made)} if SAVE else made) | {"get": table_files.button(FILE + "NAME", "history")} | new)
     with st.container(key="signs"):
