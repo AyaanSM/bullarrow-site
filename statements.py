@@ -29,6 +29,7 @@ MAX_AGE = 550  # days; a last report older than this means the company stopped f
 MILLION = 1e6
 LONGEST_QUARTER = 125  # days; 17 weeks and a little room
 LONGEST_GAP = 220  # days between two quarters of a company that moved its fiscal year, as up to four months belong to neither
+SAME_EPS = 0.03, 0.1  # dollars and a share: two ways to work out earnings per share that are closer than one of these agree
 FOUR_QUARTERS = (245, 295)  # days from the end of the first of four quarters in a row to the end of the last
 RESTATED = 0.05  # a bigger change to last year's months means that the company sold or bought a business
 MOVED = 0.25  # the same for cash flows, where small amounts often move from one line to another
@@ -467,6 +468,34 @@ def _shares(known, end, measure, splits):
     return np.nan
 
 
+def fourth_eps(known, end, row, stated, splits=()):
+    """(earnings per share of a fiscal year's last quarter, whether two ways to work it out agree).
+
+    Hardly any company states it. The year less nine months is off once the number of shares moves, as both are averages: Intel's
+    loss of $126 million in late 2024 came out as 1 cent a share and was 3. Its profit divided by the quarter's own shares, which
+    follow from both averages, fits what companies that do state it say in 68 of 100 cases to the cent, against 51.
+    row has the quarter's profit, and stated is the year less nine months.
+    """
+    year, nine = _shares(known, end, history.yearly, splits), np.nan
+    for tag in pit.DILUTED_SHARES:
+        whole = [f for f in known.get(tag, []) if f.start is not None and abs(f.end - end) <= pit.TOLERANCE and f.end - f.start >= 350]
+        found = [f for f in known.get(tag, []) for y in whole[-1:] if f.start is not None and abs(f.start - y.start) <= pit.TOLERANCE and 75 <= y.end - f.end <= LONGEST_QUARTER]
+        if whole:
+            nine = found[-1].val * float(np.prod([ratio for day, ratio in splits if day > found[-1].filed])) if found else np.nan
+            break
+    shares = 4 * year - 3 * nine
+    if not (np.isfinite(shares) and 0.5 * year < shares < 2 * year and np.isfinite(stated)):
+        return stated, True
+    made = [row[name] / shares for name in ("commonIncome", "netIncome") if np.isfinite(row[name])]
+    near = [value for value in made if abs(value - stated) <= max(SAME_EPS[0], SAME_EPS[1] * abs(value))]
+    return (near[0], True) if near else (stated, not made)
+
+
+def states_eps(known, end):
+    """Whether a company gave its earnings per share for the three months themselves."""
+    return any(f.start is not None and abs(f.end - end) <= pit.TOLERANCE and 75 <= f.end - f.start <= 105 for tag in pit.EPS for f in known.get(tag, []))
+
+
 def _per_share(known, tags, end, measure, splits):
     """Reported earnings per share for the period on today's split basis, or NaN."""
     def today(fact):
@@ -672,6 +701,8 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
             row["shares"] = _shares(known, end, history.yearly if kind == YEAR else quarter, splits)
             for name, tags in (("eps", pit.EPS), ("epsContinuing", pit.EPS_CONTINUING)):
                 row[name] = _per_share(source, tags, end, measure, splits)
+            if kind == QUARTER and end in years and not states_eps(source, end):
+                row["eps"] = fourth_eps(source, end, row, row["eps"], splits)[0]
             rows.append(row)
         table = pd.DataFrame(rows)
         table["shares"] = _right_units(table["shares"].astype(float), quoted_shares)

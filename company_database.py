@@ -153,6 +153,8 @@ def _first_stated(own, name, latest):
 
     own has (line, days it covers, value) of every figure for the year in the report.
     """
+    if name == "eps":  # the diluted one first, as the two can be the same today and weren't then
+        own = sorted((line for line in own if line[0] in pit.EPS), key=lambda line: pit.EPS.index(line[0]))
     for tag, days, value in own:
         if tag in latest and tag in TAGS_OF.get(name, ()) and (name in ("assets", "equity", "cash", "receivables", "inventory") or 350 <= days <= 380):
             return value
