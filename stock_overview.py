@@ -180,7 +180,7 @@ def values(row, periods, compared, known, today, exact, money):
     paid = known.get("Dividend Yield", "")
     groups = [
         ("Price", [("Market Cap", *of("Market Cap")), ("Return in a Year", f"{year:+.1%}" if pd.notna(year) else "", ""), ("Lowest in a Year", *of("Year Low")), ("Highest in a Year", *of("Year High")),
-                   ("Dividend a Year", *(("None", "") if paid in ("0.00%", "n/a", "") else of("Dividend Yield")))]),
+                   ("Dividend a Year", *(("Not Paid", "") if paid == "0.00%" else of("Dividend Yield")))]),
         ("Valuation", [("P/E", known.get("P/E") or "n/a", "P/E"), ("Forward P/E", *of("Forward P/E")), ("Price to Sales", _ratio(compared, "ps", known, ""), ""), ("Price to Book", *of("P / Book")), ("EV / EBITDA", *of("EV / EBITDA"))]),
         ("Profit", [("Profit per Share", (exact(eps) if eps >= 0 else f"−{exact(-eps)}") if pd.notna(eps) else "", ""), ("Operating Margin", _ratio(compared, "operatingMargin", known, ""), ""), ("Net Margin", _ratio(compared, "netMargin", known, ""), ""),
                     ("Return on Equity", *of("ROE")), ("Cash Used, 12 Months", money(-free) if free < 0 and loses(periods) and row["sector"] != "Financials" else "", "")]),
@@ -355,7 +355,7 @@ def wrong(row, periods, flags, ready, due, fears, moves, counted, country, today
     if not checked:
         out.append(_tile("none", "Red Flags", "Not Checked", "No recent figures that the checks can use"))
     elif not serious and not watch:
-        out.append(_tile("none", "Red Flags", "None", "But only 1 of 6 checks fits this company") if ran == 1 else _tile("ok", "Red Flags", "None", f"In {ran} checks"))
+        out.append(_tile("none", "Red Flags", "None Found", "But only 1 of 6 checks fits this company") if ran == 1 else _tile("ok", "Red Flags", "None Found", f"In {ran} checks"))
     else:
         out += [_tile("bad", "Red Flag", _write(title), tag="High") for title in serious] + [_tile("watch", "Red Flag", _write(title), tag="Watch") for title in watch]
     short = lambda value: answers._brief(value, country)

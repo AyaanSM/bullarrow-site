@@ -94,7 +94,7 @@ def key_values(known, compared=()):
 def test_key_values_say_none_and_never_zero_for_what_is_small():
     line = SimpleNamespace(key="ps", now=0.03, percent=False)
     got = key_values({"Market Cap": "$1B", "Dividend Yield": "0.00%", "P / Book": "n/a"}, [line])
-    assert got["Dividend a Year"] == "None" and got["Price to Sales"] == "0.03" and got["P/E"] == "n/a"
+    assert got["Dividend a Year"] == "Not Paid" and got["Price to Sales"] == "0.03" and got["P/E"] == "n/a"
     assert got["Profit per Share"] == "−$1.00" and got["Next Results"] == "About Feb 1" and "Price to Book" not in got
 
 
@@ -114,7 +114,7 @@ def wrong(row=ROW, flags=flagged(), moves=(), fears=None):
 
 def test_red_flags_come_first_and_none_is_not_the_same_as_not_checked():
     assert wrong(flags=(False, 0, [], [])).startswith("What Could Go Wrong? Red Flags Not Checked")
-    assert "None In 6 checks" in wrong()
+    assert "None Found In 6 checks" in wrong()
     assert "only 1 of 6 checks" in wrong(flags=(True, 1, [], []))
     assert wrong(flags=flagged("Profit <Up>")).startswith("What Could Go Wrong? Red Flag Profit &lt;Up&gt; High")
 
