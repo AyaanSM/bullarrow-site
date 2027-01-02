@@ -158,3 +158,11 @@ def test_our_estimate_of_a_profit_needs_the_same_count_and_an_earlier_day():
     say = lambda ticker, actual=None, table=own, day="2027-01-14": coming.our_results(ticker, pd.Timestamp(day, tz=countries.US.zone), table, countries.US, actual)
     assert say("JPM") == "BullArrow estimate of Dec 31: $5.85 a share." and say("JPM", 5.6).endswith("That was $0.25 too high.") and say("JPM", 5.85).endswith("exactly right.")
     assert say("DAL") == say("WFC") == say("XX") == say("JPM", day="2027-04-14") == say("JPM", table=own.drop(columns="made")) == say("JPM", table=coming.NONE) == ""
+
+
+SHOPS = "Advance estimates of U.S. retail and food services sales for November 2026, adjusted for seasonal variation but not for price changes, were $748.7 billion, {} (±0.4 percent)* from the previous month, but up 6.2 percent (±0.7 percent) from November 2025."
+
+
+@pytest.mark.parametrize("words, actual", [("virtually unchanged", 0.), ("up 0.6 percent", .6), ("down 1.1 percent", -1.1), ("an increase of 0.3 percent", .3)])
+def test_retail_sales_count_only_against_the_month_before(words, actual):
+    assert outcomes.agrees(SHOPS.format(words), "Retail Sales", actual) and not outcomes.agrees(SHOPS.format(words), "Retail Sales", 6.2) and not outcomes.agrees(SHOPS.format(words), "Retail Sales", -actual or .1)

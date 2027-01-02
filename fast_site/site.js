@@ -171,7 +171,7 @@ function placeOf(link, places) {
     const file = asked ? [page, ...asked.split("&").map((part) => part.split("=").map(word).join("-"))].join("/") : page;
     return `${site.base}/${places.has(file) ? file : link}`;
 }
-const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": "markets?part=Market+Health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
+const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "How Our Estimates Did": "markets?view=Calendar&part=How+Our+Estimates+Did", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": "markets?part=Market+Health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
 
 // Leads to what was picked in a search
 async function openFound([kind, key, part]) {

@@ -72,6 +72,7 @@ MARKETS = {  # by the last word of the address. The other views have a heading o
     "Calendar": ("Earnings calendar: which companies report next", "Which companies report their results next, and how far each stock usually moves afterwards."),
     "Dividends and Splits": ("Dividend calendar: ex-dividend dates and stock splits", "Coming dividends with the last day to buy the stock and still get them, and coming stock splits."),
     "Economic Reports": ("Economic calendar: the reports that move stocks", "When the next jobs, inflation and other reports come out, and how much stocks usually move on those days."),
+    "How Our Estimates Did": ("How BullArrow's estimates did, misses included", "Every estimate we saved before an economic report or a company's results, beside the real figure, whether it was close or not."),
     "New Companies": ("New stocks: companies that just joined the market", "Companies that just joined the stock market, and how they did since."),
     "What Moves What": ("What moves stocks: rates, oil, the dollar and more", "What stocks and sectors usually did in the days after a big move in oil, gold, interest rates or the dollar, and how often."),
     "Research": ("Stock market research: what the index hides", "How many stocks really rose or fell behind the S&P 500, and where forecasts, insiders and top investors disagree about a sector."),
