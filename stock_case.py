@@ -277,6 +277,8 @@ class Side(NamedTuple):
     did: str  # Buying, Selling, Both, Raising, Cutting, Betting Against or Quiet
     way: int  # 1 for the stock, -1 against it, 0 for neither
     text: str
+    more: float = 0  # how many bought or raised, for insiders in dollars. Nothing where that isn't known
+    less: float = 0  # the same for sold or cut
 
 
 def _analysts(forecast, change):
@@ -288,7 +290,7 @@ def _analysts(forecast, change):
         if max(up, down) >= stock_check.FEW * total:
             did, way = ("Raising", 1) if up >= 2 * down else ("Cutting", -1) if down >= 2 * up else ("Both", 0)
             against = moved and way * change < 0
-            return Side("Analysts", "Both" if against else did, 0 if against else way, f"{text} Even so, together they {since}." if against else text)
+            return Side("Analysts", "Both" if against else did, 0 if against else way, f"{text} Even so, together they {since}." if against else text, up, down)
     if moved:
         return Side("Analysts", *(("Raising", 1) if change > 0 else ("Cutting", -1)), f"Together they {since}.{' Few changed it in the past month.' if text else ''}")
     return Side("Analysts", "Quiet", 0, text) if text else None
@@ -302,14 +304,14 @@ def sides(row, trades, moves, people, famous, owners, forecast, money):
         text = stock_check.insiders(trades, money)
         bought, sold = brief.insider_balance(trades) if len(trades) else (0, 0)
         did, way = ("Quiet", 0) if not text else ("Buying", 1) if bought > 2 * sold else ("Selling", -1) if sold > 2 * bought else ("Both", 0)
-        out.append(Side("Insiders", did, way, text or "No managers or directors bought or sold on the open market in the past three months."))
+        out.append(Side("Insiders", did, way, text or "No managers or directors bought or sold on the open market in the past three months.", *((bought, sold) if text else (0, 0))))
     if text := stock_check.investors(moves, people, famous):
         before, now = moves["sharesBefore"].fillna(0), moves["shares"].fillna(0)
         more, less = int((now > before).sum()), int((now < before).sum())
-        out.append(Side("Top Investors", *(("Buying", 1) if more >= 2 * less else ("Selling", -1) if less >= 2 * more else ("Both", 0)), text))
+        out.append(Side("Top Investors", *(("Buying", 1) if more >= 2 * less else ("Selling", -1) if less >= 2 * more else ("Both", 0)), text, more, less))
     if counted := brief.large_owners(owners):
         added, cut, known = counted
-        out.append(Side("Largest Owners", *(("Buying", 1) if added >= 2 * cut else ("Selling", -1) if cut >= 2 * added else ("Both", 0)), f"Of its {known} largest institutions, {added} bought more and {cut} sold some in their newest reports."))
+        out.append(Side("Largest Owners", *(("Buying", 1) if added >= 2 * cut else ("Selling", -1) if cut >= 2 * added else ("Both", 0)), f"Of its {known} largest institutions, {added} bought more and {cut} sold some in their newest reports.", added, cut))
     if side := _analysts(forecast, facts.number(row, "forecastChange")):
         out.append(side)
     short = facts.number(row, "shortShare")

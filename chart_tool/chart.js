@@ -646,6 +646,7 @@ export class ChartTool {
     if (moved) this.drawings = cleanDrawings(this.load().drawings);
     this.root.classList.toggle('simple', Boolean(this.options.simple));
     if (this.options.height) this.root.style.setProperty('--height', `${this.options.height}px`);
+    if (this.options.taller) this.root.style.setProperty('--taller', `${this.options.taller}px`); // only where the page is wide
     if (this.options.given) this.layout.compare = Object.keys(data.compare);
     if (JSON.stringify(data.colors) !== JSON.stringify(this.colors)) {
       this.colors = data.colors;
