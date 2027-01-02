@@ -70,7 +70,7 @@ MENU = {  # everything else, by group
         Item("Private Market", "assured_workload", "Private Loans", about="Loans, private equity and startups"),
         Item("Fund Reports", "grading", "Fund Reports", about="What a fund owns, costs and returned"),
         Item("What Bosses Are Paid For", "payments", "What Bosses Are Paid For", about="The goals behind their pay"),
-        Item("Is This Growth Realistic?", "speed", "Realistic Growth", about="How often companies grew that fast"),
+        Item("Is This Growth Realistic?", "speed", "Realistic Growth", about="Can it grow as fast as its price needs?"),
     ],
     "Tools": [
         Item("Charts", "candlestick_chart", "Charts", about="Any stock's price, with room to draw"),
@@ -237,11 +237,12 @@ def _draw_links(groups, pages, here, about=False):
             _draw_page_links(items, pages, here, about)
 
 
-def _draw_page_links(items, pages, here, about=False):
+def _draw_page_links(items, pages, here, about=False, place=None):
+    """place tells the same pages in another list apart, as a key may stand only once on a page."""
     for item in items:
         label = f"{item.name} :gray[{item.about}]" if about and item.about else item.name
         is_open = not item.params and PART_OF.get(here, here) in (item.name, item.page)
-        with st.container(key=f"open_page_{'more' if about else 'menu'}_{item.icon}") if is_open else contextlib.nullcontext():
+        with st.container(key=f"open_page_{place or ('more' if about else 'menu')}_{item.icon}") if is_open else contextlib.nullcontext():
             st.page_link(pages[item.page], label=label, icon=f":material/{item.icon}:", query_params=item.params or None)
 
 
@@ -277,11 +278,14 @@ def _draw_insights(pages, current, here):
 
 
 def _draw_insights_row(pages, here):
-    """The same on a phone: one line, which leads to the front page."""
+    """The same on a phone: one line that opens the names in place, each with what it is for. It stands open on the pages themselves."""
     if not _is_here(FRONT):
         return
-    with st.container(key="insights_row"):
-        _draw_page_links([FRONT._replace(about=f"Our own research, in {len(MENU[INSIGHTS])} pages")], pages, here, about=True)
+    items = [item for named in questions().values() for item in named]
+    with st.container(key="insights_row"), st.expander(INSIGHTS, icon=f":material/{FRONT.icon}:", expanded=here in {FRONT.page, *(item.page for item in items)}):
+        _draw_page_links(items, pages, here, about=True, place="phone")
+        with st.container(key="insights_all"):
+            st.page_link(pages[FRONT.page], label="See All Insights")
 
 
 def _draw_bottom_bar(pages, here):

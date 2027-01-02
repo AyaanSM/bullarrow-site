@@ -101,6 +101,8 @@ code {font-size: var(--table);}
 [data-testid="stExpander"] > details[open] > summary::before {transform: none;}
 [data-testid="stExpander"] summary p {margin: 0; line-height: 1.6;}
 [data-testid="stExpander"] > details > .stVerticalBlock {padding: .3rem 1rem 1rem;}
+/* The arrow of Insights in the menu of phones stands at the end of its line */
+.st-key-insights_row summary::after {content: "expand_more"; margin-left: auto; font: 400 1.35rem/1 "Material Symbols Rounded"; font-feature-settings: "liga"; transition: transform .15s;} .st-key-insights_row details[open] > summary::after {transform: rotate(180deg);}
 @media (min-width: 641px) {.stExpander.fold > details {border: 0; border-radius: 0;} .stExpander.fold > details > summary {display: none;} .stExpander.fold > details > .stVerticalBlock {padding: 0;}}
 
 /* Tables */
