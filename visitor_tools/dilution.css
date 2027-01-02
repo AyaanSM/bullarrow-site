@@ -2769,295 +2769,429 @@ tr:focus-visible {
         min-height: 44px;
     }
 }
-/* Big Picture: soft green for what was there, soft red for what came new */
-.home .bp {
-    max-width: 980px;
-}
-.bp .u,
-.bp em.u {
-    color: var(--gr);
-}
-.bp .w {
-    color: var(--red);
-}
-.bph {
+/* Overview: soft colors with a meaning, green for what was there, red for what came new */
+.ov {
+    --soft: color-mix(in srgb, var(--gr) 4%, var(--surface));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 32px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 20px 22px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas: "a d" "a e" "c w";
+    gap: 16px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 28px 32px;
+    font-size: 15px;
 }
-.bpn {
-    display: flex;
-    gap: 12px;
+.ov section {
+    min-width: 0;
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--soft);
 }
-.bpn .lg {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+.ova {
+    grid-area: a;
 }
-.bp h2 {
-    margin: 0;
+.ovd {
+    grid-area: d;
+}
+.ove {
+    grid-area: e;
+}
+.ovc {
+    grid-area: c;
+}
+.ovw {
+    grid-area: w;
+}
+.ov h2 {
     font-size: 26px;
     line-height: 1.2;
+    letter-spacing: -0.02em;
     text-wrap: balance;
 }
-.bpx {
+.ov h3 {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 14px 0 4px;
-    font-size: 30px;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 5px;
+    margin: 0;
+    font-size: 19px;
+    letter-spacing: -0.01em;
 }
-.bpx i {
-    font-style: normal;
-    color: var(--mut);
-}
-.bpl {
-    font-size: 15px;
-}
-.bpq {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 14px 0 16px;
-    font-size: 13px;
-}
-.bpq span {
-    padding: 6px 10px;
-    border-radius: 7px;
-    background: var(--tint);
-}
-.bpq .u {
-    background: color-mix(in srgb, var(--gr) 12%, var(--surface));
-}
-.bpq .w {
-    color: color-mix(in srgb, var(--red) 72%, var(--ink));
-    background: color-mix(in srgb, var(--red) 11%, var(--surface));
-}
-.bpb {
-    display: flex;
-    gap: 8px;
-}
-.bpb .bt {
-    height: 42px;
-    padding: 0 16px;
-    font-size: 14px;
-}
-.bt.ink {
-    color: var(--surface);
-    background: var(--ink);
-    border-color: var(--ink);
-}
-.bps {
-    display: none;
-}
-.bpk {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    font-size: 12px;
-    color: var(--mut);
-}
-.bpk i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-right: 5px;
-    border-radius: 2px;
-}
-.bpk .bt {
+.ov h3 .lk {
     margin-left: auto;
-    color: var(--ink);
+    font-size: 14px;
+    letter-spacing: 0;
 }
-.bpk i.u,
-.bpy u.u {
-    background: color-mix(in srgb, var(--gr) 46%, var(--surface));
+.ov .nt {
+    font-size: 12.5px;
+    line-height: 1.45;
 }
-.bpk i.w,
-.bpy u.w {
-    background: color-mix(in srgb, var(--red) 30%, var(--surface));
+.ov .u {
+    color: color-mix(in srgb, var(--gr) 75%, var(--ink));
 }
-.bpy {
-    display: grid;
-    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-    gap: 10px;
-    align-items: end;
-    margin-top: 8px;
+.ov .w {
+    color: color-mix(in srgb, var(--red) 85%, var(--ink));
 }
-.bpy > div {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-size: 13px;
-    transform-origin: bottom;
-    transition:
-        opacity 0.45s,
-        transform 0.45s;
-}
-.bpy > .off {
-    opacity: 0;
-    transform: scaleY(0.3);
-    transition: none;
-}
-.bpy b {
-    margin-bottom: 4px;
-}
-.bpy u {
-    display: block;
-    width: 100%;
-}
-.bpy u.w {
-    border-radius: 4px 4px 0 0;
-}
-.bpy u.u {
-    border-radius: 0 0 4px 4px;
-}
-.bpy em {
-    margin-top: 8px;
-    font-size: 15px;
-    font-weight: 700;
-    font-style: normal;
-    line-height: 22px;
-}
-.bpy em.w {
-    font-size: 18px;
-}
-.bpy small {
-    font-size: 12px;
+.ovs {
+    margin-top: 5px;
+    font-size: 14.5px;
     color: var(--mut);
-    text-align: center;
 }
-.bpw {
-    display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    gap: 30px;
-    padding-top: 20px;
+.ovm {
+    margin-top: 6px;
+    font-size: 14.5px;
 }
-.bpw h3 {
-    margin: 0 0 4px;
-    font-size: 18px;
-    line-height: 1.3;
-    text-wrap: balance;
+.ovm span {
+    font-weight: 600;
 }
-.bpt {
+.ovh {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-    margin-top: 10px;
+    gap: 8px;
+    align-items: end;
+    margin-top: 14px;
 }
-.bpt button {
-    position: relative;
-    height: 74px;
-    border-radius: 7px;
-    background: color-mix(in srgb, var(--red) var(--p), var(--surface));
-    text-align: left;
+.ovh > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
 }
-.bpt button:not(:disabled):hover {
-    outline: 1.5px solid var(--ink);
+.ovb,
+.ovo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-content: center;
+    justify-content: center;
 }
-.bpt button:disabled,
-.bpt .a {
-    background: var(--tint);
+.ovb {
+    border-radius: 16px 16px 6px 6px;
+    background: color-mix(in srgb, var(--zone) var(--much), var(--surface));
 }
-.bpt span {
-    position: absolute;
-    inset: 8px 6px auto 10px;
-    font-size: 13px;
-    line-height: 1.2;
+.ovo {
+    padding-bottom: 8px;
 }
-.bpt b {
-    position: absolute;
-    left: 10px;
-    bottom: 7px;
-    font-size: 17px;
-}
-.bpt .lg {
-    position: absolute;
-    right: 7px;
-    bottom: 7px;
-    width: 26px;
-    height: 26px;
-    margin: 0;
-}
-.bpe {
+.ovb .lg,
+.ovo .lg,
+.ovn {
     display: grid;
-    grid-template-columns: 78px minmax(0, 1fr);
-    gap: 14px;
-    align-items: center;
-    margin: 12px 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--surface);
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.14);
+    font-size: 13px;
+    font-weight: 700;
 }
-.bpe b {
+.ovz {
+    min-height: 48px;
+    padding-top: 8px;
+    text-align: center;
+}
+.ovz b,
+.ovz small {
     display: block;
-    font-size: 28px;
-    line-height: 1.1;
+    font-size: 14px;
 }
-.bpe small {
+.ovz b {
+    color: color-mix(in srgb, var(--zone) var(--ink-of), var(--ink));
+}
+.ovz small {
     font-size: 13px;
     color: var(--mut);
 }
-.bpd {
-    display: grid;
-    grid-template-columns: repeat(20, minmax(0, 1fr));
-    gap: 3px;
+.ovz:hover small {
+    text-decoration: underline;
 }
-.bpd i {
+.z0 {
+    --zone: var(--gr);
+    --much: 20%;
+    --ink-of: 85%;
+}
+.z1 {
+    --zone: var(--am);
+    --much: 40%;
+    --ink-of: 40%;
+}
+.z2 {
+    --zone: var(--or);
+    --much: 30%;
+    --ink-of: 55%;
+}
+.z3 {
+    --zone: var(--red);
+    --much: 28%;
+    --ink-of: 80%;
+}
+.ovq {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    color: var(--mut);
+    background: var(--surface);
+}
+.ovq:focus-within {
+    border-color: var(--ink);
+}
+.ovq input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    border: 0;
+    outline: 0;
+    font-size: 16px;
+    color: var(--ink);
+    background: none;
+}
+.ovr button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 4px 18px;
+    border-radius: 12px;
+}
+.ovr button:hover {
+    background: var(--surface);
+}
+.ovf {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    margin-top: 12px;
+}
+.ovf > :last-child {
+    min-width: 0;
+}
+.ovf svg {
+    flex: none;
+    width: 168px;
+}
+.ovf .new {
+    fill: color-mix(in srgb, var(--red) 28%, var(--surface));
+    transform-origin: 50% 100%;
+    transition: transform 0.7s ease-in-out;
+}
+.ovf .old {
+    fill: color-mix(in srgb, var(--gr) 36%, var(--surface));
+}
+.ovf text {
+    font-size: 19px;
+    font-weight: 700;
+    text-anchor: middle;
+}
+.ovf .u {
+    fill: color-mix(in srgb, var(--gr) 65%, var(--ink));
+}
+.ovf text.w {
+    fill: color-mix(in srgb, var(--red) 65%, var(--ink));
+    transition: opacity 0.3s;
+}
+.run text.w {
+    opacity: 0;
+}
+.ovf .bt {
+    height: 42px;
+    margin-top: 10px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 99px;
+    font-size: 14px;
+    background: color-mix(in srgb, var(--gr) 13%, var(--surface));
+}
+.ovf .bt + small {
+    margin-left: 10px;
+    color: var(--mut);
+}
+.ovx {
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+.ovx span {
+    font-size: 20px;
+}
+.ovp {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    width: 138px;
+}
+.ovp i {
     aspect-ratio: 1;
     border-radius: 50%;
     background: var(--line);
 }
-.bpd .y {
-    background: color-mix(in srgb, var(--red) 58%, var(--surface));
+.ovp .y {
+    background: color-mix(in srgb, var(--red) 52%, var(--surface));
 }
-.bpf {
-    margin-top: 18px;
-    padding: 12px 0 20px;
-    border-top: 1px solid var(--line);
+.ovt {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
 }
-@media (min-width: 900px) and (max-width: 1240px) {
-    .bph,
-    .bpw {
-        grid-template-columns: minmax(0, 1fr);
+.ovt > button {
+    min-width: 0;
+    padding: 16px 8px 14px;
+    border-radius: 16px;
+    text-align: center;
+    background: var(--surface);
+}
+.ovt > button:hover {
+    box-shadow: 0 0 0 1.5px var(--edge);
+}
+.ovt small,
+.ovt strong {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+}
+.ovt small {
+    color: var(--mut);
+}
+.ovt b {
+    display: block;
+    margin-top: 8px;
+    font-size: 20px;
+}
+/* the chance as a ring around the logo */
+.ovg {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    margin: 0 auto;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, var(--surface) 84%, transparent 85%),
+        conic-gradient(color-mix(in srgb, var(--red) 62%, var(--surface)) calc(var(--p) * 1%), color-mix(in srgb, var(--red) 14%, var(--surface)) 0);
+}
+.ovt .lg {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 9px;
+}
+.ovt.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.two > button {
+    padding: 14px;
+    text-align: left;
+}
+.two span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 7px;
+}
+.two b {
+    margin: 0;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+}
+.lk[hidden] {
+    display: none !important;
+}
+.vws {
+    display: flex;
+    gap: 6px;
+    padding: 12px 14px 0;
+}
+.vws button {
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mut);
+}
+.vws [aria-pressed="true"] {
+    color: color-mix(in srgb, var(--gr) 80%, var(--ink));
+    background: color-mix(in srgb, var(--gr) 13%, var(--surface));
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+    .ov {
+        padding: 16px;
+    }
+    .ovt {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .ovf svg {
+        width: 138px;
     }
 }
 @media (max-width: 899px) {
-    .bp h2 {
-        font-size: 23px;
+    .top nav {
+        display: flex !important;
+        justify-content: space-between;
+        gap: 8px;
     }
-    .bph,
-    .bpw {
-        grid-template-columns: minmax(0, 1fr);
+    .top nav button {
+        flex: none;
+        font-size: clamp(12.5px, 3.45vw, 15px);
     }
-    .bph {
-        gap: 18px;
-        padding: 16px 14px;
+    .ov {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 14px 0 20px;
     }
-    .bps {
-        display: inline-flex;
+    .ovd {
+        order: 1;
     }
-    .bpb .bt,
-    .bpk .bt {
-        height: 44px;
+    .ovc {
+        order: 2;
     }
-    .bpy {
+    .ovw {
+        order: 3;
+    }
+    .ove {
+        order: 4;
+    }
+    .ov section {
+        padding: 18px;
+    }
+    .ov h2 {
+        font-size: 24px;
+    }
+    .ovh .lg,
+    .ovn {
+        width: 35px;
+        height: 35px;
+    }
+    .ovb,
+    .ovo {
         gap: 5px;
     }
-    .bpy small {
-        max-width: 42px;
+    .ovf {
+        gap: 16px;
     }
-    .bpt {
+    .ovf svg {
+        width: 138px;
+    }
+    .ovt {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .bpt button {
-        height: 86px;
-    }
-    .bpo {
-        display: inline-flex;
+    .vws button {
+        min-height: 40px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .bpy > div {
+    .ovf .new {
         transition: none;
     }
 }

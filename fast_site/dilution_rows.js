@@ -27,7 +27,7 @@ export function ratings(C, D) {
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
         mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Not known" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
-    const ENOUGH = 30, // no percentage from fewer companies
+    const JUST = 14, // days that a sale stands on Overview
         FRESH = 45, // days that a sale or a plan counts as new
         LEVELS = ["Low", "Some", "High", "Very High"];
     const LV = (p) => D.limits.filter((x) => p >= x).length;
@@ -342,11 +342,12 @@ export function ratings(C, D) {
     return {
         has: (t) => Object.hasOwn(by, t),
         about: () => ({ of: C.length, newest: NEWEST, inds: INDS, first: (C.find((c) => c.l === 3) || C[0]).t }),
-        /** For Big Picture: of every industry with enough companies, how many are rated Very High, and its largest one. Nothing else of a company. */
-        industries: () => INDS.filter((i) => i !== "All Others").map((i) => {
-            const all = C.filter((c) => c.i === i), very = all.filter((c) => c.l === 3);
-            return [i, very.length, all.length, very.reduce((top, c) => (!top || (c.v || 0) > (top.v || 0) ? c : top), null)?.t ?? null];
-        }).filter((x) => x[2] >= ENOUGH).sort((x, y) => y[1] / y[2] - x[1] / x[2] || (x[0] < y[0] ? -1 : 1)),
+        /** For Overview, the same for everybody: how many companies each level has with its largest ones, the largest of the highest level, and the largest sales of the last two weeks. */
+        overview: () => {
+            const zones = [0, 1, 2, 3].map((l) => C.filter((c) => c.l === l).sort((x, y) => (y.v || 0) - (x.v || 0))), told = new Set();
+            const sold = ledger().filter((x) => SOLD.includes(x.k) && !x.odd && x.m && x.part && days(x.d, MADE) <= JUST).sort((x, y) => y.m - x.m).filter((x) => !told.has(x.c.t) && told.add(x.c.t)).slice(0, 4);
+            return { zones: zones.map((all) => ({ n: all.length, top: all.slice(0, 3).map((c) => c.t) })), top: zones[3].slice(0, 6).sort((x, y) => y.p - x.p).map((c) => light(c, false)), sold: sold.map((x) => ({ t: x.c.t, n: x.c.n, d: x.d, m: few(x.m, 3), part: few(x.part, 3) })) };
+        },
         /** The companies of a list, by ticker. */
         known: (a, member) => tickers(a, 500).map((t) => Object.assign(light(by[t], member), { needs: needs(by[t], member).slice(0, 3) })),
         /** One page of the list, and how many companies each choice of a filter would leave. */
