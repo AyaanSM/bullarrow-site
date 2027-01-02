@@ -28,3 +28,9 @@ def test_python_and_the_server_agree_on_the_drawer():
 def test_the_tool_has_no_rules_of_the_rating():
     tool = (ROOT / "visitor_tools/dilution.js").read_text()
     assert "list.json" not in tool and "year.json" not in tool and "forEach((c) => {\n        c.m0" not in tool
+
+
+def test_no_raw_code_on_the_page():
+    """A ${...} between straight quotes reaches the visitor as it is written. That happened in Alerts."""
+    code = (ROOT / "visitor_tools" / "dilution.js").read_text()
+    assert not re.findall(r"""'<[^'`\n]*\$\{""", code)

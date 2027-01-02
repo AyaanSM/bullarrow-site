@@ -27,6 +27,8 @@ export function ratings(C, D) {
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
         mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Est. depleted" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
+    const FRESH = 45, // days that a sale or a plan counts as new
+        LEVELS = ["Low", "Some", "High", "Very High"];
     const LV = (p) => D.limits.filter((x) => p >= x).length;
     C.forEach((c) => {
         c.m0 = c.m;
@@ -122,7 +124,7 @@ export function ratings(C, D) {
     };
     const moved = (c) => c.wi && Math.abs(c.p - c.pr0) >= 0.01 && Math.round(c.p * 100) !== Math.round(c.pr0 * 100),
         stale = (c) => !!(c.un || (!(c.wi && c.wi[0]) && c.as > 0.05)),
-        open = (c) => c.m != null && c.m <= 0 && (stale(c) || !!c.bo); // bo: it took on debt since its report, so nobody can say that its cash is gone (Lucid)
+        open = (c) => c.m != null && c.m <= 0 && (stale(c) || !!c.nd); // nd: it took on debt since its report, so nobody can say that its cash is gone (Lucid)
     const SG = ["losses", "cash", "debt", "size", "growth", "sale plans", "private sales", "promised shares", "reverse split", "listing notice"],
         whyd = (c) => {
             if (!c.wy || c.dp == null || Math.abs(c.dp) < 0.02) return "";
@@ -163,7 +165,7 @@ export function ratings(C, D) {
     };
     const between = (x, a, b) => (a === "" || x >= +a) && (b === "" || x <= +b);
     const fits = (c, g = S.q || S.mine ? null : S.g) =>
-        (g == null || c.l === g) &&
+        (g == null || String(g).includes(c.l)) &&
         (!S.mine || mine.includes(c.t)) &&
         (!S.ind || inIndustry(c, S.ind)) &&
         (!S.cash || (S.cash === "own" ? c.m != null && !open(c) && between(c.m, S.m0, S.m1) : S.cash === "99" ? c.m == null : S.cash === "g" ? c.gap > 0 : S.cash === "x" ? open(c) : c.m != null && c.m < +S.cash && !open(c))) &&
@@ -176,7 +178,7 @@ export function ratings(C, D) {
         (!S.q || (many() ? many().includes(c.t) : false) || (!many() && (c.t.startsWith(S.q.toUpperCase()) || (" " + c.n.toLowerCase()).includes(" " + S.q.toLowerCase()))));
     // what a column is sorted by
     const KEY = {
-        urg: ["", (c) => (c.m == null ? 0 : open(c) ? 2 : c.m < 3 ? 3 : c.m < 6 ? 2 : c.m < 12 ? 1 : 0) + (c.db && !c.old ? 1.5 : 0) + (c.sl[0] && days(c.sl[0][0], MADE) <= 45 ? 0.5 : 0) + 2 * c.p],
+        urg: ["", (c) => (c.m == null || (c.pr > 0 && !c.l) ? 0 : open(c) ? 2 : c.m < 3 ? 3 : c.m < 6 ? 2 : c.m < 12 ? 1 : 0) + (c.db && !c.old ? 1.5 : 0) + (c.sl[0] && days(c.sl[0][0], MADE) <= 45 ? 0.5 : 0) + 2 * c.p],
         n: ["", (c) => c.n],
         p: ["", (c) => c.p],
         dp: ["", (c) => c.dp],
@@ -292,6 +294,27 @@ export function ratings(C, D) {
                 .filter((x, i, all) => !(/^8-K/.test(c.sl.find((y) => y[3] === x[1])?.[1] || "") && all.some((y) => y !== x && c.sd.some((z) => z[1] === y[1]) && days(y[0], x[0]) >= 0 && days(y[0], x[0]) <= 7 && !c.sd.some((z) => z[1] === x[1])))); // the same sale told twice
         };
 
+    // Why an owner should look at a company today, the strongest reason first. Empty when nothing calls for it. Visitors without an account get what the list shows them anyway
+    const needs = (c, member) => {
+        if (c.mg) return member && days(c.mg[0], MADE) <= 90 ? [`Finished a merger on ${when(c.mg[0])}`] : [];
+        const sale = c.sd.find((x) => x[4] && !x[9] && days(x[0], MADE) <= FRESH),
+            plan = c.sl.find((x) => x[1][0] !== "8" && x[4] !== 1 && days(x[0], MADE) <= FRESH),
+            kind = sale && ({ notes: "notes that can turn into shares", preferred: "preferred stock" }[sale[8]] || "shares"),
+            large = !plan && c.os > 0.5 * c.v && c.pl && days(c.pl, MADE) <= 120 ? c.pl : "",
+            joined = (c.sp || []).find((x) => x[1] < 1 && days(x[0], MADE) <= FRESH),
+            doubt = c.db && !c.old,
+            rose = c.pb != null && c.l > LV(c.pb);
+        if (!c.l && !(sale?.[4] > 0.05 * c.v) && !rose && !doubt) return []; // large companies file such plans as a habit
+        const a = [
+            member && sale && `Sold ${kind} for ${usd(sale[4])} on ${when(sale[0])}`,
+            c.m == null || (c.pr > 0 && !c.l) ? "" : open(c) ? "Its reported cash alone would be gone by now, and what it has left isn't known" : c.m <= 0 ? "Its cash is estimated depleted" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
+            member && !sale && plan && `Filed on ${when(plan[0])} to sell ${plan[2] ? `up to ${usd(plan[2])}` : "new shares"}`,
+            member && large && `Can sell up to ${usd(c.os)} of new shares, ${sig((c.os / c.v) * 100, 2)}% of its market value`,
+            member && joined && `Merged ${sig(1 / joined[1])} shares into 1 on ${when(joined[0])}`,
+            rose && `Risk up from ${LEVELS[LV(c.pb)]} to ${LEVELS[c.l]} in three months`,
+        ].filter(Boolean);
+        return [...a, doubt && "Its own report doubts that it can go on", member && c.dl && "It filed a notice about its place on the stock exchange in the last year"].filter(Boolean);
+    };
     // what the tool gets of each company once these are worked out, so that it needs none of the rules above
     C.forEach((c) => Object.assign(c, { moved: !!moved(c), stale: stale(c), open: open(c), says: says(c), why: whyd(c), reason: reason(c), filed: filed(c) }));
 
@@ -311,14 +334,15 @@ export function ratings(C, D) {
         if (c.says >= 6 && c.m < 6 && /20\d\d/.test(c.la[0])) Object.assign(one, { says: c.says, la: [c.la[0].match(/20\d\d/)[0]] });
         return member ? Object.assign(one, { cik: c.cik, p: c.p, pr0: c.pr0, u: c.u, k: c.k, g: c.g, g2: c.g2, ra: c.ra, rx: c.rx, rq: c.rq, fs: c.fs, at: c.at && [c.at[0]], end: c.end, fv: c.fv, pl: c.pl, pv: c.pv, ad: c.ad, filed: c.filed.map((x) => [x[0]]) }) : one;
     };
-    const tidy = (asked) => ({ g: [0, 1, 2, 3].includes(asked.g) ? asked.g : null, auto: !!asked.auto, mine: !!asked.mine, s: Object.hasOwn(KEY, asked.s) ? asked.s : "v", d: asked.d === 1 ? 1 : -1, ...Object.fromEntries(["ind", "cash", "plan", "val", "more", "m0", "m1", "v0", "v1", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 400)])) });
+    const tidy = (asked) => ({ g: /^[0-3]{1,4}$/.test(asked.g ?? "") ? asked.g : null, // one level, or several as "32"
+        auto: !!asked.auto, mine: !!asked.mine, s: Object.hasOwn(KEY, asked.s) ? asked.s : "v", d: asked.d === 1 ? 1 : -1, ...Object.fromEntries(["ind", "cash", "plan", "val", "more", "m0", "m1", "v0", "v1", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 400)])) });
     const tickers = (a, most) => (Array.isArray(a) ? a : []).slice(0, most).filter((t) => typeof t === "string" && Object.hasOwn(by, t));
 
     return {
         has: (t) => Object.hasOwn(by, t),
         about: () => ({ of: C.length, newest: NEWEST, inds: INDS, first: (C.find((c) => c.l === 3) || C[0]).t }),
         /** The companies of a list, by ticker. */
-        known: (a, member) => tickers(a, 500).map((t) => light(by[t], member)),
+        known: (a, member) => tickers(a, 500).map((t) => Object.assign(light(by[t], member), { needs: needs(by[t], member).slice(0, 3) })),
         /** One page of the list, and how many companies each choice of a filter would leave. */
         list(asked, member, from, most) {
             S = tidy(asked);

@@ -85,6 +85,7 @@ def begin(settings, fetch, unpack_plotly):
     import writing
     import visits
     import browser_store
+    import own_risks_view
     import members
     import option_activity_view
     import own_history
@@ -94,6 +95,7 @@ def begin(settings, fetch, unpack_plotly):
     import today_view
     import tool_data
     browser_store.IN_ACCOUNTS, members.IN_FILES = settings["accounts"], settings["members"]
+    own_risks_view.IS_ON = settings["own_risks"]
     writing.go_to(writing.countries.named(settings["country"]), "/", settings["root"])
     writing.Site.stocks = frozenset(settings["stocks"])
     writing.Site.symbols, writing.PAGES, writing.PLACES = frozenset(settings["symbols"]), set(settings["pages"]), settings["places"]

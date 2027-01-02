@@ -20,6 +20,7 @@ import market_board
 import market_today
 import one_page_report
 import own_reasons_view
+import own_risks_view
 import own_warnings_view
 import portfolio_book as book
 import portfolio_editor as editor
@@ -485,11 +486,13 @@ def health_of(lots, table, names, stocks, funds, prices):
 
 
 def draw_health(facts, found, notes, names):
-    if not facts and not found:
+    if not facts and not found and not own_risks_view.is_on():
         return
     with blocks.block("health", "Health Check", "Facts from filings and prices, not advice."):
         parts = f'<div class="pf-check">{"".join(map(_fact_html, facts))}</div>' if facts else ""
-        if found:
+        if own_risks_view.is_on():
+            parts += own_risks_view.table_html()
+        elif found:
             lines = [_finding_html(finding, names) for finding in found]
             first = len(lines) if len(lines) <= MOST_FOUND + 1 else MOST_FOUND
             parts += f'<p class="pf-look-title">Worth a Look</p><ul class="pf-look">{"".join(lines[:first])}</ul>'
@@ -753,7 +756,11 @@ def draw_portfolio(stocks, prices, limit, colors, on_save):
     if not example:
         if st.session_state.get("portfolio_view") != NEWS:  # where the same lines are
             draw_since(lots, sales, stocks, colors, down)
-        own_warnings_view.draw(list(dict.fromkeys(lot["ticker"] for lot in lots if not book.is_custom(lot))), colors)
+        if not own_risks_view.is_on():
+            own_warnings_view.draw(list(dict.fromkeys(lot["ticker"] for lot in lots if not book.is_custom(lot))), colors)
+    if own_risks_view.is_on():
+        names, _, table = _priced(lots, sales, stocks)
+        own_risks_view.draw_line(table, names, {lot["ticker"] for lot in lots if book.is_custom(lot)}, _known_as, colors, down, example)
     if not any(book.is_custom(lot) or lot["ticker"] in quotes.index for lot in lots):
         if sales:
             draw_returns(lots, sales, stocks, example, colors, down)
@@ -791,6 +798,16 @@ REASONS_METHOD = """
 - **What happened to other companies** is counted from SEC filings that start in 2010 to 2022 and are followed to 2025, with sales of $100 million
   or more and companies that no longer exist. It says nothing about share prices.
 - **Not checked:** banks, insurers, real estate companies, funds, and what you write in your own words.
+"""
+
+
+RISKS_METHOD = """- **Risks, Stock by Stock** has four facts on each company. A **serious warning** is one of five that it gave the SEC in the past four months: broken
+  debt terms, past figures withdrawn, an auditor that resigned, or a notice from its exchange about its price, size or a missing report.
+  **Debt due soon** is from its newest report. It is amber where cash, short-term investments, money that came in since, unused credit
+  and a year of its own cash don't cover it, or don't cover a year of spending. Banks, insurers, utilities, car dealers and property companies replace
+  old debt with new as a rule, so theirs has no color. **New shares** is the rating of Share Dilution Risk. **Profit forecasts** is the change
+  over three months, with at least three analysts. We read unused credit from the words of the report. Where they aren't clear, or a loan
+  changed since, the page says so and gives no color.
 """
 
 
@@ -836,7 +853,7 @@ def draw_portfolio_method():
   more of them cut than raised, and that at least {health.LEAST_ANALYSTS} follow the company.
 - **The warning line** above the views is what companies told the SEC in the past four months, such as broken debt terms or an auditor
   that resigned. We look every trading evening, at US companies with at least $50 million of assets.{explained}
-- **Late Report** is a company's own notice to the SEC from the past month. India's companies have no such notice in our data.
+{RISKS_METHOD if own_risks_view.is_on() else ""}- **Late Report** is a company's own notice to the SEC from the past month. India's companies have no such notice in our data.
 {REASONS_METHOD if country_choice.current() is countries.US else ""}
 **Value and Gains**
 

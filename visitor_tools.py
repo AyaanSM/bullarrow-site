@@ -50,6 +50,7 @@ SCRIPT = safe((Path(__file__).resolve().parent / "visitor_tools" / "tools.js").r
 WATCH = safe((Path(__file__).resolve().parent / "visitor_tools" / "watch.js").read_text())
 LOOK = safe((Path(__file__).resolve().parent / "visitor_tools" / "look.js").read_text())
 SINCE = safe((Path(__file__).resolve().parent / "visitor_tools" / "since.js").read_text())
+OWN_RISKS = safe((Path(__file__).resolve().parent / "visitor_tools" / "own_risks.js").read_text())
 FOLLOW = safe((Path(__file__).resolve().parent / "visitor_tools" / "follow.js").read_text())
 STOCK = safe((Path(__file__).resolve().parent / "visitor_tools" / "stock.js").read_text())
 AGREE = safe((Path(__file__).resolve().parent / "visitor_tools" / "agree.js").read_text())
@@ -139,6 +140,12 @@ def draw_since_script():
     """For the Portfolio. The fast site has both as files of their own."""
     with st.container(key="script_since"):
         st.html(f"<script>{SCRIPT}\n{SINCE}</script>", unsafe_allow_javascript=True)
+
+
+def draw_own_risks_script():
+    """For the Portfolio. The fast site has it as a file too."""
+    with st.container(key="script_own_risks"):
+        st.html(f"<script>{OWN_RISKS}</script>", unsafe_allow_javascript=True)
 
 
 def draw_follow_script():
