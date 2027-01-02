@@ -725,7 +725,9 @@ def long_record(ticker):
     if country is countries.US and ticker in filed_tickers():
         import filed_history as rules  # here, as this module has a function of that name
 
-        return rules.long_rows(filed_history(ticker))
+        rows, about = rules.long_rows(filed_history(ticker)), _row_of("stocks", ticker)
+        # Utilities and landlords state interest as banks do, and their debt is worth showing.
+        return rows.assign(bank=rows["bank"] & (about is None or about["sector"] == "Financials"))
     path = LONG_RECORD_FILE
     if country is not countries.US or not path.exists():
         return pd.DataFrame(columns=["ticker", "yearEnd", "bank", "sales", "salesFirst", "netIncome", "netIncomeFirst", "debt"])
