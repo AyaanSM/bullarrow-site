@@ -281,6 +281,8 @@ def fitting(first, latest, beside):
     # Half or double is off in any business. Less is off only if the other figure is much closer: Johnson Controls' year of 2024 was
     # without the business it had sold, and its nine months were restated later. So were Bank of America's of 2025.
     wrong = off(first) > np.log(2) or any(off(first) > far and off(latest) < off(first) / closer for far, closer in ODD_QUARTERS)
+    if wrong and off(first) <= np.log(2) and sum(value > 0 for value in beside) < 2:
+        return np.nan  # one quarter is too little to choose by: Global Net Lease had just bought another company in 2023
     return latest if off(latest) <= np.log(2) and wrong else first if np.isnan(first) or first >= 0 or first == latest else np.nan
 
 
