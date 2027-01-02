@@ -202,7 +202,7 @@ async function overview(env, context) {
     return {
         now, days, build: { at: about?.at ?? (live ? live.built * 1000 : null), missing: about?.missing ?? null, made: about?.made ?? null, late: live ? (about?.at ?? live.built * 1000) < shouldBe(now) : null },
         prices: { us: us?.taken ?? null, in: india?.taken ?? null }, storage, emails, costs: (await quiet(settings(env, list)))?.costs ?? null,
-        records: kept && { at: list.at, late: now - list.at > 30 * HOUR, missing: kept.records.filter((one) => one.days.slice(-4).includes("missing")).map((one) => one.name), problems: list.problems.length, files: list.files.size, first: kept.days[0] },
+        records: kept && { at: list.at, late: now - list.at > 30 * HOUR, missing: kept.records.filter((one) => one.days.slice(-4).includes("missing")).map((one) => one.name), problems: list.problems.length, files: list.files.size, first: [kept.days[0], kept.records.map((one) => one.first).filter(Boolean).sort()[0] ?? ""].sort().at(-1) },
     };
 }
 
