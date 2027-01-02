@@ -137,6 +137,27 @@ def story_of(one, closes, is_today, exact, country):
     )
 
 
+def ended(story, day, change, price, closes, exact):
+    """A kept story whose day is over and that wasn't true any more at the close, so that no snapshot tells how it ended. story is the dict that
+    was kept, and change and price are those of the close, or None where there is none. Without this it would say "today" for good."""
+    day, ticker = pd.Timestamp(day), story["ticker"]
+    when, title, text, drawing = f"{day:%A}", story["title"], story["text"], story["drawing"]
+    known = change is not None and price is not None
+    if story["label"] == "Big Move":
+        name, size = title.rsplit(" is ", 1)
+        size = size.removesuffix(" today.")
+        past = closes.loc[closes.index < day, ticker].dropna() if ticker in closes else pd.Series(dtype=float)
+        if not known or len(past) < 2:
+            return story | {"title": f"{name} was {size} at one point on {when}."}
+        flat = abs(change) < .0005
+        title = f"{name} ended {when} where it began." if flat else f"{name} {'rose' if change > 0 else 'fell'} {abs(change):.1%} on {when}."
+        drawing = drawing | {"values": thinned(pd.concat([past.iloc[-SHOWN_DAYS:], pd.Series([price], index=[day])])), "end": exact(price)}
+        return story | {"title": title, "text": f"It had been {size} earlier that day. The chart shows three months.", "drawing": drawing}
+    if story["label"] == "The Whole Market":
+        return story | {"title": title.replace(" is ", " was ").replace(" today.", f" at one point on {when}."), "text": text.replace(" are ", " were ")}
+    return story | {"title": title.replace("hasn’t cost", "hadn’t cost"), "text": text.replace(" now, ", f" at one point on {when}, ", 1) + (f" It closed at {exact(price)}." if known else "")}
+
+
 # ---------------------------------------------------------------- from the News Reporter
 
 STORY_WEIGHT, STORY_KINDS, STORY_DAYS = 3, ("filing", "official"), 3
