@@ -14,6 +14,7 @@ const kept = (name) => { try { return JSON.parse(localStorage.getItem(`offherd:$
 const mine = () => { const lots = kept("portfolio")?.lots, list = kept("watchlist"); return [...new Set([...(Array.isArray(lots) ? lots.map((lot) => lot?.ticker) : []), ...(Array.isArray(list) ? list : [])])]; };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const day = (text) => `${MONTHS[text.slice(5, 7) - 1]} ${+text.slice(8)}, ${text.slice(0, 4)}`;
+const drawer = (ticker) => { let number = 0; for (const letter of ticker) number = (number * 31 + letter.codePointAt(0)) % 65536; return number % DRAWERS; };
 const letterOf = (one) => `https://www.sec.gov/Archives/edgar/data/${one.cik}/${one.number.replaceAll("-", "")}/${one.document}`;
 const yearOf = (end) => (+end.slice(5, 7) === 1 && +end.slice(8) < 15 ? end.slice(0, 4) - 1 : +end.slice(0, 4)); // a year that ends on January 2 is the year before
 
@@ -72,6 +73,8 @@ function cardOf(ticker, one, { site, index = null, named = true, goals = false }
 // ---------------------------------------------------------------- the page
 
 export default function ({ data, parentElement }) {
+    if (parentElement.querySelector(".paytool")) return;
+    if (data.next && new URLSearchParams(location.search).has("new")) { import(data.next).then(({ default: run }) => run({ data, parentElement, tools: { safe, money, dollars, mine, yearOf, letterOf, middle, drawer, MONTHS } })).catch(console.error); return; }
     const site = data.site ?? data.file?.split("/bosspay/")[0] ?? "", box = Object.assign(document.createElement("div"), { className: "by" });
     parentElement.querySelector(".by")?.remove();
     parentElement.append(box);
@@ -80,7 +83,6 @@ export default function ({ data, parentElement }) {
 
     const main = document, drawers = {};
     const get = async (name) => (data.files ? data.files[name] : drawers[name] ??= fetch(`${data.file}/${name}`).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`${name}: ${answer.status}`)))));
-    const drawer = (ticker) => { let number = 0; for (const letter of ticker) number = (number * 31 + letter.codePointAt(0)) % 65536; return number % DRAWERS; };
     const logo = (ticker) => `<img class="logo" src="${site}/logos/${encodeURIComponent(ticker)}.webp" alt="" loading="lazy">`;
     box.innerHTML = `<div class="by-tabs" role="tablist">${TABS.map(([key, name, short]) => `<button type="button" role="tab" data-tab="${key}" aria-label="${name}"><span class="by-long">${name}</span><span class="by-short">${short}</span></button>`).join("")}</div>
         <div data-part="one"><div class="by-find"><input type="search" placeholder="Find any company" aria-label="Find a company" autocomplete="off"><div class="by-sug" hidden></div><div class="by-chips"></div></div><section class="by-b by-card" aria-live="polite"></section></div>

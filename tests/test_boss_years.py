@@ -69,9 +69,8 @@ def _script(code):
 
 
 def test_script_finds_companies_in_the_same_file(companies):
-    rule = re.search(r"const drawer = .*", (view.ROOT / "visitor_tools" / "boss_years.js").read_text()).group()
     names = sorted(companies)[::50]
-    assert json.loads(_script(f"{rule} console.log(JSON.stringify({json.dumps(names)}.map(drawer)))")) == [view.drawer(name) for name in names]
+    assert json.loads(_script(f"console.log(JSON.stringify({json.dumps(names)}.map(drawer)))")) == [view.drawer(name) for name in names]
 
 
 def test_script_can_draw_every_company(companies):

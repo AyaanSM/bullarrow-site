@@ -711,28 +711,26 @@ function startAdminPages() {
         asked = true;
         const pages = await fetch("/admin/pages").then((answer) => (answer.ok ? answer.json() : [])).catch(() => []);
         if (!pages.length) return;
-        const menu = $(".st-key-insights_menu"), group = menu.lastElementChild.cloneNode(true), title = $(".menu-group", group), list = title.closest('[data-testid="stVerticalBlock"]');
-        const row = $("a", list).closest('[data-testid="stElementContainer"]');
+        const line = document.createElement("div"), last = $(".st-key-full_menu > :last-child");
+        line.className = "admins";
+        line.append("Only Admins", ...pages.map(({ name, link }) => Object.assign(document.createElement("a"), { href: link, textContent: name })));
+        $(".st-key-insights_foot")?.append(line);
+        // On a phone they are one more group of its menu
+        const phone = last.cloneNode(true), title = $(".menu-group", phone), row = $("a", phone).closest('[data-testid="stElementContainer"]');
         title.textContent = "Only Admins See These";
-        const rows = (bare) => pages.map(({ name, link, icon }) => {
-            const made = row.cloneNode(true), sign = document.createElement("span");
-            $("a", made).href = link;
-            $("a", made).removeAttribute("aria-current");
+        title.closest('[data-testid="stVerticalBlock"]').replaceChildren(title.closest('[data-testid="stElementContainer"]'), ...pages.map(({ name, link, icon }) => {
+            const made = row.cloneNode(true), to = $("a", made);
+            to.href = link;
+            to.removeAttribute("aria-current");
             $("p", made).textContent = name;
-            Object.assign(sign, { className: "icon", textContent: icon, ariaHidden: "true" });
-            if (bare) $("a", made).prepend(sign);
+            $(".icon", made).textContent = icon;
             return made;
-        });
-        const phone = group.cloneNode(true), fill = (box, bare) => $(".menu-group", box).closest('[data-testid="stVerticalBlock"]').replaceChildren($(".menu-group", box).closest('[data-testid="stElementContainer"]'), ...rows(bare));
-        fill(group, false);
-        fill(phone, true);
-        group.classList.add("admins");
-        menu.append(group);
-        $(".st-key-full_menu")?.append(phone);
+        }));
+        last.after(phone);
     });
 }
 
-/** The circle at the right end of the bar, for whoever is signed in: their page, their stocks and the way out. */
+/** The circle at the right end of the bar, for whoever is signed in: their page and the way out. */
 function startAccountMenu() {
     const link = $(".st-key-account a");
     if (!document.cookie.includes("offherd_signed_in=1")) return sessionStorage.removeItem("offherd-letter");
@@ -745,7 +743,7 @@ function startAccountMenu() {
     button.dataset.testid = "stPopoverButton";
     button.setAttribute("aria-expanded", "false");
     box.dataset.testid = "stPopoverBody";
-    box.append(made("div", { className: "me-list" }, made("a", { href: link.href }, sign("person"), "Your Account"), made("a", { href: `${site.base}/portfolio` }, sign("pie_chart"), "My Stocks"), out));
+    box.append(made("div", { className: "me-list" }, made("a", { href: link.href }, sign("person"), "Your Account"), out));
     out.addEventListener("click", async () => {
         out.disabled = true;
         await (await account).leave().catch(console.error); // takes what is safe in the account off this browser
