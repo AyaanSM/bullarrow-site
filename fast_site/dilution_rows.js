@@ -163,7 +163,7 @@ export function ratings(C, D) {
     };
     const between = (x, a, b) => (a === "" || x >= +a) && (b === "" || x <= +b);
     const fits = (c, g = S.q || S.mine ? null : S.g) =>
-        (g == null || c.l === g) &&
+        (g == null || String(g).includes(c.l)) &&
         (!S.mine || mine.includes(c.t)) &&
         (!S.ind || inIndustry(c, S.ind)) &&
         (!S.cash || (S.cash === "own" ? c.m != null && !open(c) && between(c.m, S.m0, S.m1) : S.cash === "99" ? c.m == null : S.cash === "g" ? c.gap > 0 : S.cash === "x" ? open(c) : c.m != null && c.m < +S.cash && !open(c))) &&
@@ -176,7 +176,7 @@ export function ratings(C, D) {
         (!S.q || (many() ? many().includes(c.t) : false) || (!many() && (c.t.startsWith(S.q.toUpperCase()) || (" " + c.n.toLowerCase()).includes(" " + S.q.toLowerCase()))));
     // what a column is sorted by
     const KEY = {
-        urg: ["", (c) => (c.m == null ? 0 : open(c) ? 2 : c.m < 3 ? 3 : c.m < 6 ? 2 : c.m < 12 ? 1 : 0) + (c.db && !c.old ? 1.5 : 0) + (c.sl[0] && days(c.sl[0][0], MADE) <= 45 ? 0.5 : 0) + 2 * c.p],
+        urg: ["", (c) => (c.m == null || (c.pr > 0 && !c.l) ? 0 : open(c) ? 2 : c.m < 3 ? 3 : c.m < 6 ? 2 : c.m < 12 ? 1 : 0) + (c.db && !c.old ? 1.5 : 0) + (c.sl[0] && days(c.sl[0][0], MADE) <= 45 ? 0.5 : 0) + 2 * c.p],
         n: ["", (c) => c.n],
         p: ["", (c) => c.p],
         dp: ["", (c) => c.dp],
@@ -311,7 +311,8 @@ export function ratings(C, D) {
         if (c.says >= 6 && c.m < 6 && /20\d\d/.test(c.la[0])) Object.assign(one, { says: c.says, la: [c.la[0].match(/20\d\d/)[0]] });
         return member ? Object.assign(one, { cik: c.cik, p: c.p, pr0: c.pr0, u: c.u, k: c.k, g: c.g, g2: c.g2, ra: c.ra, rx: c.rx, rq: c.rq, fs: c.fs, at: c.at && [c.at[0]], end: c.end, fv: c.fv, pl: c.pl, pv: c.pv, ad: c.ad, filed: c.filed.map((x) => [x[0]]) }) : one;
     };
-    const tidy = (asked) => ({ g: [0, 1, 2, 3].includes(asked.g) ? asked.g : null, auto: !!asked.auto, mine: !!asked.mine, s: Object.hasOwn(KEY, asked.s) ? asked.s : "v", d: asked.d === 1 ? 1 : -1, ...Object.fromEntries(["ind", "cash", "plan", "val", "more", "m0", "m1", "v0", "v1", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 400)])) });
+    const tidy = (asked) => ({ g: /^[0-3]{1,4}$/.test(asked.g ?? "") ? asked.g : null, // one level, or several as "32"
+        auto: !!asked.auto, mine: !!asked.mine, s: Object.hasOwn(KEY, asked.s) ? asked.s : "v", d: asked.d === 1 ? 1 : -1, ...Object.fromEntries(["ind", "cash", "plan", "val", "more", "m0", "m1", "v0", "v1", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 400)])) });
     const tickers = (a, most) => (Array.isArray(a) ? a : []).slice(0, most).filter((t) => typeof t === "string" && Object.hasOwn(by, t));
 
     return {
