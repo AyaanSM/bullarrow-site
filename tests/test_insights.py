@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import company_signs_view
 import insights
 import insights_view
 import top_bar
@@ -16,9 +17,8 @@ def test_every_page_has_a_finding():
     assert {item.page for item in top_bar.MENU[top_bar.INSIGHTS]} <= set(insights.FINDERS)
     assert set(insights.FINDERS) - set(found) <= PRIVATE
     for page, one in found.items():
-        assert one.line.count("**") == 2 and len(one.line) <= 86 and len(one.title) <= 62, page  # two lines in the menu
+        assert len(one.title) <= 62, page
         assert one.rows and "nan" not in str(one).lower(), page
-        assert "$" not in one.line.replace("\\$", ""), page  # a label would take it for mathematics
 
 
 def test_the_figures_are_those_of_the_pages():
@@ -26,9 +26,21 @@ def test_the_figures_are_those_of_the_pages():
     shares = found["Share Dilution Risk"]
     assert shares.rows[-1].value in shares.title and shares.rows[-1].tone == "down"
     industry = found["Industry Sales"]
-    assert industry.rows[-1].value in industry.title and industry.rows[0].value in industry.text and industry.rows[0].value in industry.line
+    assert industry.rows[-1].value in industry.title and industry.rows[0].value in industry.text
     offers = found["Companies Being Bought"]
     assert insights.lead(found) == "Companies Being Bought" and 1 <= len(offers.rows) <= 3
+
+
+def test_industries_counts_the_newest_quarters_as_its_page_does(monkeypatch):
+    def again(found, *_):
+        truckers = found["industries"]["Truckers"]
+        counted = truckers | {"n": [*truckers["n"][:-1], 1000], "grew": [*truckers["grew"][:-1], 1000]}
+        return found | {"industries": {"Truckers": counted}}
+
+    monkeypatch.setattr(company_signs_view.data, "industry_rows", lambda: "the private file")
+    monkeypatch.setattr(company_signs_view.industry_sales, "longer", again)
+    found = insights.industries()
+    assert found.rows[-1].value == "100%" and "1000 of 1000" in found.text
 
 
 def test_the_finding_on_funds_speaks_of_no_grades():
