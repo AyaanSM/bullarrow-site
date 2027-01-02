@@ -222,7 +222,6 @@ VIEWS = {
         "World": lambda colors: _one_of(WORLD, colors),
         "Rates and Bonds": lambda colors: _one_of(RATES, colors),
         "Currencies, Gold and Oil": _section("money"),
-        "Market Health": draw_health_view,
     }),
     research.VIEW: View(research.ICON, {research.VIEW: draw_research}),
     what_moves_view.VIEW: View(what_moves_view.ICON, {what_moves_view.VIEW: what_moves_view.draw}),

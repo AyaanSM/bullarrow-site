@@ -13,6 +13,7 @@ import { copyPeople } from "./copies.js";
 import { dataDoor } from "./data_door.js";
 import { decisions, isPost, links } from "./desk.js";
 import { dilution } from "./dilution.js";
+import { newAccounts } from "./new_accounts.js";
 import { ownRisks } from "./own_risks.js";
 import { feed, newest, pricesOf, quick } from "./newest.js";
 import { beganSince, forgotten, mayOpen, signIn } from "./sign_in.js";
@@ -129,6 +130,8 @@ export default {
         }
         const copied = await backups(request, env, url, decisions);
         if (copied) return copied;
+        const opened = await newAccounts(request, env, url);
+        if (opened) return opened;
         const account = await signIn(request, env, url);
         if (account) return account;
         const managing = await admin(request, env, context, url);

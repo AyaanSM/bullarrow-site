@@ -31,6 +31,7 @@ import visitor_tools
 
 VIEW = "Overview"
 HEALTH = "Market Health"
+HEALTH_PAGE = "/what-happens-next?part=market&show=health"
 TALL = 100  # the height of the small drawings on Home, which are stretched to their box
 EDGE = 5  # what stays free above and below their line
 LITTLE = .005  # an index that moves less than this moved a little
@@ -57,7 +58,9 @@ NOTES = {
 
 
 def address(part="", view=""):
-    """A part of this tab, or another tab."""
+    """A part of this tab, or another tab. Market Health is on Risk Monitor in the USA since January 2, 2027."""
+    if part == HEALTH and country_choice.current() is countries.US:
+        return HEALTH_PAGE
     return f"markets?{f'part={part}' if part else f'view={view}'}".replace(" ", "+")
 
 

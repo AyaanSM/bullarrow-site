@@ -52,9 +52,10 @@ const [, sales] = await ask(someone, { what: "offerings", span: "365", kind: "so
 check(sales.rows.length === 5 && sales.total === 300 && sales.sums.money === 300 * 2e6, "sales");
 check((await ask(someone, { what: "searches", searches: [{ g: 3 }] }))[1].found[0].join() === `AAA,${EXAMPLE}`, "a saved search");
 
-// Big Picture: counts by industry, and the example's year from about twelve months before its newest report
+// Overview: counts by level, a few names, and the example's year from about twelve months before its newest report
 const [, { picture }] = await ask(visitor, { what: "start", names: [] });
-check(JSON.stringify(picture.industries) === JSON.stringify([["Medicines", 2, 302, "AAA"]]), "industries with at least 30 companies, and no figures of a company");
+check(picture.zones.map((z) => z.n).join() === "1,300,0,2" && picture.top.map((c) => c.t).join() === `${EXAMPLE},AAA`, "levels, and the highest risk first");
+check(picture.sold.length === 0 && !picture.top.some((c) => "sd" in c || "cik" in c), "no sale of two weeks, and no more of a company than the list shows");
 check(picture.year.length === 3 && picture.year[0][0] === "2025-11-07", "the example's last year");
 
 // a day has an end for an account

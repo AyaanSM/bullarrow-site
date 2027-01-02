@@ -171,7 +171,7 @@ function placeOf(link, places) {
     const file = asked ? [page, ...asked.split("&").map((part) => part.split("=").map(word).join("-"))].join("/") : page;
     return `${site.base}/${places.has(file) ? file : link}`;
 }
-const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "How Our Estimates Did": "markets?view=Calendar&part=How+Our+Estimates+Did", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": "markets?part=Market+Health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
+const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "How Our Estimates Did": "markets?view=Calendar&part=How+Our+Estimates+Did", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": site.base.endsWith("/in") ? "markets?part=Market+Health" : "what-happens-next?part=market&show=health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
 
 // Leads to what was picked in a search
 async function openFound([kind, key, part]) {
@@ -554,7 +554,7 @@ function startCompany() {
             if (list && found?.[ticker]?.includes("co-news")) {
                 const next = document.createElement("template");
                 next.innerHTML = found[ticker];
-                const fresh = $(".co-news", next.content), first = $(".ov-news"); // the first tab has the newest three
+                const fresh = $(".co-news", next.content), first = $("ul.ov-news"); // the newest three on the first tab, whose card has the same class
                 first?.replaceChildren(...[...fresh.children].slice(0, first.children.length).map((line) => line.cloneNode(true)));
                 list.replaceWith(fresh);
             }

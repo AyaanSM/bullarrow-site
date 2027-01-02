@@ -774,6 +774,7 @@ def new_stories(snapshot, now, kept=()):
     taken = option_activity_view._days()[1] if country is countries.US else ""
     modified = tuple(tool_data.modified(name) for name in ("stocks", "prices", "flag_details", "funds"))
     found, used = [*(_of_the_day(snapshot, now) if snapshot else []), *_of_the_reporter(now)], []
+    found += _left_behind(snapshot, now, kept, found) if snapshot else []
     chosen = {one["day"] for one in kept if one["by"] == "close"}
     for back in range(DAYS):
         stories, day = _stories(modified, country.code, taken, back, tuple(used))
@@ -782,6 +783,25 @@ def new_stories(snapshot, now, kept=()):
             closed = pd.Timestamp.combine(day.date(), country.closes).tz_localize(country.zone).timestamp()
             found += [story_record.entry(story, country.code, closed, day, "close", place=place, sources=_sources(story.kind, country)) for place, story in enumerate(stories)]
     return found
+
+
+def _left_behind(snapshot, now, kept, found):
+    """The kept stories of a day that is over which the snapshot doesn't tell any more, as they weren't true at the close, with how that day ended."""
+    country, prices, again = country_choice.current(), tool_data.load("prices"), {one["id"] for one in found}
+    exact, session, out = functools.partial(countries.exact, country=country), f"{market_today.session_date(snapshot)}", []
+    for one in kept:
+        if one["settled"] or one["by"] != "day" or one["story"]["kind"] == "market" or one["id"] in again or one["day"] > session or one["day"] == session and market_today.is_open(snapshot, now):
+            continue
+        ticker, day, change, price = one["story"]["ticker"], pd.Timestamp(one["day"]), None, None
+        table = today_view.stocks_of(snapshot) if one["day"] == session else None
+        if table is not None and ticker in table.index:
+            change, price = table.at[ticker, "change"], table.at[ticker, "price"]
+        elif ticker in prices and day in prices.index and len(closes := prices.loc[:day, ticker].dropna()) > 1 and closes.index[-1] == day:
+            change, price = closes.iloc[-1] / closes.iloc[-2] - 1, closes.iloc[-1]
+        elif one["day"] == session:
+            continue  # its close is still to come
+        out.append(one | {"story": day_stories.ended(one["story"], day, change, price, prices, exact), "settled": True})
+    return out
 
 
 def _once_known(one, country):

@@ -137,6 +137,7 @@ const CHECKS = {
     "/charts": chart,
     "/stock/AAPL": async (page) => {
         await story(page);
+        if (!await page.locator(".ov-news h2").count() || !await page.locator('.ov-news .ov-go[href="#reports"]').count()) throw new Error("The news of the first tab lost its title or its link"); // site.js puts newer ones there
         const tabs = page.locator(".co-nav a");
         for (const tab of [...(await tabs.all()).slice(1), tabs.first()]) { // each tab shows its own part and no other
             await tab.click();
@@ -155,13 +156,35 @@ const CHECKS = {
     "/top-investors": (page) => changes(page, page.locator(".ti-choose .ti-pills button").nth(2)),
     "/stories": stories,
     "/in/stories": stories,
-    "/what-happens-next?part=companies": async (page) => { // a stock that is typed gets its answer on the page, also when the list of stocks comes after the press
-        await page.route(/\/list\.[^/]*\.json/, async (asked) => { await new Promise((done) => setTimeout(done, 1500)); await asked.continue(); });
-        await page.reload({ waitUntil: "load" });
-        await page.locator(".st-key-wn_search input").click();
-        await page.keyboard.type("AAPL", { delay: 30 });
-        await page.locator(".st-key-wn_search button.go").click();
-        await page.locator("[data-answers] :is(.wa, .cr) h3", { hasText: "Apple" }).waitFor();
+    "/what-happens-next": async (page) => { // visitor_tools/risks.js
+        const part = (find) => page.locator(`.risktool ${find}`), said = (find) => part(find).first().innerText();
+        const sound = async (name) => { const odd = /undefined|null|NaN|Infinity/.exec(await said("main")); if (odd) throw new Error(`${name} says ${odd[0]}`); };
+        await part(".four svg").first().waitFor();
+        await sound("Overview");
+        const told = await said(".tell");
+        await part("[data-bar]").nth(30).click();
+        if ((await said(".tell")) === told) throw new Error("A bar of the ten years says nothing");
+        await part("[data-go]").nth(1).click(); // a light of Overview opens its past
+        await part("#past").waitFor();
+        await sound("Market");
+        const line = await part(".ln polyline").first().getAttribute("points");
+        await part('[data-health="highs"]').click();
+        if ((await part(".ln polyline").first().getAttribute("points")) === line) throw new Error("Market Health stays as it is");
+        await part('.top [data-tab="economy"]').click();
+        await part(".rc .ring").first().waitFor();
+        await sound("Economy");
+        await part('.top [data-tab="companies"]').click();
+        await part(".ask input").fill("AAPL");
+        await part(".find .k").click();
+        await part(".ans :is(.wa, .cr) h3").filter({ hasText: "Apple" }).waitFor();
+        await sound("Companies");
+        await part('.top [data-tab="yours"]').click();
+        const lost = await said(".chg b");
+        await part('[data-crash="2022"]').click();
+        if ((await said(".chg b")) === lost) throw new Error("Another crash changes nothing");
+        await sound("Your Stocks");
+        await page.goBack();
+        await part('.top [data-tab="companies"][aria-current]').waitFor();
     },
     "/company-worries": async (page) => {
         if (!(await page.locator('[data-part="offherd_worries"]').count())) return;

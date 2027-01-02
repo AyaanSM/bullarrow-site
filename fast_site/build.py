@@ -84,6 +84,7 @@ import story_picture  # noqa: E402
 import story_record  # noqa: E402
 import table_files  # noqa: E402
 import backtest_view  # noqa: E402
+import risk_tool_view  # noqa: E402
 import basket_view  # noqa: E402
 import option_strategies  # noqa: E402
 import options_view  # noqa: E402
@@ -188,6 +189,10 @@ basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer
 basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
 basket_view.PLACE = lambda link: f"{Site.base}/{writing.place(*pages.split(pages.same(link)))}"
 backtest_view.IN_TOOL = True
+risk_tool_view.SAVE = lambda found: named_by_content("risks.json", page_writer.as_json(found))  # for visitor_tools/risks.js
+risk_tool_view.KNOWN = lambda found: named_by_content("known.json", page_writer.as_json(found))
+risk_tool_view.NEXT = lambda: named_by_content("risks.js", risk_tool_view.script())
+risk_tool_view.STYLED = with_pairs
 
 
 def save_new_shares():
@@ -390,7 +395,7 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth", "what-happens-next") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     if path == "options":  # its new page reads these itself. All else has a file, or is an older address
         waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     if path == "strategies":  # and so does the tool there
@@ -430,6 +435,8 @@ def old_markets():
     found = {}
     for asked, now in markets_view.other_addresses(markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS):
         to = "/".join(writing.place("markets", {name: value for name, value in now.items() if (name, value) != ("view", markets_view.FIRST)}).split("/")[1:])
+        if Site.country is countries.US and markets_view.market_screen.HEALTH in asked.values():
+            to = f"..{markets_view.market_screen.HEALTH_PAGE}"
         found["/".join(sorted(writing.place("", {name: value}).strip("/") for name, value in asked.items()))] = to
     return found
 
@@ -634,7 +641,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies", "risks")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -983,6 +990,7 @@ def build(asked, started):
     if Site.country is countries.US:  # its name until January 1, 2027
         if own_risks_view.IS_ON:
             save_own_risks()
+        save("markets/part-market-health.html", MOVED.replace("{to}", f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}").replace("{usual}", "").replace("(location.search || \"\")", '""'))  # a part of Markets until January 2, 2027
         save("new-share-risk.html", MOVED.replace("{to}", f"{Site.base}/share-dilution-risk").replace("{usual}", ""))
     if Site.country.filings:  # pages of their own until December 30, 2026. What else a link brings, such as utm_source, follows the row
         for name, row in (("filings", "announcements"), ("owners", "insiders")):
