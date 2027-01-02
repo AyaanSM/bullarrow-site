@@ -310,6 +310,36 @@ const cases = {
         out.errors = wrong;
         return out;
     },
+    async newFundReports() { // the new page at ?new=1, with the files that the test before this one has put there
+        const visitor = await device(boss), { page } = visitor, wrong = [], out = {}, file = readFileSync(pictures), lists = readFileSync(pictures.replace("grades.bin", "holdings.bin"));
+        for (const [name, body] of [["grades", file], ["holdings", lists]]) await fetch(`${address}/backup/records/fund-check/${name}.bin`, { method: "PUT", headers: { authorization: "Bearer copy-key", "x-sha256": createHash("sha256").update(body).digest("hex") }, body });
+        page.on("pageerror", (error) => wrong.push(String(error)));
+        page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
+        const answer = await page.goto(`${address}/fund-reports?new=1`);
+        out.opened = [answer.status(), answer.headers()["x-robots-tag"], /grade/i.test((await answer.text()).split("admin-page").slice(1).join())];
+        const title = page.locator(".mn h2"), own = page.locator(".ow"), fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        await page.locator(".tl").first().waitFor();
+        out.first = [await title.textContent(), await page.locator(".ch > button").count(), await fits()];
+        await page.locator(".ch > button").nth(1).click();
+        out.other = await title.textContent();
+        await page.getByRole("link", { name: "Funds", exact: true }).click();
+        await page.locator(".ls input").fill("fcntx");
+        await page.locator(".ls tbody a").first().click();
+        await page.locator(".ans").waitFor();
+        out.fund = await page.locator(".ans").textContent();
+        out.parts = [];
+        for (const tab of await page.getByRole("tab").all()) { await tab.click(); out.parts.push(await tab.textContent(), await page.locator("[role=tabpanel]:visible section").count() > 0); }
+        await page.getByRole("button", { name: "+ My Funds" }).click();
+        await page.getByRole("link", { name: "My Funds" }).click();
+        await own.first().waitFor();
+        out.mine = [await own.count(), await page.locator(".say1:visible").textContent(), await page.locator(".ex").count()];
+        await page.goto(`${address}/fund-reports?new=1&compare=FCNTX,VOO`);
+        await page.locator("table.side").waitFor();
+        out.compared = [await page.locator(".cmp h1").textContent(), await fits()];
+        out.old = [await visitor.status("/fund-reports/of?fund=SCHD"), await visitor.status("/fund-reports/of?fund=SCHD&new=1")]; // the funds without a grade are on the new page only
+        out.errors = wrong;
+        return out;
+    },
     async checkUp() {
         const admin = await device(boss), { page } = admin, wrong = [], out = {}, signedOut = await (await device(boss)).call("/admin/check-up"), file = readFileSync(pictures);
         out.signedOut = [signedOut.status(), signedOut.headers().location];

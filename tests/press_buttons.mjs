@@ -242,6 +242,29 @@ const CHECKS = {
         await its.locator(".sc tbody tr").first().click();
         await its.locator(".mid .six tbody tr").first().waitFor();
     },
+    "/takeovers?new=1": async (page) => { // the new page, until it takes the place of the one in takeovers_view.py
+        const part = (find) => page.locator(`.deals ${find}`), said = async (find) => part(find).first().innerText();
+        await part(".case h2").waitFor();
+        if (await page.locator(".to-main").isVisible()) throw new Error("The older page still shows below the new one");
+        const first = await said(".case h2");
+        await part('.dot[aria-pressed="false"]').first().click();
+        if ((await said(".case h2")) === first) throw new Error("Another company doesn't open on Big Picture");
+        await part(".case .bt").click();
+        await part(".md .ans").waitFor();
+        await page.goBack();
+        await part(".bp").waitFor();
+        await part('[data-tab="offers"]').click();
+        await part(".it").first().waitFor();
+        await part(".sr [data-go]").click();
+        await part("tbody tr").first().waitFor();
+        const odd = /undefined|null|NaN/.exec(await said("#app"));
+        if (odd) throw new Error(`The table says ${odd[0]}`);
+        if (!(await part('[data-tab="past"]').count())) return; // a copy without the list of past deals
+        await part('[data-tab="past"]').click();
+        await part('[data-value="failed"]').click();
+        await part(".it").nth(1).click();
+        await part(".md .tag.fail").waitFor();
+    },
     "/boss-pay?new=1": async (page) => { // the new page, until it takes the place of the one in boss_years.js
         const its = page.locator(".paytool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
         await its.locator(".duel .big2").nth(1).waitFor();
