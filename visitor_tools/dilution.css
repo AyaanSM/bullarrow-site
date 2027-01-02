@@ -2610,3 +2610,11 @@ tr:focus-visible {
         display: none !important;
     }
 }
+.cmp .sh {
+    margin: 0;
+    padding-left: 1.1em;
+    text-align: left;
+}
+.cmp .sh li {
+    margin: 2px 0;
+}
