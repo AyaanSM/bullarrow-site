@@ -265,7 +265,7 @@ const CHECKS = {
         await part(".it").nth(1).click();
         await part(".md .tag.fail").waitFor();
     },
-    "/boss-pay?new=1": async (page) => { // the new page, until it takes the place of the one in boss_years.js
+    "/boss-pay": async (page) => {
         const its = page.locator(".paytool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
         await its.locator(".duel .big2").nth(1).waitFor();
         const first = await its.locator(".duel").textContent();
