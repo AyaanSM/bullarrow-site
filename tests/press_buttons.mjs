@@ -73,7 +73,9 @@ const ownList = async (page, views, names) => { // what changed at the companies
 };
 const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
     const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
-    await page.locator(".sty-tools summary").first().click({ timeout: 2000 }).catch(() => {}); // folded on Markets
+    await rows.first().waitFor({ state: "attached" }); // the chart may still be on its way on a busy computer
+    const folded = page.locator(".sty-tools summary"); // on Markets
+    if (await folded.count()) await folded.first().click();
     for (const [name, words] of [["200-Day Average", /its average of the last 200 days/], [/^(P\/E|P\/E of the Index)$/, /P\/E/]]) {
         await rows.getByRole("button", { name, exact: true }).first().click();
         await told.filter({ hasText: words }).waitFor();
