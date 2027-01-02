@@ -27,7 +27,7 @@ const table = (heads, rows, first = ROWS) => `<table data-first="${first}"><thea
 
 function prepared(sent) {
     const data = { ...sent };
-    data.companies = sent.companies.map(([ticker, name, industry, sales, growth, margin, marginBefore, part, taken, last, end]) => ({ ticker, name, industry: sent.industries[industry], sales, growth, margin, marginBefore, part, taken, last, end }));
+    data.companies = sent.companies.map(([ticker, name, industry, sales, growth, margin, marginBefore, part, taken, last, end, before]) => ({ ticker, name, industry: sent.industries[industry], sales, growth, margin, marginBefore, part, taken, last, end, before: before ?? sales / (1 + growth / 100) }));
     data.early = (sent.early ?? []).map(([ticker, name, industry, end, filed, sales, growth, last]) => ({ ticker, name, industry: sent.industries[industry], end, filed, sales, growth, last }));
     data.fresh = sent.fresh.map(([ticker, name, industry, end, filed, sales, growth, last]) => ({ ticker, name, industry: sent.industries[industry], end, filed, sales, growth, last }));
     for (const one of data.fresh) { const own = data.companies.find((other) => other.ticker === one.ticker); if (own) { own.filed = one.filed; if (own.end < one.end) own.newer = one; } }
@@ -339,9 +339,13 @@ function fold(box) {
     }
 }
 
+// What sales.js, the new page at ?new=1, shares with this one
+const TOOLS = { prepared, mine, visited, map, middle, safe, MONTHS };
+
 export default function ({ data: sent, parentElement: root }) {
     if (root.dataset.drawn) return;
     root.dataset.drawn = "1";
+    if (sent.next && new URLSearchParams(location.search).has("new")) { import(sent.next).then(({ default: run }) => run({ data: sent, parentElement: root, tools: TOOLS })).catch(console.error); return; }
     const box = root.appendChild(document.createElement("div"));
     box.className = "in";
     box.innerHTML = `<div class="in-tabs" role="tablist">${VIEWS.map(([key, name, brief]) => `<button type="button" role="tab" data-view="${key}" aria-label="${name}">${brief ? `<span class="in-long">${name}</span><span class="in-narrow">${brief}</span>` : name}${key === "reported" || key === "mine" ? `<u class="in-new" data-new="${key}" hidden></u>` : ""}</button>`).join("")}</div><div class="in-now"></div><div class="in-view" role="tabpanel"></div>`;

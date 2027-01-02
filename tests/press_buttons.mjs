@@ -306,6 +306,39 @@ const CHECKS = {
         await page.locator("a.is-card", { hasText: "Industry Sales" }).click();
         await page.waitForURL("**/industry-sales");
     },
+    "/industry-sales?new=1": async (page) => { // the new page, until it takes the place of the older one
+        if (!(await page.locator('[data-part="offherd_industries"]').count())) return;
+        const its = page.locator(".sales"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click(), title = its.locator(".mid h2, .page h2").first();
+        const first = await its.locator(".hero h2").innerText();
+        await its.locator(".ask").click();
+        await its.locator(".hero h2").filter({ hasNotText: first }).waitFor();
+        await its.locator("[data-play]").click(); // the map runs through the years
+        await its.locator(".at h2", { hasText: "201" }).waitFor();
+        await its.locator("[data-play]").click();
+        await its.locator('[data-tile="Stores"]').click();
+        await title.filter({ hasText: "Stores" }).waitFor();
+        for (const [part, sign] of [["every", "[data-sort]"], ["share", ".sides"], ["profit", "table.ct"]]) { await its.locator(`.vw [data-go*="part=${part}"]`).click(); await its.locator(`.mid ${sign}`).first().waitFor(); }
+        for (let back = 0; back < 4; back++) await page.goBack(); // to the map, not out of the page
+        await its.locator(".tls").waitFor();
+        await tab("industries"); // opens with an industry, its companies and the proof
+        await its.locator(".list [data-row]").nth(1).click();
+        await its.locator(".ev .whom").waitFor();
+        await tab("big");
+        await its.locator('[data-ask="find"]').pressSequentially("starbucks");
+        await its.locator('[data-ask="industries"]').press("Enter");
+        await its.locator('.ev a[href^="https://www.sec.gov/Archives/"]').first().waitFor();
+        await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
+        await title.filter({ hasText: "Restaurants" }).waitFor();
+        await tab("mine");
+        await its.locator('[data-ask="mine"]').fill("costco");
+        await its.locator('[data-add="COST"]').click();
+        await its.locator(".mt", { hasText: "Costco" }).waitFor();
+        for (const [name, sign] of [["next", ".page table"], ["reported", ".rt"], ["profit", ".in-map circle"], ["compare", ".cmp"], ["history", ".hr"]]) { await tab(name); await its.locator(sign).first().waitFor(); }
+        await its.locator('[data-value="table"]').click();
+        await its.locator(".yt").waitFor();
+        await its.locator(".spans button").first().click();
+        await its.locator(".qt").waitFor();
+    },
     "/in/markets": (page) => changes(page, page.locator(".st-key-view button").nth(1)),
     "/in/charts": chart,
     "/charts?symbol=NVDA": shows("NVDA", "/charts"),

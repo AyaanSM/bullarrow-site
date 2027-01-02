@@ -1,6 +1,7 @@
 """The page Industry Sales, USA only. Only drawing happens here: company_signs.py has the numbers and docs/company-signs.md the rules."""
 
 import html
+import json
 import re
 from pathlib import Path
 from urllib.parse import quote
@@ -21,6 +22,7 @@ TITLE = "Industry Sales"
 LEAD = "Which US industries sell more than a year ago, which sell less, and how each company compares."
 SOURCE = "Source: Quarterly reports to the SEC"
 SAVE = None  # fast_site/build.py puts in what saves the figures and gives their address. The Streamlit site sends them all with the page
+PROOF, NEXT = None, None  # the same for what stands behind each figure, and for the code of the new page, see script()
 _tabs = st.components.v2.component("offherd_industries", isolate_styles=False, js=(data.DATA_DIR.parent / "visitor_tools" / "industries.js").read_text())
 MONTHLY = Path(__file__).parent / "data" / "monthly_sales.csv"
 FILE = "INDUSTRY-"  # table_files.py keeps an industry's history under this and its name
@@ -48,6 +50,12 @@ TABS_STYLE = """<style>
   .in-heat > div {{grid-template-columns: minmax(0, 1fr) auto; margin-bottom: .35rem; gap: 0 .5rem;}} .in-heat > div > div {{grid-column: 1 / -1; grid-row: 2; gap: 0;}} .in[data-at]:not([data-at=overview]) .in-strip > :last-child {{display: none;}} body:has(.in[data-at]:not([data-at=overview])) .page-lead {{display: none;}} .in-heat > div > b {{grid-area: 1 / 1;}} .in-heat > div > em {{grid-area: 1 / 2;}} .in-heat .in-years span {{display: none;}} .in-heat i {{height: 1.5rem; border-radius: 0;}} .in-heat b {{min-height: 1.6rem;}} .in-read {{position: sticky; top: var(--bar, 0px); z-index: 2;}}
 }}
 </style>"""
+
+
+def script():
+    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    folder = data.DATA_DIR.parent / "visitor_tools"
+    return (folder / "sales.js").read_text().replace('"/* sales.css */"', json.dumps((folder / "sales.css").read_text()))
 
 
 def draw_style(c):
@@ -249,6 +257,13 @@ def draw_page(colors):
         made = with_heat(industry_sales.put_together(rows, industries, {ticker: home_stories.short_name(name) for ticker, name in data.scan_table()["company"].items()}), found)
         table, days = monthly_sales.load(MONTHLY)
         made["monthly"] = monthly_sales.so_far(table, days, made["next"], found)
+        made["tested"] = {"rest": found["rest"], "rows": [[name, *own["up"], *own["down"]] for name, own in found["industries"].items() if "up" in own]}
+        made["real"] = None if found["all"]["real"][-1] is None else [found["prices"][-1], round(100 * found["all"]["real"][-1] / found["all"]["n"][-1])]
+        new = {}
+        if NEXT:
+            proof = industry_sales.evidence(rows, data.load("reports"), {row[0] for part in ("companies", "fresh", "early") for row in made[part]})
+            made["unsure"] = industry_sales.unproven(made["companies"], proof)
+            new = {"next": NEXT(), "proof": PROOF(proof)}
         if table_files.KEEP:
             keep_files(found)
     tool_look.draw_styles(colors)
@@ -259,7 +274,7 @@ def draw_page(colors):
         red = market_board.FALLING["light" if colors["surface"] == "#ffffff" or colors["surface"].startswith("var") else "dark"]
         st.html(TABS_STYLE.format(**colors).replace("RED", red))
         with st.container(key="industry_tabs"):
-            _tabs(key="industry_tabs_part", data=({"file": SAVE(made)} if SAVE else made) | {"get": table_files.button(FILE + "NAME", "history")})
+            _tabs(key="industry_tabs_part", data=({"file": SAVE(made)} if SAVE else made) | {"get": table_files.button(FILE + "NAME", "history")} | new)
     with st.container(key="signs"):
         with blocks.block("sg_industries", "Every Industry", f"Of 100 companies in each industry, how many sold more in {signs.months(names[-1])} than in {signs.months(names[-5])}. Press one to see its companies."):
             st.html(reading_html(found))

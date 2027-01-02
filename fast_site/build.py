@@ -172,6 +172,8 @@ def save_private_loans():
 
 private_loans_view.SAVE = save_private_loans
 company_signs_view.SAVE = lambda found: named_by_content("industries.json", page_writer.as_json(found))  # for visitor_tools/industries.js
+company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json", page_writer.as_json(found))  # for the new page, which also shows the reports
+company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
 
 
 def save_new_shares():

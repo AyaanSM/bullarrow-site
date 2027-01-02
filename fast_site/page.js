@@ -280,7 +280,7 @@ const entryOf = (html, link) => ({ presses: [...presses], ways, page: { ...page 
 
 addEventListener("popstate", ({ state }) => {
     if (state?.bosses && page.address === "boss-pay" && $(".by-tabs", main)) return; // visitor_tools/boss_years.js does the same
-    if (state?.industries && page.address === "industry-sales" && $(".in", main)) return; // visitor_tools/industries.js goes back between its tabs itself, and to the same place
+    if (state?.industries && page.address === "industry-sales" && $(".in, .sales", main)) return; // visitor_tools/industries.js goes back between its tabs itself, and to the same place
     if (state?.dilution !== undefined && page.address === "share-dilution-risk" && $(".dr", main)) return; // and visitor_tools/dilution.js between its list and a company
     if (!state?.shown) return location.reload();
     turn += 1;
