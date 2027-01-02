@@ -788,7 +788,7 @@ def filed_history(ticker):
     """One company's figures by year and quarter, see filed_history.py."""
     import filed_history as rules  # here, as this module has a function of that name
 
-    table = pd.read_parquet(FILED_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
+    table = rules.possible(pd.read_parquet(FILED_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True))
     return rules.on_todays_shares(table, load_splits(ticker))
 
 
