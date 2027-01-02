@@ -194,6 +194,10 @@ def check_numbers(row, market):
     }
 
 
+NEW_TABS = {"Overview": None, "Results": "results", "Holdings": "holdings", "Checks": "checks"}  # the parts of visitor_tools/strategies.js and what its address calls them
+IN_TOOL = False  # fast_site/build.py turns it on, where the Strategies page is that tool
+
+
 def draw_tabs(current):
     """The pages that belong together, as underlined words."""
     c = look.colors(False)
@@ -206,7 +210,11 @@ def draw_tabs(current):
     record = load_results()["metrics"].loc[list(PRESETS)]
     one = record["last10"].idxmax()  # Compare opens with the one that earned most and the one that fell least
     other = record["lastDrawdown"].abs().drop(one).idxmin()
-    data.page_tabs(current, {STRATEGIES_TAB: ("Strategies", {}), COMPARE_TAB: ("Strategies", {"pick": one, "with": other}), THEMES_TAB: ("Strategies", {LIST: THEMES_LIST}), RESULTS_TAB: ("Backtest", {})})
+    compare = ("Strategies", {"pick": one, "with": other})
+    if IN_TOOL:
+        st.html("<style>@media (max-width: 640px) {.st-key-page_tabs {justify-content: space-between !important; gap: 0; flex-wrap: nowrap; margin-inline: -12px; width: calc(100% + 24px);} .st-key-page_tabs a {min-height: 44px;} .st-key-page_tabs :is(a, a p) {font-size: clamp(11.5px, 3.25vw, 13.5px) !important; letter-spacing: -.02em;}}</style>")
+        return data.page_tabs("Checks" if current == RESULTS_TAB else current, {**{name: ("Strategies", {"tab": tab} if tab else {}) for name, tab in NEW_TABS.items()}, COMPARE_TAB: compare, THEMES_TAB: ("Strategies", {LIST: THEMES_LIST})})
+    data.page_tabs(current, {STRATEGIES_TAB: ("Strategies", {}), COMPARE_TAB: compare, THEMES_TAB: ("Strategies", {LIST: THEMES_LIST}), RESULTS_TAB: ("Backtest", {})})
 
 
 def draw_expert_figures(row, market):

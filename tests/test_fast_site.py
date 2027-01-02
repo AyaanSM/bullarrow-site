@@ -753,6 +753,13 @@ def test_a_page_that_the_browser_draws_says_that_it_is_loading(site):
         assert f'else document.documentElement.setAttribute("data-waiting", "{waits_for}")' in text and f"[data-waiting={waits_for}]" in text
 
 
+def test_strategies_keeps_the_members_lists_apart(site):
+    text = (site / "strategies.html").read_text(encoding="utf-8")
+    assert 'data-part="offherd_strategies"' in text and "Return a Year, Trades and Checks" in text and "data-strategy-lists" in text.partition("st-key-signed_in_part_lists")[2]
+    found = json.loads(next((site / "assets").glob("strategies.*.json")).read_text(encoding="utf-8"))
+    assert all(len(found["each"][name]["hold"]) < found["each"][name]["count"] for name in found["own"])
+
+
 def test_old_addresses_of_the_screener_still_lead_somewhere():
     _visit("""
 for old, (page, kept) in {

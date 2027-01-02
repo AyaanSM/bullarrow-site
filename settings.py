@@ -96,6 +96,18 @@ STRATEGY_WORDS = {
     "Trend": "Rose most over a year",
     "Cash on the Rise": "Spare cash and a rising price",
 }
+STRATEGY_BUYS = {  # the same in one plain line, after "It buys"
+    "Quality Leaders": "20 very profitable large companies",
+    "Cash Machines": "20 companies that are cheap for the cash they make",
+    "Fast Growers": "20 companies whose sales grow fastest",
+    "Balanced GARP": "20 growing companies that aren't expensive",
+    "Deep Value": "20 companies that are cheap for what they earn",
+    "Quality Compounder": "20 profitable companies that keep growing",
+    "Defensive / Low Beta": "20 stocks that mostly swing less than others",
+    "Six-Month Trend": "The 20 stocks that rose most in six months",
+    "Trend": "The 20 stocks that rose most in a year",
+    "Cash on the Rise": "20 companies with much spare cash and a rising price",
+}
 # What visitors read instead of the names above, which stay in addresses, in the saved results and in the browsers of those who follow one.
 SHOWN = {
     "Balanced GARP": "Growth at a Fair Price", "Deep Value": "Cheap on Paper", "Quality Compounder": "Steady Builders",
