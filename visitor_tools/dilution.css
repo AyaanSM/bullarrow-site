@@ -2644,3 +2644,297 @@ tr:focus-visible {
         list-style: none;
     }
 }
+/* the reader's own companies, and blocks that close */
+.own0 h2 {
+    margin: 4px 0 2px;
+    font-size: 24px;
+    line-height: 1.25;
+}
+.ow {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr) auto;
+    gap: 4px 16px;
+    align-items: center;
+    width: 100%;
+    padding: 12px 0;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+}
+.own0 > .nt + .ow {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+}
+.ow:hover {
+    background: var(--c-stripe2);
+}
+.owt {
+    display: flex;
+    min-width: 0;
+}
+.owy {
+    font-size: 14px;
+    line-height: 1.45;
+}
+.ors {
+    margin-top: 14px;
+}
+.ors summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ors summary::before {
+    content: "+";
+    width: 18px;
+}
+.ors[open] summary::before {
+    content: "−";
+}
+.ophone {
+    display: none;
+}
+.home .mid {
+    grid-column: span 2;
+    border-right: 0;
+}
+.home .rt {
+    display: none;
+}
+.home .own0 {
+    max-width: 860px;
+}
+.toown {
+    min-height: 32px;
+    margin-bottom: 6px;
+}
+.fo,
+[data-key] {
+    border-top: 1px solid var(--line);
+}
+.fo {
+    padding: 10px 0;
+}
+[data-key] > h3 {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0;
+}
+.fsay {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--mut);
+}
+.fbt {
+    margin-left: auto;
+    min-height: 32px;
+    font-size: 13px;
+}
+.folded > :not(h3) {
+    display: none !important;
+}
+.kp.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 899px) {
+    .ophone {
+        display: block;
+        padding: 12px 16px 4px;
+    }
+    .own0 h2 {
+        font-size: 22px;
+    }
+    .ow {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .owy {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    .oall {
+        margin: 22px 0 0;
+    }
+    .toown {
+        display: none;
+    }
+    .fbt {
+        min-height: 44px;
+    }
+}
+/* two pages for a meeting */
+.rep {
+    display: none;
+}
+#app.reporting > :not(.rep) {
+    display: none !important;
+}
+.reporting {
+    display: block !important;
+    height: auto !important;
+}
+.reporting .rep {
+    display: block;
+    padding: 16px;
+    background: var(--c-stripe2);
+}
+.rbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 816px;
+    margin: 0 auto 12px;
+}
+.rep article {
+    box-sizing: border-box;
+    max-width: 816px;
+    margin: 0 auto 16px;
+    padding: 36px 44px 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+.rep header {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--ink);
+}
+.rep h1 {
+    margin: 14px 0 6px;
+    font-size: 26px;
+    line-height: 1.2;
+}
+.rep h1 small {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--mut);
+}
+.rep section {
+    margin-top: 16px;
+}
+.rep h3 {
+    margin: 0 0 6px;
+}
+.rtwo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 32px;
+}
+.rep footer {
+    margin-top: 18px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--mut);
+}
+.rsrc {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 12px;
+}
+.rsrc small {
+    display: block;
+    color: var(--mut);
+    overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+    .reporting .rep {
+        padding: 12px 0;
+    }
+    .rbar {
+        padding: 0 16px;
+    }
+    .rep article {
+        padding: 20px 16px;
+        border-width: 1px 0;
+    }
+    .rtwo {
+        grid-template-columns: 1fr;
+    }
+}
+@media print {
+    .reporting .rep {
+        padding: 0;
+        background: none;
+    }
+    .rbar {
+        display: none;
+    }
+    .rep article {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        break-after: page;
+        font-size: 12px;
+    }
+    .rep article:last-child {
+        break-after: auto;
+    }
+    .rep section {
+        margin-top: 10px;
+    }
+    .rep .sal td,
+    .rep .sal th {
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+    .rtwo {
+        grid-template-columns: 1fr 1fr;
+    }
+    .folded > :not(h3) {
+        display: revert !important;
+    }
+    .fbt,
+    .toown {
+        display: none;
+    }
+}
+@media print {
+    .rep .rtwo .sal td,
+    .rep .own > div {
+        padding-top: 2px;
+        padding-bottom: 2px;
+        min-height: 0;
+    }
+    .rep .sg {
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+    #app.reporting ~ *,
+    .reporting + * {
+        display: none !important;
+    }
+}
+@media print {
+    .rep .sal :is(td, th),
+    .rep .rtwo .sal td {
+        height: auto !important;
+        padding-top: 2.5px !important;
+        padding-bottom: 2.5px !important;
+        line-height: 1.3;
+    }
+    .rep .sg {
+        padding: 2px 0 !important;
+        min-height: 0 !important;
+    }
+    .rep .ver {
+        margin-bottom: 4px;
+    }
+}
+@media (max-width: 640px) {
+    /* the newest filing only; the others stand under Cash and Filings */
+    .warn:not(.mg) > span:nth-of-type(n + 2) {
+        display: none;
+    }
+    .kp.three {
+        margin-bottom: 0;
+    }
+}
