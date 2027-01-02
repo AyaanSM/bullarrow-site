@@ -1,4 +1,4 @@
-"""The page Companies Being Bought: open offers, what holders get, how far the price is from it, and what comes next.
+"""The page Companies Being Bought for visitors without scripts, and at ?old=1. deals_view.py has the page itself since January 2, 2027. Open offers, what holders get, how far the price is from it, and what comes next.
 
 Only drawing happens here. takeovers.py has the rules, and data/takeovers.csv the terms, each read in the company's own SEC filing.
 Every row opens, by the browser itself, so that a phone has all that a computer shows.
@@ -72,8 +72,9 @@ def draw_style(c):
       .to-mine .to-name b::after {{display: block; width: fit-content; margin: .1rem 0;}} .to-row img.to-small {{height: 36px;}}
       .to-more {{grid-template-columns: minmax(0, 1fr);}} .to-more dl {{grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}}
     }}
-    /* The new page at ?new=1, see visitor_tools/offers.js: over the whole width, and only the footer stays of the older one */
-    .to-next #page:has(.to-new) > :not(.deals, :has(> .st-key-footer)) {{display: none;}} .to-next .block-container:has(.to-new) {{max-width: none; padding: var(--bar-full) 0 0;}} .to-next #page:has(.to-new) {{gap: 0;}} .to-next #page:has(.to-new) .st-key-footer {{padding-inline: 1rem; padding-bottom: 2rem;}}
+    /* The page itself, which visitor_tools/offers.js starts: over the whole width, and only the footer stays of the older one. Without scripts the older one shows */
+    @media (scripting: enabled) {{html:not(.to-older) #page:has(.to-new) > :not(.deals, :has(> .st-key-footer)) {{display: none;}} html:not(.to-older) .block-container:has(.to-new) {{max-width: none; padding: var(--bar-full) 0 0;}}
+      html:not(.to-older) #page:has(.to-new) {{gap: 0; min-height: 100dvh;}} html:not(.to-older) #page:has(.to-new) .st-key-footer {{padding-inline: 1rem; padding-bottom: 2rem;}}}}
     </style>""")
 
 
@@ -270,7 +271,7 @@ def draw_page(c):
         return
     day = closes.index[-1]
     found, done = takeovers.measured(offers, closes, data.scan_table()["marketCap"]), takeovers.over(offers, day)
-    if new := deals_view.addresses(found, done, closes):  # visitor_tools/offers.js starts it at ?new=1
+    if new := deals_view.addresses(found, done, closes):  # visitor_tools/offers.js starts it
         st.html(f'<div class="to-new" hidden data-code="{new["code"]}" data-file="{new["file"]}" data-past="{new["past"]}"></div>')
     tool_look.head(TITLE, LEAD, grows="offers")
     st.html(f'<p class="to to-yours" hidden></p>{main_html(found)}')

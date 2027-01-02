@@ -1,4 +1,4 @@
-"""The new page Companies Being Bought, which stands at ?new=1 until it takes the place of the one in takeovers_view.py: Big Picture, Offers and Past Deals.
+"""The page Companies Being Bought since January 2, 2027. The one before it is in takeovers_view.py: Big Picture, Offers and Past Deals.
 
 visitor_tools/deals.js draws all of it. Here is what it gets: the open offers with what takeovers.py works out, and the list of past deals, which another
 job makes from SEC filings. Nobody's chance of failing is in either: that is for the page of the admins.

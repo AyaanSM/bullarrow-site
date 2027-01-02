@@ -1,4 +1,4 @@
-// Companies Being Bought as a tool: Big Picture, Offers and Past Deals. It stands at ?new=1 until it takes the place of the page in takeovers_view.py.
+// Companies Being Bought as a tool: Big Picture, Offers and Past Deals. The page before it, in takeovers_view.py, stays at ?old=1.
 // visitor_tools/offers.js starts it. The figures come from deals_view.py, and what is chosen stands in the address.
 const STYLES = "/* deals.css */"; // put in by deals_view.py
 const TABS = [["big", "Big Picture"], ["offers", "Offers"], ["past", "Past Deals"]];
@@ -75,7 +75,7 @@ async function tool(files, host, root, mine) {
         const asked = new URLSearchParams(location.search), offer = (asked.get("offer") ?? "").toUpperCase(), deal = PAST ? asked.get("deal") ?? "" : "", view = asked.get("view");
         return { offer: at.has(offer) ? offer : "", deal, full: view === "table", tab: deal || view === "past" && PAST ? "past" : at.has(offer) || view === "offers" || view === "table" ? "offers" : "big" };
     }
-    const link = (wanted) => `?${new URLSearchParams({ new: 1, ...wanted })}`, goes = (wanted) => `data-go="${safe(link(wanted))}"`;
+    const link = (wanted) => { const asked = new URLSearchParams(wanted).toString(); return asked ? `?${asked}` : ""; }, goes = (wanted) => `data-go="${safe(link(wanted))}"`;
     let S = place(), turn = 0;
     function go(address) {
         if (address !== location.search) {
@@ -96,6 +96,7 @@ async function tool(files, host, root, mine) {
     // ---------------------------------------------------------------- small pieces
     const logo = (ticker, name) => `<i class="lg" data-letter="${safe(first(name.replace(/^(a|an|the) /i, ""))[0])}">${ticker ? `<img src="${site}/logos/${encodeURIComponent(ticker)}.webp" alt="" loading="lazy">` : ""}</i>`;
     on(root, "error", ({ target }) => { if (target.matches?.(".lg img")) target.remove(); }, true); // the letter below it shows
+    on(root, "load", ({ target }) => target.classList?.add("in-place"), true); // and until then too
     const yours = (one) => (own.has(one.ticker) ? '<u class="tag own">Yours</u> ' : "");
     const owned = (rows) => [...rows].sort((a, b) => own.has(b.ticker) - own.has(a.ticker));
     const hit = (one, asked) => !asked || `${one.name} ${one.ticker ?? ""} ${one.buyer}`.toLowerCase().includes(asked.trim().toLowerCase());
@@ -239,6 +240,7 @@ async function tool(files, host, root, mine) {
         if (!offers.length && S.tab !== "past") { frame("none", '<p class="empty">No open offers right now.</p>'); return; }
         if (S.tab === "big") { frame("big", '<div class="page"><div class="bp"></div></div>'); put($(".bp"), big()); return; }
         if (S.tab === "past") {
+            if (!deals) frame("loading", '<p class="empty">Loading the past deals …</p>');
             try { await readPast(); } catch (error) { console.error(error); if (now === turn) { frame("wrong", '<p class="empty">The past deals didn’t load. Check your connection. <button class="link" data-again>Try Again</button></p>'); } return; }
             if (now !== turn) return;
         }
@@ -275,7 +277,7 @@ async function tool(files, host, root, mine) {
         if (!button) return;
         const its = button.dataset;
         if (its.pick) pick(its.pick);
-        else if (its.go) go(its.go);
+        else if ("go" in its) go(its.go);
         else if (its.tab) go(link(its.tab === "big" ? {} : { view: its.tab }));
         else if (its.back) go(link({ view: its.back }));
         else if (its.pill) { const same = F[its.pill]; Object.assign(same, { kind: its.value, ask: "", ...(its.pill === "past" ? { shown: MORE } : {}) }); if (S.offer && phone()) go(link({ view: "offers" })); else draw(); }
