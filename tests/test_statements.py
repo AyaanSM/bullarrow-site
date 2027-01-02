@@ -583,3 +583,18 @@ def test_a_sum_that_is_only_close_proves_nothing():
         year("Revenues", 2025, 1297.429e6), year(history.CONTRACTS, 2025, 1263.855e6), year("CostsAndExpenses", 2025, 1244.955e6), year(history.PRETAX, 2025, 18.012e6),
     ), "2026-03-01")
     assert history.revenue_series(known, [pd.Timestamp("2025-12-31").toordinal()]) == [1297.429e6]
+
+
+def test_both_parts_of_a_banks_total_come_from_the_same_version():
+    def rows(tag, whole, nine, later):
+        return [
+            (tag, "2024-01-01", "2024-09-30", "2024-11-04", nine), (tag, "2024-01-01", "2024-12-31", "2025-02-27", whole),
+            (tag, "2024-01-01", "2024-09-30", "2025-10-31", later),
+        ]
+
+    # Goldman Sachs moved $762 million from interest to other income in the nine months of 2024. Of the larger line that was too little to notice.
+    facts = filed(*rows("InterestIncomeExpenseNet", 8056e6, 6473e6, 5711e6), *rows("NoninterestIncome", 45456e6, 33170e6, 33932e6))
+    known, end = pit.known_on(facts, "2026-03-01"), pd.Timestamp("2024-12-31").toordinal()
+    mended = statements.first_versions(facts, known, end)
+    nine = [next(f.val for f in mended[tag] if 260 < f.end - f.start < 290) for tag in history.BANK_REVENUE]
+    assert sum(nine) == 39643e6  # its sales of the nine months, in either version
