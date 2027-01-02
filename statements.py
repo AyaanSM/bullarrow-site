@@ -76,6 +76,9 @@ PARTS = {
     "depreciation": ("Depreciation", "AmortizationOfIntangibleAssets"),
     "selling": ("GeneralAndAdministrativeExpense", "SellingAndMarketingExpense"),
 }
+# A "total" below this share of depreciation alone is itself only a part: Intel named a part of its amortization so from 2015 to
+# 2019, $200 million beside $9,204 million of depreciation. Further apart than the second number, one of the two is in the wrong units.
+LEAST_OF_A_PART, UNITS_APART = 0.8, 100
 CASH = ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
         "CashAndDueFromBanks", "Cash")
 # Amounts on one day.
@@ -337,8 +340,16 @@ def _on_day(facts, end):
     return min(reversed(match), key=lambda f: abs(f.end - end)).val if match else np.nan
 
 
+def _whole_depreciation(known, end, measure):
+    """Depreciation and amortization from the first line that isn't smaller than depreciation alone. NaN if there is none."""
+    alone = abs(measure(known.get(PARTS["depreciation"][0], []), end))
+    values = [value for tag in FLOWS["depreciation"] if np.isfinite(value := measure(known.get(tag, []), end))]
+    return next((value for value in values if not LEAST_OF_A_PART * alone > abs(value) >= alone / UNITS_APART), np.nan)
+
+
 def _flows(known, end, measure):
     row = {name: _first(known, tags, end, measure) for name, tags in FLOWS.items()}
+    row["depreciation"] = _whole_depreciation(known, end, measure)
     for name, tags in PARTS.items():
         if np.isnan(row[name]):
             parts = [measure(known.get(tag, []), end) for tag in tags]

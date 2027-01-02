@@ -528,3 +528,16 @@ def test_a_last_quarter_above_the_nine_months_before_stays_a_quarter_if_the_two_
     assert statements.fix_fourth_quarters({"Revenues": [nine, last, year]})["Revenues"] == [nine, last, year]  # Tesla in 2012
     whole = fields(274, 365, 413.0)
     assert statements.fix_fourth_quarters({"Revenues": [nine, whole]})["Revenues"] == [nine, whole._replace(start=0)]
+
+
+def test_a_part_of_the_amortization_is_not_shown_as_the_total():
+    # Intel from 2015 to 2019: "DepreciationAndAmortization" held $200 million, beside $9,204 million of depreciation alone.
+    def found(*rows):
+        known, end = pit.known_on(filed(*rows), "2026-03-01"), pd.Timestamp("2025-12-31").toordinal()
+        return statements.one_year(known, end)["depreciation"]
+
+    alone, part = year("Depreciation", 2025, 9204e6), year("DepreciationAndAmortization", 2025, 200e6)
+    assert found(alone, part, year("AmortizationOfIntangibleAssets", 2025, 1622e6)) == 10826e6
+    assert found(alone, year("DepreciationDepletionAndAmortization", 2025, 457e6), year("DepreciationAndAmortization", 2025, 9900e6)) == 9900e6  # McDonald's
+    assert found(alone, year("DepreciationAndAmortization", 2025, 9000e6)) == 9000e6  # only a little less: without a sold business
+    assert found(year("Depreciation", 2025, 9204e12), part) == 200e6  # filed in the wrong units
