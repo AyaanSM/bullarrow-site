@@ -27,6 +27,8 @@ export function ratings(C, D) {
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
         mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Est. depleted" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
+    const FRESH = 45, // days that a sale or a plan counts as new
+        LEVELS = ["Low", "Some", "High", "Very High"];
     const LV = (p) => D.limits.filter((x) => p >= x).length;
     C.forEach((c) => {
         c.m0 = c.m;
@@ -292,6 +294,22 @@ export function ratings(C, D) {
                 .filter((x, i, all) => !(/^8-K/.test(c.sl.find((y) => y[3] === x[1])?.[1] || "") && all.some((y) => y !== x && c.sd.some((z) => z[1] === y[1]) && days(y[0], x[0]) >= 0 && days(y[0], x[0]) <= 7 && !c.sd.some((z) => z[1] === x[1])))); // the same sale told twice
         };
 
+    // Why an owner should look at a company today, the strongest reason first. Empty when nothing calls for it. Visitors without an account get what the list shows them anyway
+    const needs = (c, member) => {
+        if (c.mg) return member && days(c.mg[0], MADE) <= 90 ? [`Finished a merger on ${when(c.mg[0])}`] : [];
+        const sale = c.sd.find((x) => x[4] && !x[9] && days(x[0], MADE) <= FRESH),
+            plan = c.sl.find((x) => x[1][0] !== "8" && x[4] !== 1 && days(x[0], MADE) <= FRESH),
+            kind = sale && ({ notes: "notes that can turn into shares", preferred: "preferred stock" }[sale[8]] || "shares"),
+            rose = c.pb != null && c.l > LV(c.pb);
+        if (!c.l && !(sale?.[4] > 0.05 * c.v) && !rose) return []; // large companies file such plans as a habit
+        const a = [
+            member && sale && `Sold ${kind} for ${usd(sale[4])} on ${when(sale[0])}`,
+            c.m == null || open(c) || (c.pr > 0 && !c.l) ? "" : c.m <= 0 ? "Its cash is estimated depleted" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
+            member && !sale && plan && `Filed on ${when(plan[0])} to sell ${plan[2] ? `up to ${usd(plan[2])}` : "new shares"}`,
+            rose && `Risk up from ${LEVELS[LV(c.pb)]} to ${LEVELS[c.l]} in three months`,
+        ].filter(Boolean);
+        return a.length && member && c.db && !c.old ? [...a, "Its own report doubts that it can go on"] : a;
+    };
     // what the tool gets of each company once these are worked out, so that it needs none of the rules above
     C.forEach((c) => Object.assign(c, { moved: !!moved(c), stale: stale(c), open: open(c), says: says(c), why: whyd(c), reason: reason(c), filed: filed(c) }));
 
@@ -319,7 +337,7 @@ export function ratings(C, D) {
         has: (t) => Object.hasOwn(by, t),
         about: () => ({ of: C.length, newest: NEWEST, inds: INDS, first: (C.find((c) => c.l === 3) || C[0]).t }),
         /** The companies of a list, by ticker. */
-        known: (a, member) => tickers(a, 500).map((t) => light(by[t], member)),
+        known: (a, member) => tickers(a, 500).map((t) => Object.assign(light(by[t], member), { needs: needs(by[t], member).slice(0, 3) })),
         /** One page of the list, and how many companies each choice of a filter would leave. */
         list(asked, member, from, most) {
             S = tidy(asked);
