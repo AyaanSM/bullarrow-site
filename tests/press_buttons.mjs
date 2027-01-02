@@ -168,7 +168,33 @@ const CHECKS = {
         await page.locator('[data-part="offherd_chart"] canvas').first().waitFor();
         await wholeChart(page);
     },
-    "/top-investors": (page) => changes(page, page.locator(".ti-choose .ti-pills button").nth(2)),
+    "/top-investors": async (page) => { // visitor_tools/top_investors.js, or the older page where the private records are missing
+        if (!(await page.locator('[data-part="offherd_top_investors"]').count())) return changes(page, page.locator(".ti-choose .ti-pills button").nth(2));
+        const part = (find) => page.locator(`.investortool ${find}`), sound = async (where) => {
+            const odd = /undefined|null|NaN|Infinity|didn’t load/.exec(await part("main").innerText());
+            if (odd) throw new Error(`${where} says ${odd[0]}`);
+        };
+        await part('.ir[aria-pressed="true"]').waitFor();
+        const name = await part(".as h2").innerText();
+        await part('.ir[aria-pressed="false"]').first().click();
+        if ((await part(".as h2").innerText()) === name) throw new Error("Another investor doesn't open beside the list");
+        await part(".as [data-open]").click();
+        await part(".ht tbody tr").nth(5).waitFor();
+        const day = await part("#when").innerText();
+        await part("#range").fill("3");
+        if ((await part("#when").innerText()) === day) throw new Error("Another quarter changes nothing");
+        await part('[data-list="bought"]').click();
+        await part("[data-newest]").click();
+        await part("[data-chart] svg").waitFor();
+        await sound("Portfolios");
+        for (const [tab, its] of [["track", "[data-dots] svg"], ["compare", ".bf .n"], ["crowded", "[data-owners] svg"]]) {
+            await part(`.top [data-tab="${tab}"]`).click();
+            await part(its).first().waitFor();
+            await sound(tab);
+        }
+        await page.goBack();
+        await part('.top [data-tab="compare"][aria-current]').waitFor();
+    },
     "/stories": stories,
     "/in/stories": stories,
     "/what-happens-next": async (page) => { // visitor_tools/risks.js
