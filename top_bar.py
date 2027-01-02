@@ -89,15 +89,15 @@ ELSEWHERE = [
     Item("Backtest", "history", "Backtest"),  # Strategies
     Item("Funds", "savings", "Funds"),  # One Market. Out of the menu since January 1, 2027, the owner's wish
     Item("New Listings", "rocket_launch", "New Listings"),  # Market Dashboard, Calendar
-    Item("Company Announcements", "campaign", "Market", {"view": "Market Pulse", "pulse": "announcements"}),  # rows of Market Pulse
-    Item("Insider Trades", "badge", "Market", {"view": "Market Pulse", "pulse": "insiders"}),
-    Item("Earnings Calendar", "calendar_month", "Market", {"view": "Calendar"}),  # parts of Markets
+    Item("Company Announcements", "campaign", "Market", {"view": "Movers", "part": "Market Pulse", "pulse": "announcements"}),  # rows of Market Pulse
+    Item("Insider Trades", "badge", "Market", {"view": "Movers", "part": "Market Pulse", "pulse": "insiders"}),
+    Item("Earnings Calendar", "calendar_month", "Market", {"view": "Calendar", "part": "Company Results"}),  # parts of Markets
     Item("Economic Reports", "calendar_month", "Market", {"view": "Calendar", "part": "Economic Reports"}),
     Item("How Our Estimates Did", "fact_check", "Market", {"view": "Calendar", "part": "How Our Estimates Did"}),
     Item("Dividends and Splits", "calendar_month", "Market", {"view": "Calendar", "part": "Dividends and Splits"}),
-    Item("Biggest Gainers", "swap_vert", "Market", {"view": "Big Movers", "movers": "Gainers"}),
-    Item("Biggest Losers", "swap_vert", "Market", {"view": "Big Movers", "movers": "Losers"}),
-    Item("Market Health", "monitor_heart", "Market", {"part": "Market Health"}),
+    Item("Biggest Gainers", "swap_vert", "Market", {"view": "Movers", "movers": "Gainers"}),
+    Item("Biggest Losers", "swap_vert", "Market", {"view": "Movers", "movers": "Losers"}),
+    Item("Market Health", "monitor_heart", "Market", {"view": "Prices", "part": "Market Health"}),
     Item("All Markets", "public", "One Market"),
     Item("Portfolio", "pie_chart", "Portfolio"),  # My Stocks
     Item("Watchlist", "bookmark", "Watchlist"),  # My Stocks

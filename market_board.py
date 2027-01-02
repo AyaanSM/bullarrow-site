@@ -108,6 +108,13 @@ def styles(colors):
     [aria-sort] .mb-sort {{color: {colors['ink']}; font-weight: 600;}}
     [aria-sort=descending] .mb-sort::after {{content: " ↓";}} [aria-sort=ascending] .mb-sort::after {{content: " ↑";}}
     .mb-p td {{font-weight: 500;}} .mb-p td.mb-plain {{font-weight: 400;}}
+    .mb .mb-group th {{padding: 1.1rem 0 .35rem; font-size: var(--small); font-weight: 600; color: {colors['muted']}; max-width: none; white-space: normal;}} .mb tbody:first-of-type .mb-group th {{padding-top: .3rem;}} .mb-room td {{padding: 0 !important;}}
+    .mb-groups td {{padding-left: .8rem;}} .mb-groups thead th {{vertical-align: bottom; padding-left: .8rem;}} .mb-groups .mb-pick {{white-space: normal; line-height: 1.25;}} .mb-groups .mb-name > div {{white-space: normal;}}
+    @container (max-width: 660px) {{.mb-groups small, .mb-groups .mb-wide {{display: none;}}}}
+    @media (max-width: 900px) {{
+      [data-testid="stHorizontalBlock"]:has(.mb-groups) {{position: relative;}} [data-testid="stColumn"].mb-laid {{position: absolute; left: 0; right: 0; width: 100% !important; visibility: hidden; top: 0; z-index: 3;}} [data-testid="stColumn"].mb-laid.mb-shown {{visibility: visible;}}
+      [data-testid="stColumn"]:has(.mb-groups) {{min-height: 30rem;}}
+    }}
     @container (max-width: 560px) {{.mb-p small {{display: none;}}}}
     @container (max-width: 470px) {{.mb-p .mb-extra {{display: none;}} .mb-p td, .mb-p thead th {{padding-left: .5rem;}}}}
     @media (max-width: 640px) {{
@@ -126,7 +133,7 @@ def styles(colors):
       .mb-w {{width: max-content; min-width: 100%;}} .mb-w :is(th, thead th):first-child {{position: sticky; left: 0; z-index: 1; background: {colors['surface']}; width: 7.6rem; min-width: 7.6rem; max-width: 7.6rem;}}
       .mb-w :is(small, .mb-icon) {{display: none;}} .mb.mb-w .mb-pick::after {{width: 7.6rem;}} .mb-w tr.mb-on {{box-shadow: none;}} .mb-w tr.mb-on th {{box-shadow: inset 4px 0 0 var(--mb-line, {colors['accent']});}}
     }}
-    @media (pointer: coarse) {{.mb :is(td, th) {{padding: .5rem 0;}}}}
+    @media (pointer: coarse) {{.mb :is(td, th) {{padding: .5rem 0;}} .mb-groups :is(td, thead th:not(:first-child)) {{padding-left: .55rem;}}}}
     """
 
 
@@ -165,29 +172,50 @@ class Cell(NamedTuple):
 
 class Head(NamedTuple):
     title: str
-    extra: bool = False  # left out where there is little room, such as on a phone
+    extra: bool | str = False  # left out where there is little room, such as on a phone. "wide" goes first
 
 
 def percent_cell(change):
     return Cell("n/a") if change is None else Cell("0.0%" if abs(change) < .0005 else f"{change:+.1%}", change, "flat" if abs(change) < .0005 else direction(change))
 
 
+def points_cell(change):
+    """A change of an interest rate, which is in points and neither good nor bad."""
+    return Cell("n/a") if change is None else Cell(f"{change:+.2f}" if abs(change) >= .005 else "0.00", change)
+
+
+def _row_html(row, extra, lines):
+    line = lines.get(row.symbol)
+    about = f"<small>{html.escape(row.about)}</small>" if row.about else ""
+    cells = "".join(
+        f'<td class="{f"mb-{cell.way}{calm(row.symbol)}" if cell.way else "mb-plain"} {more}" data-value="{"" if cell.value is None else cell.value}">{f'<span class="mb-{cell.way or "plain"}{calm(row.symbol)}"{cell.mark}>{html.escape(cell.text)}</span>' if cell.mark else html.escape(cell.text)}</td>'
+        for cell, more in zip(row.cells, extra)
+    )
+    on = f' class="mb-on" style="--mb-line: {line}"' if line else ""
+    return f'<tr{on}><th scope="row"><div class="mb-name">{icon_html(row.icon)}<div>{_button(row, html.escape(row.name), line)}{about}</div></div></th>{cells}</tr>'
+
+
+def _extras(heads):
+    return ["mb-extra mb-wide" if head.extra == "wide" else "mb-extra" if head.extra else "" for head in heads]
+
+
+def groups_html(heads, groups, lines):
+    """One table with a line above each group. groups has (title, rows). Sorting keeps every row in its group."""
+    groups = [(title, rows) for title, rows in groups if rows]
+    extra = _extras(heads)
+    top = "".join(f'<th scope="col" class="{more}"><button class="mb-sort">{html.escape(head.title)}</button></th>' for head, more in zip(heads, extra))
+    bodies = "".join(
+        f'<tbody>{f"""<tr class="mb-group"><th colspan="{len(heads) + 1}" scope="rowgroup">{html.escape(title)}</th></tr>""" if title else ""}{"".join(_row_html(row, extra, lines) for row in rows)}</tbody>' for title, rows in groups)
+    return f'<table class="mb mb-p mb-groups"><thead><tr><th></th>{top}</tr></thead>{bodies}</table>' if groups else ""
+
+
 def rows_html(heads, rows, lines, wide=False):
     """lines maps the symbols that are on the chart to their colors. A wide table is swiped on a phone, where the names stay."""
     if not rows:
         return ""
-    extra = ["mb-extra" if head.extra else "" for head in heads]
+    extra = _extras(heads)
     top = "".join(f'<th scope="col" class="{more}"><button class="mb-sort">{html.escape(head.title)}</button></th>' for head, more in zip(heads, extra))
-    body = ""
-    for row in rows:
-        line = lines.get(row.symbol)
-        about = f"<small>{html.escape(row.about)}</small>" if row.about else ""
-        cells = "".join(
-            f'<td class="{f"mb-{cell.way}{calm(row.symbol)}" if cell.way else "mb-plain"} {more}" data-value="{"" if cell.value is None else cell.value}">{f'<span class="mb-{cell.way or "plain"}{calm(row.symbol)}"{cell.mark}>{html.escape(cell.text)}</span>' if cell.mark else html.escape(cell.text)}</td>'
-            for cell, more in zip(row.cells, extra)
-        )
-        on = f' class="mb-on" style="--mb-line: {line}"' if line else ""
-        body += f'<tr{on}><th scope="row"><div class="mb-name">{icon_html(row.icon)}<div>{_button(row, html.escape(row.name), line)}{about}</div></div></th>{cells}</tr>'
+    body = "".join(_row_html(row, extra, lines) for row in rows)
     more = f'<button class="mb-more">Show All {len(rows)}</button>' if len(rows) > ROWS_ON_PHONE and not wide else ""
     table = f'<table class="mb mb-p{" mb-w" if wide else ""}"><thead><tr><th></th>{top}</tr></thead><tbody>{body}</tbody></table>'
     return (f'<div class="mb-swipe">{table}</div>' if wide else table) + more
@@ -263,24 +291,58 @@ export default function ({ data, parentElement, setTriggerValue }) {
         box.className = "mb-box";
         parentElement.appendChild(box);
     }
+    // On a narrow screen the chart opens right below the pressed row: that row gets an empty one after it, as high as the chart, which then lies over it
+    const opened = window.offherdOpened ??= {}; // the page can be drawn again with a new list
+    const narrow = matchMedia("(max-width: 900px)"), chartBox = () => data.under ? document.querySelector(data.chart)?.closest(".stColumn, [data-testid='stColumn']") : null;
+    function open() {
+        const chart = chartBox();
+        if (!chart) return;
+        box.querySelector(".mb-room")?.remove();
+        chart.classList.toggle("mb-laid", narrow.matches);
+        chart.classList.remove("mb-shown");
+        const row = narrow.matches && opened[data.chart] && box.querySelector(`[data-symbol="${CSS.escape(opened[data.chart])}"]`)?.closest("tr");
+        if (!row) return;
+        const room = document.createElement("tr"), cell = document.createElement("td");
+        room.className = "mb-room";
+        cell.colSpan = row.children.length;
+        room.append(cell);
+        row.after(room);
+        const place = () => {
+            if (!room.isConnected) return;
+            cell.style.height = `${chart.offsetHeight + 12}px`;
+            chart.style.top = `${room.getBoundingClientRect().top - chart.offsetParent.getBoundingClientRect().top + 4}px`;
+        };
+        chart.classList.add("mb-shown");
+        place();
+        box.sized?.disconnect();
+        box.sized = new ResizeObserver(place);
+        box.sized.observe(chart);
+        box.sized.observe(box);
+    }
+    if (data.under && !box.listens) {
+        box.listens = true;
+        narrow.addEventListener("change", () => box.isConnected && box.again());
+    }
+    box.again = open;
     // Rows without a number stay at the end either way
     function sort(column, down) {
-        const heads = [...box.querySelectorAll("thead th")], body = box.querySelector("tbody");
+        const heads = [...box.querySelectorAll("thead th")];
         if (!heads[column]) return;
         const value = (row) => row.children[column].dataset.value;
-        const rows = [...body.children].sort((a, b) => {
+        for (const body of box.querySelectorAll("tbody")) body.append(...[...body.children].filter((row) => !row.matches(".mb-group, .mb-room")).sort((a, b) => {
             const [x, y] = [value(a), value(b)];
             if (x === "" || y === "") return (x === "") - (y === "");
             return down ? y - x : x - y;
-        });
-        body.append(...rows);
+        }));
+        open();
         heads.forEach((head, n) => n === column ? head.setAttribute("aria-sort", down ? "descending" : "ascending") : head.removeAttribute("aria-sort"));
         box.dataset.sort = JSON.stringify([column, down]);
     }
     // An address can name one of the rows, such as #index=GSPC. A name that isn't here does nothing
     const asked = window.offherdAsked !== location.href && new URLSearchParams(location.hash.slice(1)).get("index");
     window.offherdAsked = location.href; // once, or the next pick would be undone
-    if (asked) setTimeout(() => [...box.querySelectorAll(".mb-pick:not([aria-pressed=true])")].find((row) => row.dataset.symbol.replace("^", "") === asked.replace("^", ""))?.click());
+    if (asked) setTimeout(() => [...box.querySelectorAll(data.under && narrow.matches ? ".mb-pick" : ".mb-pick:not([aria-pressed=true])")].find((row) => row.dataset.symbol.replace("^", "") === asked.replace("^", ""))?.click());
+    if (asked && data.under && narrow.matches) setTimeout(() => box.querySelector(".mb-room")?.previousElementSibling.scrollIntoView({ block: "center" }), 700); // its chart is out of sight otherwise
     if (box.dataset.stamp !== data.html) {
         const focused = document.activeElement?.dataset?.symbol;
         const had = box.contains(document.activeElement);
@@ -290,7 +352,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
         if (had && focused) box.querySelector(`[data-symbol="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
         // On a narrow screen the chart is far above the lists, so go there to show what the click did. The page is
         // still being redrawn at this moment, which would stop the movement, hence the short wait.
-        if (Date.now() - (window.offherdPicked ?? 0) < 5000 && !first) {
+        if (!data.under && Date.now() - (window.offherdPicked ?? 0) < 5000 && !first) {
             window.offherdPicked = 0;
             setTimeout(() => {
                 const chart = document.querySelector(data.chart), place = chart?.getBoundingClientRect();
@@ -299,6 +361,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
                 chart.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
             }, 500);
         }
+        setTimeout(open); // the chart's own place may still be on its way
     }
     box.onclick = (event) => {
         if (event.target.closest(".mb-more")) box.classList.add("mb-all");
@@ -306,6 +369,12 @@ export default function ({ data, parentElement, setTriggerValue }) {
         if (head) sort([...head.parentElement.children].indexOf(head), head.getAttribute("aria-sort") !== "descending");
         const row = event.target.closest(".mb-pick");
         if (!row) return;
+        if (data.under && narrow.matches) {
+            const had = opened[data.chart] === row.dataset.symbol;
+            opened[data.chart] = had ? "" : row.dataset.symbol;
+            open();
+            if (had || row.getAttribute("aria-pressed") === "true") return; // its chart is there already
+        }
         setTriggerValue("pick", row.dataset.symbol);
         window.offherdPicked = Date.now();
     };
@@ -313,7 +382,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
 """)
 
 
-def _draw(name, content, known, on_pick, chart):
+def _draw(name, content, known, on_pick, chart, under=False):
     name = f"mb_rows_{name}"
 
     def picked():
@@ -322,7 +391,7 @@ def _draw(name, content, known, on_pick, chart):
             on_pick(symbol)
 
     if content:
-        _picker(key=name, data={"html": content, "chart": chart}, on_pick_change=picked)
+        _picker(key=name, data={"html": content, "chart": chart, "under": under}, on_pick_change=picked)
 
 
 def draw_picker(name, key, colors, lines, on_pick, chart):
@@ -334,3 +403,8 @@ def draw_picker(name, key, colors, lines, on_pick, chart):
 def draw_rows(name, heads, rows, lines, on_pick, chart, wide=False):
     """Like draw_picker, for rows with a number under each of the heads. The page needs styles() once."""
     _draw(name, rows_html(heads, rows, lines, wide), {row.symbol for row in rows}, on_pick, chart)
+
+
+def draw_groups(name, heads, groups, lines, on_pick, chart):
+    """Like draw_rows, for several groups in one table, as in groups_html. On a narrow screen the chart opens below the pressed row."""
+    _draw(name, groups_html(heads, groups, lines), {row.symbol for _, rows in groups for row in rows}, on_pick, chart, under=True)

@@ -61,10 +61,9 @@ def draw(story, dark):
     _frame(_body(story, f"{story_chart.NOTE if story['marks'] else 'No day in these years stood out. Dividends aren\'t in these prices.'} Profit and news come from the company's reports to the SEC."))
 
 
-def draw_indexes(stories):
-    """The same for the stock indexes: the first with everything, the others small below it, each with its sentence and its largest day."""
-    first, *others = stories
-    _frame(_body(first, f"{story_chart.NOTE} {MARKET_NOTE}") + f'<div class="sty-others">{"".join(_body(one, "", True) for one in others)}</div>')
+def draw_index(story):
+    """The same for a stock index."""
+    _frame(_body(story, f"{story_chart.NOTE} {MARKET_NOTE}"))
 
 
 def draw_market(story, more="", strip=""):
@@ -98,7 +97,7 @@ def draw_style(c, dark):
 .st-key-company .sty h2 {{font-size: var(--story);}} /* smaller than the answer at the top of the page */
 .sty-chart {{position: relative; min-height: 700px;}}
 /* A stock's chart is followed by what it means and what happened, and then by its tools */
-.sty:not(.of-market) .sty-chart {{display: flex; flex-direction: column;}} .sty:not(.of-market) .sty-chart > :is(.sty-rows, .sty-drawn) {{order: 1;}} .sty:not(.of-market) .sty-chart > :is(.sty-play, .sty-ask, .sty-moves) {{order: 2;}}
+.sty:not(.of-market) .sty-chart {{display: flex; flex-direction: column;}} .sty:not(.of-market) .sty-chart > :is(.sty-rows, .sty-tools, .sty-drawn) {{order: 1;}} .sty:not(.of-market) .sty-chart > :is(.sty-play, .sty-ask, .sty-moves) {{order: 2;}}
 .sty-plot {{position: relative; margin-top: 12px; touch-action: pan-y;}}
 .sty-plot svg {{display: block; width: 100%; overflow: visible;}}
 .sty-plot text {{font-family: inherit; font-size: var(--small); font-weight: 500; fill: var(--muted);}}

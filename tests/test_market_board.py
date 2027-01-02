@@ -106,12 +106,11 @@ def test_every_long_list_has_a_view_and_prices_to_chart():
     import chart_symbols
     import market_sections as sections
 
-    shown = [group for section in sections.SECTIONS.values() for tab in section.tabs.values() for group in tab.groups]
-    assert sorted(shown) == sorted([*groups.MORE, *groups.INDIAN, "sectors", "styles", "us"])
+    shown = {group for section in sections.SECTIONS.values() for group in section.groups}
+    assert shown >= {*groups.MORE, *groups.INDIAN, *groups.MIXED} - {"fx_other"}  # the dollar and crypto stand in lists of their own
     for section in sections.SECTIONS.values():
-        for tab in section.tabs.values():
-            listed = [market.symbol for group in tab.groups for market in groups.markets(group)]
-            assert len(tab.compared) <= 4 and set(tab.compared) <= set(listed)
+        listed = [market.symbol for group in section.groups for market in groups.markets(group)]
+        assert len(section.compared) <= 4 and set(section.compared) <= set(listed)
     assert set(groups.MARKETS) <= set(chart_symbols.NAMES)
     for pair in sections.DRIVERS.values():
         assert {pair.first, pair.second} <= set(chart_symbols.NAMES)
@@ -129,7 +128,7 @@ def test_rows_can_be_sorted_and_picked():
 def test_best_and_weakest_skips_missing_markets():
     import market_sections as sections
 
-    assert sections.best_and_weakest({"A": .1, "B": -.2, "C": 0.0, "D": None}) == "Best in the past month: A, +10.0%. Weakest: B, -20.0%."
+    assert sections.best_and_weakest({"A": .1, "B": -.2, "C": 0.0, "D": None}) == "Best in a Month: A, +10.0%. Weakest: B, −20.0%."
     assert sections.best_and_weakest({"A": .1, "B": None}) == ""
 
 
@@ -189,9 +188,3 @@ def test_key_figures_of_an_index_run_up_to_its_newest_price():
     assert market_history.key_figures(bars.iloc[:0]) is None
     # A price from before the last bar is not added
     assert market_history.key_figures(bars, now, pd.Timestamp("2026-12-24"))["price"] == 100.0
-
-
-def test_a_wide_table_has_every_heading_and_can_be_swiped():
-    rows = [board.Row("^GSPC", "S&P 500", "", "", tuple(board.Cell("1", 1.0) for _ in explorer.KEY_HEADS))]
-    html = board.rows_html(explorer.KEY_HEADS, rows, {}, wide=True)
-    assert "mb-swipe" in html and all(head.title.replace("'", "&#x27;") in html for head in explorer.KEY_HEADS)

@@ -20,6 +20,7 @@ import market_groups
 import market_sections
 import market_today as market
 import markets_view
+import prices_view
 import price_bars
 
 TABLE = pd.DataFrame({
@@ -30,7 +31,7 @@ TABLE = pd.DataFrame({
 
 def test_every_market_has_prices_collected_and_a_place():
     assert set(view.NAMES) <= set(indian_markets.NAMES)
-    assert all(symbol in view.NAMES for tab in market_sections.SECTIONS["in"].tabs.values() for symbol in tab.compared)
+    assert all(symbol in view.NAMES for symbol in market_sections.SECTIONS["in"].compared)
     assert not set(market_groups.INDIAN) & {*market_groups.GROUPS, *market_groups.MORE}
 
 
@@ -64,10 +65,8 @@ def test_every_part_opens_without_words_of_the_usa(name, part):
     app.session_state["view"], app.session_state["part"] = name, part
     app.run()
     assert not app.exception
-    if name == markets_view.FIRST:
-        assert app.segmented_control(key="part").options[0] == "All Markets"  # the tab above it is already called Overview
     text = html.unescape(re.sub(r"<(style|script).*?</\1>|<[^>]+>", " ", " ".join(piece.proto.body for piece in app.get("html")), flags=re.S))
-    if name != markets_view.FIRST or part in (markets_view.FIRST, view.STOCKS):
+    if name != prices_view.VIEW or part in (next(iter(view.VIEWS[name].parts)), view.STOCKS):  # other markets are in dollars
         assert "$" not in text and "S&P 500" not in text and "SEC " not in text and ".NS" not in text and not re.search(r"\bnan\b", text)
 
 
@@ -75,13 +74,6 @@ def test_last_move():
     move = view.last_move(pd.Series([100.0, 110.0, 99.0, None]))
     assert move["price"] == 99 and move["points"] == -11 and move["change"] == pytest.approx(-0.1)
     assert view.last_move(pd.Series([100.0])) is None
-
-
-def test_headline():
-    day = pd.Timestamp("2026-12-24")
-    assert view.headline(TABLE, {"^NSEI": {"change": -0.01}}, day) == "The market went down on Thursday"
-    assert view.headline(TABLE, {"^NSEI": {"change": 0.0001}}, day) == "The market barely moved on Thursday"
-    assert view.headline(TABLE, {}, day) == "The market went up on Thursday"
 
 
 # ---------------------------------------------------------------- prices during the day
@@ -401,5 +393,5 @@ def test_a_chart_of_another_country_is_in_its_own_money(monkeypatch):
 
 def test_the_fast_site_brings_the_prices_of_every_market_that_india_shows():
     abroad = market_sections.symbols_abroad()
-    shown = {market.symbol for key in ("world", "bonds", "money") for tab in market_sections.SECTIONS[key].tabs.values() for group in tab.groups for market in market_groups.markets(group)}
+    shown = {market.symbol for key in ("in_main", "world", "bonds", "currencies", "raw") for group in market_sections.SECTIONS[key].groups for market in market_groups.markets(group)}
     assert {"CL=F", "SPY", "TLT", "GC=F"} <= abroad and shown - abroad <= set(indian_markets.NAMES)

@@ -334,7 +334,7 @@ def save_part(name, key, data):
         own = [] if key in (search_box.KEY, landing_view.SEARCH) else [f'<script type="application/json">{page_writer.as_json({**data, "options": page_writer.LISTS(data["options"])}).replace("</", "<\\/")}</script>']
         return [*own, f'<template shadowrootmode="open"><style>{parts["css"]}</style>{inside}</template>']
     if name == "offherd_market_rows":
-        return [f'<div class="mb-box" data-chart="{html.escape(data["chart"], quote=True)}">{data["html"]}</div>']
+        return [f'<div class="mb-box" data-chart="{html.escape(data["chart"], quote=True)}"{" data-under" if data.get("under") else ""}>{data["html"]}</div>']
     if name == "offherd_chart":
         return [f'<script type="application/json">{page_writer.as_json(chart_part(data)).replace("</", "<\\/")}</script>']
     if name == "offherd_pulse_rows":
