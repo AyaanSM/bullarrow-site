@@ -2547,3 +2547,17 @@ tr:focus-visible {
         grid-column: auto;
     }
 }
+@media (max-width: 899px) {
+    .cmp td svg {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    .cmp th .who > :is(img, .lg, .logo) {
+        display: none;
+    }
+    .cmp td:not(:first-child),
+    .cmp th:not(:first-child) {
+        padding-inline: 8px;
+    }
+}
