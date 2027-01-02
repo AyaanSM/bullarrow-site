@@ -1,5 +1,5 @@
-// Industry Sales as a tool: the industries, what is open and its proof side by side, and one below the other on phones. It stands at ?new=1 until it takes the place
-// of the older page in industries.js, which starts it and hands it what both share. Everything that is typed or chosen stays in the browser.
+// Industry Sales as a tool: the industries, what is open and its proof side by side, and one below the other on phones. industries.js starts it
+// and hands it what both share. Everything that is typed or chosen stays in the browser.
 const STYLES = "/* sales.css */"; // put in by company_signs_view.py
 const SEC = "https://www.sec.gov/Archives/edgar/data/", ALL = "All Companies", REST = "All Others";
 const MOST = 100, STEP = 40, NEAR = 10, SPAN = 8; // rows in a download, rows drawn at once, columns in Compare, quarters side by side
@@ -98,8 +98,7 @@ async function tool(sent, host, root, tools) {
 
     // ---------------------------------------------------------------- addresses
     const TABS = [["big", "Big Picture"], ["industries", "Industries"], ["mine", "My Stocks"], ["next", `${NEXT} So Far`, NEXT], ["reported", "Just Reported", "Reported"], ["profit", "Sales and Profit", "Profit"], ["compare", "Compare"], ["history", "History"]], PARTS = ["who", "every", "share", "profit"];
-    const isNew = new URLSearchParams(location.search).has("new");
-    const link = (wanted) => { const its = new URLSearchParams({ ...(isNew ? { new: 1 } : {}), ...Object.fromEntries(Object.entries(wanted).filter(([, value]) => value)) }).toString(); return its ? `?${its}` : location.pathname; };
+    const link = (wanted) => { const its = new URLSearchParams(Object.entries(wanted).filter(([, value]) => value)).toString(); return its ? `?${its}` : location.pathname; };
     function state() {
         const asked = new URLSearchParams(location.search), ticker = (asked.get("company") ?? "").toUpperCase(), company = by.has(ticker) ? ticker : "", view = asked.get("view"), industry = industryOf.has(asked.get("industry")) ? asked.get("industry") : company ? by.get(company).industry.name : "";
         return { tab: company || industry ? "industries" : TABS.some(([key]) => key === view) || view === "quarters" ? view : "big", industry, company, part: PARTS.includes(asked.get("part")) ? asked.get("part") : "who", with: (asked.get("with") ?? "").slice(0, 400) };
