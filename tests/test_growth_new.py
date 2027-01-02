@@ -32,6 +32,13 @@ def test_every_row_has_every_field(found):
     assert len(found["rows"]) > 500 and {len(row) for row in found["rows"]} == {len(names)}
 
 
+def test_expected_profit_is_marked(found):
+    """Where the sums start from what analysts expect, no profit of the last twelve months may be claimed."""
+    table, last = price.starts()[1], -1
+    marked = {row[0] for row in found["rows"] if row[last]}
+    assert marked == set(table.index[table["adjusted"] & (table["measure"] == "eps")]) and "company.adjusted" in growth_view.script()
+
+
 def test_groups_only_fall(found):
     for name, group in found["groups"].items():
         assert group["of"] == sorted(group["of"], reverse=True) and group["n"] >= 100 and group["firms"] >= 50, name
