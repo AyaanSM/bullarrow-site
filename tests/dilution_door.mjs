@@ -6,7 +6,7 @@ const line = (t, n, more = {}) => ({ t, n, i: "Medicines", v: 1e8, px: 2, p: 0.6
     sl: [["2026-12-20", "S-3", 5e7, "1/a.htm", 0, null]], bit: 0, pf: {}, si: [], r: "1/r.htm", cik: 1, sd: [["2026-12-01", "1/b.htm", 1e6, 2, 2e6, 0, null, 0, "sale", 0, null, null, 1e7]], pn: [0, 0], pm: null, wt: null, rs: null, mg: null, lk: 0, di: 0, dr: null, wi: null, un: 0, uq: 0, as: 0, db: 0, la: null, at: null, wy: null, ...more });
 const rated = [line("AAA", "Alpha Labs"), line(EXAMPLE, "Example Labs", { p: 0.7 }), line("BBB", "Beta Steel", { i: "Machinery", p: 0.02, m: null, u: -1e6, sl: [], sd: [] }), ...Array.from({ length: 300 }, (_, i) => line(`C${i}`, `Company ${i}`, { p: 0.2, ...(i < 2 && { m: -1, sl: [], sd: [], nd: 1 - i }) }))];
 const number = (ticker) => [...ticker].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 65536, 0) % 64;
-const files = { "about.json": { made: "2027-01-01", limits: [0.115, 0.356, 0.538] }, "list.json": rated, "year.json": [["Alpha Labs", 1, "2024-06-30", 0.9, 1.1, "Less", "Very High"]], [`${number("AAA")}.json`]: { AAA: { h: [], hs: [], x: [] } }, [`${number(EXAMPLE)}.json`]: { [EXAMPLE]: { h: [], hs: [], x: [] } } };
+const files = { "about.json": { made: "2027-01-01", limits: [0.115, 0.356, 0.538] }, "list.json": rated, "year.json": [["Alpha Labs", 1, "2024-06-30", 0.9, 1.1, "Less", "Very High"]], [`${number("AAA")}.json`]: { AAA: { h: [], hs: [], x: [] } }, [`${number(EXAMPLE)}.json`]: { [EXAMPLE]: { h: [], hs: [["2025-08-08", 5e6], ["2025-11-07", 6e6], ["2026-05-12", 8e6], ["2026-11-10", 1e7]], x: [] } } };
 const ASSETS = { fetch: async (url) => { const found = files[new URL(url).pathname.split("/").pop()]; return found ? Response.json(found) : new Response("", { status: 404 }); } };
 const visitor = { ASSETS, AUTH0_DOMAIN: "a.test", AUTH0_CLIENT_ID: "a", AUTH0_CLIENT_SECRET: "b".repeat(40) }, someone = { ASSETS }; // without the keys of sign-in everybody counts as signed in
 const site = "https://site.test";
@@ -42,8 +42,8 @@ check(page.rows.length === 63 && page.rows[0].fs === 5e7, "the last page");
 const [, high] = await ask(someone, { what: "list", g: 3 });
 check(high.total === 2 && high.counts.g.join() === "1,300,0,2" && high.counts.ind[1].Medicines === 2, "counts beside the filters");
 const [, { known: [lent, spent] }] = await ask(someone, { what: "start", names: ["C0", "C1"] });
-check(lent.open === true && !spent.open, "new debt since the report: nobody can say that its cash is gone");
-check(/isn't known/.test(lent.needs[0]) && /depleted/.test(spent.needs[0]), "cash that may be gone calls for attention, known or not");
+check(lent.open === true && spent.open === true, "reported cash alone gone: nobody can say that a company has none left");
+check(/isn't known/.test(lent.needs[0]) && /isn't known/.test(spent.needs[0]), "cash that may be gone calls for attention, known or not");
 const [, both] = await ask(someone, { what: "list", g: "32" });
 check(both.total === 2 && both.counts.g[3] === 2 && both.counts.g[1] === 300, "two levels at once");
 const [status, { companies: [one] }] = await ask(someone, { what: "companies", names: ["AAA", "__proto__", "ZZZ"] });
@@ -51,6 +51,11 @@ check(status === 200 && one.t === "AAA" && one.fs === 5e7 && one.better === 301 
 const [, sales] = await ask(someone, { what: "offerings", span: "365", kind: "sold", s: "d", n: 5 });
 check(sales.rows.length === 5 && sales.total === 300 && sales.sums.money === 300 * 2e6, "sales");
 check((await ask(someone, { what: "searches", searches: [{ g: 3 }] }))[1].found[0].join() === `AAA,${EXAMPLE}`, "a saved search");
+
+// Big Picture: counts by industry, and the example's year from about twelve months before its newest report
+const [, { picture }] = await ask(visitor, { what: "start", names: [] });
+check(JSON.stringify(picture.industries) === JSON.stringify([["Medicines", 2, 302, "AAA"]]), "industries with at least 30 companies, and no figures of a company");
+check(picture.year.length === 3 && picture.year[0][0] === "2025-11-07", "the example's last year");
 
 // a day has an end for an account
 const day = { calls: 0, opened(since, today, count, most) { this.calls += count; return this.calls > most ? -1 : most - this.calls; } };

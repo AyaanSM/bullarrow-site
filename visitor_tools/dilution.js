@@ -87,7 +87,7 @@ async function tool(D, host, root, tabs) {
         gr = (g) => (g == null ? "–" : g >= 3 ? sig(g, 2) + "×" : (g >= 1 ? "+" : "−") + (Math.abs(g - 1) < 0.0995 || g < 0.005 ? (Math.abs(g - 1) * 100).toFixed(1) : Math.round(Math.abs(g - 1) * 100)) + "%");
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
-        mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Est. depleted" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
+        mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Not known" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
     const TERMS = {
         z0: ["Losses", "How much cash its operations use and how large its loss is, against what it owns. Companies that lose money often pay for it with new shares."],
         z1: ["Cash", "For how long its cash lasts. Little cash means that it must find money soon."],
@@ -103,6 +103,7 @@ async function tool(D, host, root, tabs) {
         z8: ["Reverse Split", "Several old shares were merged into one, mostly to lift a low price. Nobody loses a part by it, but companies that do this often sell new shares soon after."],
         z9: ["Listing Notice", "The stock exchange warned the company that it breaks a rule, often because its price is under $1. In bad cases the share has to leave the exchange."],
         form: ["Form numbers", "S-3, S-1, 424B and 8-K are names of papers that US companies file with the SEC, the stock market's authority. S-3 and S-1 ask to sell shares, 424B has the terms of a sale, 8-K is news."],
+        dilution: ["Dilution", "A company sells or gives out new shares. Every older share is then a smaller part of it. The company usually gets money in return, so a smaller part is not a loss by itself."],
         chance: [
             "12-month risk",
             "Our estimate of how likely the company is to add at least 25% more shares within 12 months, splits taken out. It says nothing about the price. Worked out from " +
@@ -113,7 +114,7 @@ async function tool(D, host, root, tabs) {
         ],
         months: [
             "Cash runway",
-            "Counted from today: cash and securities of its newest report, less what it would have used since, divided by what operations and equipment used a month in the last four quarters. “Est. depleted” is our estimate that the reported cash would be gone at that pace. The company may still have cash: it has most likely raised money or cut costs since. Unused credit lines and new loans are not in it. Money from new shares after the report is in it where a filing names the sum. “+” means that more came, but we couldn't tell how much. “Makes cash” means that operations bring cash in.",
+            "Counted from today: cash and securities of its newest report, less what it would have used since, divided by what operations and equipment used a month in the last four quarters. “Not known” means that the reported cash alone would be gone by now at that pace. The company may have unused credit, securities, newer money or lower costs, so look at its filings. Unused credit and new loans are never in this figure. Money from new shares after the report is in it where a filing names the sum. “+” means that more came, but we couldn't tell how much. “Makes cash” means that operations bring cash in.",
         ],
         shares: [
             "Shares, 1 year",
@@ -182,7 +183,7 @@ async function tool(D, host, root, tabs) {
             `<span class="who">${logo(c)}<span><b title="${esc(c.n)}">${esc(c.n)}</b><small>${c.t}${c.mg ? ' <span class="new">Merged</span>' : c.si.length ? ' <span class="new">Newer</span>' : ""}</small>${(S.mine || S.more === "up" || S.more === "down") && S.v === "co" ? `<small class="re">${S.mine ? reason(c) : whyd(c).replace(/^mostly /, "") || "small changes"}</small>` : ""}</span></span>`,
         ch = (c) => `<span class="ch"><i class="l${c.l}"></i>${pct(c.p)}</span>${moved(c) ? `<small class="to">was ${pct(c.pr0)}</small>` : ""}`;
     const PLANS = { 30: "Sale Plan, 30 Days", 90: "Sale Plan, 90 Days", 365: "Sale Plan, 1 Year", o: "Plan Not Used Up", 0: "No Plan in 3 Years" },
-        CASH = { 0.01: "Est. Depleted", 3: "Under 3 Months Left", 6: "Under 6 Months Left", 12: "Under 12 Months Left", 24: "Under 24 Months Left", own: "Own Range", x: "Not Known, Sold Since", 99: "Makes Cash", g: "Makes Cash, Builds for More" },
+        CASH = { 3: "Under 3 Months Left", 6: "Under 6 Months Left", 12: "Under 12 Months Left", 24: "Under 24 Months Left", own: "Own Range", x: "Not Known", 99: "Makes Cash", g: "Makes Cash, Builds for More" },
         VAL = { a: "Under $50M", b: "$50M to $250M", c: "$250M to $1B", d: "Over $1B", e: "$50M to $1B", f: "Over $50M", own: "Own Range" },
         MORE = {
             up: "Risk Up 5+ Points in 3 Months",
@@ -226,7 +227,7 @@ async function tool(D, host, root, tabs) {
                 c.m == null
                     ? '<span class="mu">Makes cash</span>'
                     : open(c)
-                      ? '<span class="mu" title="Its reported cash would be gone, but it sold shares or borrowed since">Not known</span>'
+                      ? '<span class="mu" title="Its reported cash alone would be gone by now. It may have credit, securities or newer money: check its filings">Not known</span>'
                       : `<span class="${c.m < 6 ? "up" : ""}"${stale(c) ? ' title="It sold shares after this report, so it may have more"' : ""}>${mon(c.m)}${c.m <= 0 ? "" : "\u00a0mo"}${stale(c) ? "+" : ""}</span>${says(c) >= 6 && c.m < 6 && /20\d\d/.test(c.la[0]) ? `<small class="to">it says ${c.la[0].match(/20\d\d/)[0]}</small>` : ""}`,
             "months",
         ],
@@ -253,7 +254,7 @@ async function tool(D, host, root, tabs) {
     const rows = () => A.rows;
     const table = (cols, a) =>
         `<table class="rows"><thead>${S.v === "tab" ? `<tr class="gp">${GROUPS.map(([name, keys]) => [name, cols.filter((k) => keys.includes(k)).length]).filter((x) => x[1]).map(([name, n]) => `<th colspan="${n}"><span>${name}</span></th>`).join("")}</tr>` : ""}<tr>${cols.map((k) => `<th class="c-${k}"${S.s === k ? ` aria-sort="${S.d < 0 ? "descending" : "ascending"}"` : ""}><button data-sort="${k}">${COL[k][0]}</button></th>`).join("")}</tr></thead><tbody>${a
-            .map((c, i) => `<tr tabindex="${i ? -1 : 0}" data-t="${c.t}"${c.t === S.t ? ' class="me"' : ""}>${cols.map((k) => `<td class="c-${k}">${k === "n" && S.v === "tab" ? `<label class="tick"><input type="checkbox" data-tick="${c.t}"${S.cmp.includes(c.t) ? " checked" : ""} aria-label="Compare ${esc(c.n)}"></label>` : ""}${COL[k][2](c)}</td>`).join("")}</tr>`)
+            .map((c, i) => `<tr tabindex="${i ? -1 : 0}" data-t="${c.t}"${c.t === S.t && !(S.home && S.v === "co") ? ' class="me"' : ""}>${cols.map((k) => `<td class="c-${k}">${k === "n" && S.v === "tab" ? `<label class="tick"><input type="checkbox" data-tick="${c.t}"${S.cmp.includes(c.t) ? " checked" : ""} aria-label="Compare ${esc(c.n)}"></label>` : ""}${COL[k][2](c)}</td>`).join("")}</tr>`)
             .join("")}</tbody></table>${a.length ? "" : `<p class="empty">${S.q && !S.mine && !S.ind && !S.cash && S.plan === "" && !S.val && !S.more ? `We don't rate “${esc(S.q)}”. It may have several kinds of shares, be a bank, insurer, fund or real estate company, or file reports whose data lack what the rating needs.` : "No company fits. Take a filter away."}</p>`}`;
     // the server says how many companies are left with each choice of a filter, with all other filters as they are
     const opt = (k, name, o) => {
@@ -361,7 +362,7 @@ async function tool(D, host, root, tabs) {
             p = f && root.activeElement.selectionStart,
             a = rows();
         el.innerHTML =
-            (watched().length ? `<div class="ophone">${owned()}<h3 class="oall">All Companies</h3></div>` : "") +
+            `<div class="ophone">${opening()}<h3 class="oall">All Companies</h3></div>` +
             filters() +
             '<p class="what"><b>12M Risk</b>: our estimated chance that a company adds 25% or more new shares within 12 months. Not the chance of a falling price.</p>' +
             count(a) +
@@ -385,8 +386,61 @@ async function tool(D, host, root, tabs) {
             most = S.allown ? 99 : 5;
         return `<div class="own0"><h2>${hot.length ? `${hot.length === all.length && hot.length > 1 ? `All ${all.length} of` : `${hot.length} of`} your ${all.length === 1 ? "one company" : hot.length === all.length ? "companies" : `${all.length} companies`} ${hot.length === 1 ? "needs" : "need"} attention` : all.length === 1 ? "Your company needs no attention today" : `None of your ${all.length} companies needs attention today`}</h2><p class="nt">From ${mine.length ? "your list" : "My Stocks"}, filings up to ${when(NEWEST)}.${gone.length ? ` Not rated here: ${gone.slice(0, 8).map(esc).join(", ")}${gone.length > 8 ? ` and ${gone.length - 8} more` : ""}.` : ""}</p>${hot.slice(0, most).map(row).join("")}${hot.length > most ? `<button class="lk" data-allown>Show All ${hot.length}</button>` : ""}${
             rest.length ? `<details class="ors"${hot.length ? "" : " open"}><summary>${hot.length ? `The Other ${rest.length}` : "Your Companies"}</summary>${rest.map(row).join("")}</details>` : ""
-        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months.</p></div>`;
+        }<p class="nt">A company needs attention when it sold or filed to sell new shares in the last 45 days, has cash for less than 6 months, can still sell shares worth more than half of its market value, merged its shares, moved to a higher risk in three months, filed a notice about its stock exchange listing within a year, or doubts in its own report that it can go on. Percent: our estimated chance of 25% or more new shares within 12 months. <button class="lk" data-picture>Big Picture</button>: what dilution is, and where it is likeliest.</p></div>`;
     };
+    // ---- Big Picture: what people without stocks of their own start with. All of it comes from the newest figures
+    const painting = () => {
+        const P = START.picture || { industries: [], year: [] },
+            c = by[START.example],
+            Y = P.year,
+            n0 = Y[0]?.[1],
+            n1 = Y.at(-1)?.[1],
+            g = n1 / n0,
+            part = (n) => (n0 / n).toFixed(2) + "%", // of an owner who had 1.00%
+            tall = Math.max(...Y.map((y) => y[1])),
+            name = c && esc(c.n.split(" ")[0]),
+            some = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
+            [most] = P.industries,
+            one = most && most[2] / most[1],
+            near = Math.round(one),
+            share = ([, a, b]) => Math.round((100 * a) / b),
+            tiles = S.allind ? P.industries : P.industries.slice(0, 11),
+            dots = (n) => `<div class="bpd" aria-hidden="true">${Array.from({ length: 100 }, (_, i) => `<i${i < n ? ' class="y"' : ""}></i>`).join("")}</div>`,
+            right = (l) => Math.round(D.record.levels[l].share * 100),
+            lost = Math.round((D.test.levels[3].gone + D.test.levels[3].unclear) * 100);
+        const year =
+            c && Y.length > 1 && g >= 1.1
+                ? `<div class="bph"><div><div class="bpn">${logo(c)}<h2>${name} has ${g >= 1.95 ? `${g >= 10 ? Math.round(g) : g.toFixed(1).replace(".0", "")} times as many shares as` : `${Math.round(100 * (g - 1))}% more shares than`} a year ago.</h2></div>
+<div class="bpx"><b class="u">${part(n0)}</b><i>→</i><b class="w" data-part>${part(n1)}</b></div><p class="bpl">An owner's part shrank without selling a share. That is ${Q("dilution", "dilution")}.</p>
+<div class="bpq">${P.raised > 0 ? `<span class="u">+${usd(P.raised)} raised</span>` : ""}${c.m == null ? "<span>Makes cash</span>" : open(c) || c.m <= 0 ? "" : `<span>Cash for ${c.m < 0.95 ? "under a month" : `${Math.round(c.m)} month${Math.round(c.m) === 1 ? "" : "s"}`}</span>`}<span${c.l > 1 ? ' class="w"' : ""}>${pct(c.p)} chance of 25% more shares in a year</span></div>
+<div class="bpb"><button class="bt ink" data-go="${c.t}">Open ${name}, Free</button><button class="bt bps" data-find>Find a Company</button></div></div>
+<div><div class="bpk"><span><i class="u"></i>Old shares</span><span><i class="w"></i>New shares</span><button class="bt" data-play>▶ Play the Year</button></div>
+<div class="bpy" role="img" aria-label="${name}: ${Y.map(([d, n]) => `${big(n)} shares on ${dt(d, 1)}, ${part(n)} left`).join("; ")}" style="--n:${Y.length}">${Y.map(([d, n], i) => `<div><b>${big(Number(n.toPrecision(2 + (String(Math.round(n)).length % 3 === 0))))}</b><u class="w" style="height:${(200 * Math.max(0, n - n0)) / tall}px"></u><u class="u" style="height:${(200 * Math.min(n, n0)) / tall}px"></u><em${i === Y.length - 1 ? ' class="w"' : ""}>${part(n)}</em><small>${new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}</small></div>`).join("")}</div></div></div>`
+                : "";
+        return `<div class="own0 bp">${watched().length ? '<button class="lk toown bpo" data-home>← Your Companies</button>' : ""}${year}
+<div class="bpw">${most?.[1] ? `<section><h3>${esc(most[0])}: ${Math.abs(one - near) > 0.15 ? "about " : ""}one in ${some[near] || near} companies is rated Very High.</h3><p class="nt">Share of companies with a ${Math.round(D.limits[2] * 100)}% or higher chance of 25% more shares in a year. Press one to see them.</p>
+<div class="bpt">${tiles.map((x) => `<button data-sector="${esc(x[0])}" style="--p:${Math.min(36, Math.round(share(x) * 1.4))}%"${x[1] ? "" : " disabled"}><span>${esc(x[0])}</span><b>${share(x)}%</b>${x[3] ? logo({ t: x[3] }) : ""}</button>`).join("")}${P.industries.length > 12 ? `<button data-allind class="a"><span>${S.allind ? "Show Fewer" : `All ${P.industries.length} Industries`}</span><b>${S.allind ? "↑" : "→"}</b></button>` : ""}</div></section>` : ""}
+<section><h3>Did it happen? ${right(3)} of 100 times.</h3><p class="nt">How often 25% or more new shares followed within a year of a rating.</p>${[3, 0].map((l) => `<div class="bpe"><div><b>${right(l)}</b><small>${NAMES[l]}</small></div>${dots(right(l))}</div>`).join("")}<p class="nt">Ratings from 2017 to 2025, worked out in 2026 and not published at the time. ${lost} of 100 Very High ratings have no result and aren't counted. <button class="lk" data-torec>See Every Hit and Miss</button></p></section></div>
+<p class="nt bpf">Filings to ${dt(NEWEST, 1)}. New after each day of filings. Read by our program, so open a company's filing before you rely on a figure.${watched().length ? "" : ` <a class="lk" href="${SITE}/watchlist">Add Your Stocks</a>, and they come first here.`}</p></div>`;
+    };
+    // the year again, one report after the other
+    const play = (b) => {
+        const box = b.closest(".bph"),
+            bars = [...box.querySelectorAll(".bpy > div")],
+            out = box.querySelector("[data-part]"),
+            end = out.textContent,
+            mark = (box.dataset.run = String(Math.random()));
+        bars.forEach((x, i) => x.classList.toggle("off", i > 0));
+        out.textContent = bars[0].querySelector("em").textContent;
+        bars.slice(1).forEach((x, i) =>
+            setTimeout(() => {
+                if (box.dataset.run !== mark) return;
+                x.classList.remove("off");
+                out.textContent = i === bars.length - 2 ? end : x.querySelector("em").textContent;
+            }, 700 * (i + 1)),
+        );
+    };
+    const opening = () => (watched().length && S.home !== 2 ? owned() : painting());
     // Blocks that can be closed. What a reader opens stays open at the next company
     const FOLDS = "offherd:dilution-open";
     let unfolded = {};
@@ -445,7 +499,7 @@ async function tool(D, host, root, tabs) {
             c.u > 0
                 ? `Operations used ${usd(c.u)}${c.pr < 0 ? `, loss ${usd(-c.pr)}` : `, profit ${usd(c.pr)}`}`
                 : `${c.pr < 0 ? `Loss ${usd(-c.pr)}, ${-c.pr > 3 * Math.abs(c.u) ? "mostly without paying cash, as " : "though "}operations` : "Operations"} brought in ${usd(-c.u)}`,
-            `${usd(c.cn)}${c.wi && c.wi[0] ? " with what came since" : ""}${c.mt == null ? "" : `, ${open(c) ? "how long it lasts isn't known" : c.m <= 0 ? "estimated depleted at its pace" : (c.m < 0.95 ? "less than a month left today" : `${mon(c.m)} months left today`)}`}`,
+            `${usd(c.cn)}${c.wi && c.wi[0] ? " with what came since" : ""}${c.mt == null ? "" : `, ${open(c) ? "how long it lasts isn't known" : (c.m < 0.95 ? "less than a month left today" : `${mon(c.m)} months left today`)}`}`,
             ((e) => (e >= 0 ? `Owns ${usd(e)} more than it owes` : `Owes ${usd(-e)} more than it owns`))(c.e + (c.wi ? c.wi[0] : 0)),
             `${usd(c.a + (c.wi ? c.wi[0] : 0))} of assets`,
             c.g == null ? "Counts can't be compared" : `${gr(c.g)} in a year${c.gb ? `, ${gr(c.gb)} the year before` : ""}`,
@@ -597,10 +651,8 @@ async function tool(D, host, root, tabs) {
             a =
                 c.u > 0
                     ? open(c)
-                        ? `It uses ${usd(useOf(c))} a year, and by our estimate the cash of its report alone would be gone by now. It sold shares or borrowed since, so how long its cash lasts isn't known`
-                        : c.m <= 0
-                          ? `It uses ${usd(useOf(c))} a year, and by our estimate its reported cash is depleted`
-                          : `It uses ${usd(useOf(c))} a year and has cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}`
+                        ? `It uses ${usd(useOf(c))} a year, and by our estimate the cash of its report alone would be gone by now. It may have unused credit, securities or newer money, so how long its cash lasts isn't known`
+                        : `It uses ${usd(useOf(c))} a year and has cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}`
                     : c.gap ? `Its operations bring in ${usd(-c.u)} a year, but it spends ${usd(c.k)} on equipment. The other ${usd(c.gap)} must come from its cash, loans or new shares` : "Its operations bring in cash";
         const b = n ? `It sold shares or notes ${c.uq > 1e6 || c.un ? "at least " : ""}${n === 1 ? "once" : n === 2 ? "twice" : n + " times"} in a year${c.rd ? ` for ${usd(c.rd)}` : ""}${more(c) ? `. Its cash flow statement and later filings together show ${usd(c.ra)}` : ""}` : c.ra > 0.05 * (c.v || 1e99) && !c.rx ? `It raised ${usd(c.ra)} in a year` : "",
             d = c.u > 0 && c.l < 2 && c.m != null && c.m < 6 && !open(c) ? `Its chance is still only ${pct(c.p)}, as companies with ${usd(c.a)} of assets mostly found money without 25% more shares: by loans, sales of parts or smaller sales of shares` : "",
@@ -611,7 +663,7 @@ async function tool(D, host, root, tabs) {
     function shut(c) {
         const inl = mine.includes(c.t);
         $(".mid").innerHTML = `<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button></div></div>
-<div class="ver"><span class="big ${c.mg ? "old" : `c${c.l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[c.l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">It is not the chance that the price falls. ${c.m == null ? "Its operations bring in cash." : open(c) ? "It sold shares since its newest report." : c.m <= 0 ? "By our estimate its reported cash is depleted." : `Its reported cash lasts about ${c.m < 0.95 ? "a month or less" : `${mon(c.m)} months`}.`}</span></span></div>
+<div class="ver"><span class="big ${c.mg ? "old" : `c${c.l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[c.l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">It is not the chance that the price falls. ${c.m == null ? "Its operations bring in cash." : open(c) ? "How long its cash lasts isn't known." : `Its reported cash lasts about ${c.m < 0.95 ? "a month or less" : `${mon(c.m)} months`}.`}</span></span></div>
 ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants and notes, cash, what pushes the chance up or down, and every filing behind it.")}
 <p class="nt">Want to look first? <button class="lk" data-go="${START.example}">Open ${esc(by[START.example].n)}</button>, our example with everything in it.</p>`;
         $(".rt").innerHTML = "";
@@ -676,7 +728,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
 <h1>${esc(c.n)} <small>${c.t} · ${esc(c.i)}</small></h1>
 <div class="ver"><span class="big c${c.l}">${pct(c.p)}<small>${NAMES[c.l]}</small></span><span class="tx"><b>Estimated chance of 25% or more new shares within 12 months</b><span class="own1">All companies on average: ${pct(D.usual)}. It is not the chance that the price falls.</span></span></div>${sum(c)}
 <div class="rtwo"><section><h3>Cash</h3>${c.u > 0 && c.m != null ? bridge(c, now) : `<p class="nt">Its operations bring in cash. It had ${usd(c.c)} on ${when(c.end)}.</p>`}${words ? `<p class="nt" style="color:var(--ink)">${words}</p>` : ""}</section>
-<section><h3>At a Glance</h3><dl class="own">${line("Cash runway", c.m == null ? "Makes cash" : open(c) ? "Not known" : c.m <= 0 ? "Est. depleted" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`)}${line("Cash burn in a year", c.u > 0 ? usd(useOf(c)) : "None")}${line("Shares, 1 year", gr(c.g))}${line("Shares, 2 years", gr(c.g2))}${line("Raised in a year", c.ra ? usd(c.ra) : "–")}${line("Filed to sell in a year", c.fs ? usd(c.fs) : c.pl ? "Not named" : "None")}${c.os ? line("Can still sell on its plans", `${usd(c.os)}${c.v ? `, ${pct(c.os / c.v)} of its value` : ""}`) : ""}${atm > 0 ? line("Sold at the market, 1 year", usd(atm)) : ""}${useOf(c) && c.m != null ? line("Money needed, 6 months", need(6)) + line("Money needed, 12 months", need(12)) : ""}${last ? line("Newest filing on shares", when(last)) : ""}${line("Potential shares", c.ad ? `+${c.ad >= 10 ? "10×" : pct(c.ad)}` : "None named")}</dl></section></div>
+<section><h3>At a Glance</h3><dl class="own">${line("Cash runway", c.m == null ? "Makes cash" : open(c) ? "Not known" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`)}${line("Cash burn in a year", c.u > 0 ? usd(useOf(c)) : "None")}${line("Shares, 1 year", gr(c.g))}${line("Shares, 2 years", gr(c.g2))}${line("Raised in a year", c.ra ? usd(c.ra) : "–")}${line("Filed to sell in a year", c.fs ? usd(c.fs) : c.pl ? "Not named" : "None")}${c.os ? line("Can still sell on its plans", `${usd(c.os)}${c.v ? `, ${pct(c.os / c.v)} of its value` : ""}`) : ""}${atm > 0 ? line("Sold at the market, 1 year", usd(atm)) : ""}${useOf(c) && c.m != null ? line("Money needed, 6 months", need(6)) + line("Money needed, 12 months", need(12)) : ""}${last ? line("Newest filing on shares", when(last)) : ""}${line("Potential shares", c.ad ? `+${c.ad >= 10 ? "10×" : pct(c.ad)}` : "None named")}</dl></section></div>
 <section><h3>What Each Sale Changed</h3>${changed(c)}${quiet(c)}</section>${page(1)}</article>
 <article><section><h3>What Can Still Turn Into Shares</h3>${
                 all.length || rest.length
@@ -698,7 +750,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         app.classList.toggle("home", !!S.home);
         if (S.home) {
             app.classList.remove("shut");
-            $(".mid").innerHTML = owned();
+            $(".mid").innerHTML = opening();
             $(".rt").innerHTML = "";
             return;
         }
@@ -771,7 +823,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         ];
         const tile = ([n, v, s, h]) => `<div><small>${n}</small>${h ? `<a target="_blank" rel="noopener" href="${h}" title="${h === src(c) ? `Open its newest report, for the period to ${dt(c.end, 1)}` : "Open the SEC filing"}"><b>${v}</b></a>` : `<b>${v}</b>`}<small>${s}</small></div>`;
         $(".mid").innerHTML =
-            `${watched().length ? '<button class="lk toown" data-home>← Your Companies</button>' : ""}<div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
+            `<button class="lk toown" data-home>← ${watched().length ? "Your Companies" : "Big Picture"}</button><div class="hd">${logo(c)}<div><h2><a href="${SITE}/stock/${encodeURIComponent(c.t)}" title="Its stock page">${esc(c.n)}</a></h2><p>${c.t} · ${esc(c.i)} · ${usd(c.v)}${c.px ? ` · $${c.px.toLocaleString("en-US", { minimumFractionDigits: 2 })} on ${when(D.priced)}` : " · price unclear after its merger of shares"}</p></div><div class="ac"><button class="bt" data-star aria-pressed="${inl}">${inl ? "★ Listed" : "☆ Add"}</button><button class="bt" data-cmp aria-pressed="${S.cmp.includes(c.t)}">${S.cmp.includes(c.t) ? "✓ Compare" : "+ Compare"}</button><button class="bt" data-one title="With a free account, 5 a month" aria-label="Download ${c.t}">↓ Excel</button><button class="bt" data-report title="Two pages to print or save as a PDF">Report</button></div></div>
  <div class="ver"><span class="big ${c.mg ? "old" : `c${l}`}">${pct(c.p)}<small>${c.mg ? "Before Its Merger" : NAMES[l]}</small></span><span class="tx"><b>${Q("chance", "Estimated chance of 25%+ more shares within 12 months")}</b><span class="own1">${c.l ? "After 25% more shares an owner's part is 80% of what it was. That is not the same as losing money." : "New shares rarely come in large numbers at companies like this."}</span></span></div>
  ${c.mg ? `<div class="warn mg"><b>It finished a merger on ${when(c.mg[0])}</b><span>Someone else controls the company now. Its figures and the ${pct(c.p)} on this page are those of the company before the merger, until its next quarterly report. <a target="_blank" rel="noopener" href="${link(c, c.mg[1])}">Read It ↗</a></span></div>` : ""}${sum(c)}${c.nt ? `<p class="sum">${esc(c.nt)}</p>` : ""}${
      NEW(c).length || c.sp.length || c.uq > 1e6
@@ -879,7 +931,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             lines = came && Math.abs(named.reduce((a, x) => a + x[4], 0) / came - 1) < 0.01 ? named.map((x) => [`Sale of ${when(x[0])}${x[5] ? ", net" : ", before costs"}`, x[4], link(c, x[1])]) : came ? [["Came in since, as filings say", came, null]] : [],
             used = (useOf(c) * days(c.end, MADE)) / 365,
             row = (name, sum, to, cls = "") => `<tr${cls}><td>${to ? `<a target="_blank" rel="noopener" href="${to}">${name}</a>` : name}</td><td>${sum}</td></tr>`;
-        return `<table class="sal brg"><tbody>${row(`Reported cash, ${when(c.end)}`, usd(c.c), src(c))}${lines.map(([n, v, to]) => row(n, (v < 0 ? "−" : "+") + usd(Math.abs(v)), to)).join("")}${row(`Used since, our estimate for ${Math.round(days(c.end, MADE))} days`, "−" + usd(used))}${row("<b>Left today, our estimate</b>", `<b${c.m <= 0 && !open(c) ? ' class="up"' : ""}>${open(c) ? "Not known" : c.m <= 0 ? "Est. depleted" : usd(now)}</b>`, null, ' class="sumr"')}</tbody></table>${c.uq > 1e6 ? `<p class="nt">Not counted: maybe ${usd(c.uq)} more from filings that don't say clearly what came in.</p>` : stale(c) ? '<p class="nt">It sold shares after this report without naming a clear sum, so there may be more.</p>' : c.m <= 0 ? '<p class="nt">It has most likely raised money or cut costs since its report.</p>' : ""}${borrowed(c)}`;
+        return `<table class="sal brg"><tbody>${row(`Reported cash, ${when(c.end)}`, usd(c.c), src(c))}${lines.map(([n, v, to]) => row(n, (v < 0 ? "−" : "+") + usd(Math.abs(v)), to)).join("")}${row(`Used since, our estimate for ${Math.round(days(c.end, MADE))} days`, "−" + usd(used))}${row("<b>Left today, our estimate</b>", `<b${c.m <= 0 && !open(c) ? ' class="up"' : ""}>${open(c) ? "Not known" : usd(now)}</b>`, null, ' class="sumr"')}</tbody></table>${c.uq > 1e6 ? `<p class="nt">Not counted: maybe ${usd(c.uq)} more from filings that don't say clearly what came in.</p>` : stale(c) ? '<p class="nt">It sold shares after this report without naming a clear sum, so there may be more.</p>' : c.m <= 0 ? '<p class="nt">Its reported cash alone would be gone by now. It may have unused credit, securities, newer money or lower costs: check its filings.</p>' : ""}${borrowed(c)}`;
     };
     // Each warrant and each note that can turn into shares, then what the report only has as one sum
     const KIND = { warrants: "Warrants", notes: "Notes that can turn into shares", preferred: "Preferred stock that can turn into shares", options: "Stock options of staff", awards: "Stock awards of staff", other: "Other", convertible: "Notes or preferred stock", unnamed: "Kind not named in its data", diluted: "Already in its diluted share count" };
@@ -924,7 +976,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         return a.length
             ? `<section><h3>New Shares Without Cash <small>for companies it bought and other deals</small></h3>${a
                   .slice(0, 4)
-                  .map((x) => `<div class="fl"><span>${when(x[0])}</span><span>${esc(c.d[x[3]] || "Gave shares as part of a deal")}</span><a target="_blank" rel="noopener" href="${link(c, x[3])}">Open ↗</a></div>`)
+                  .map((x) => `<div class="fl"><span>${when(x[0])}</span><span>${esc(c.d[x[3]] || "Private share deal")}</span><a target="_blank" rel="noopener" href="${link(c, x[3])}">Open ↗</a></div>`)
                   .join("")}<p class="nt">They make each old share a smaller part, as a sale does, but the company got something else than money.</p></section>`
             : "";
     };
@@ -977,7 +1029,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         const mx = Math.max(W.raise * 2.5, (c.v || 0) * 0.3, 1e6);
         W.mx = mx;
         $(".rt").innerHTML =
-            `<section><h3>Cash Runway <small>at the pace of the last year</small></h3>${c.m == null ? `<p class="nt" style="font-size:13px">${c.gap ? `Its operations bring in cash, but its equipment costs <b>${usd(c.gap)}</b> a year more than that. Without loans or new shares its cash would pay for that for <b>${c.cn / c.gap < 0.08 ? "under a month" : `about ${mon((c.cn / c.gap) * 12)} months`}</b>.` : "Its operations bring in cash, so there is no end date."} Cash: <b>${usd(c.c)}</b> on ${when(c.end)}.</p>` : `<div class="run"><div class="t"></div><div class="f" style="width:${pos(c.m0)}%"></div>${mt > c.m0 ? `<div class="f nw2" style="left:${pos(c.m0)}%;width:${pos(mt) - pos(c.m0)}%"></div>` : ""}<u style="left:${pos(today)}%"></u><span style="left:${Math.min(pos(today), 85)}%;top:-6px;margin-left:-3px;color:var(--red);font-weight:600">Today</span><span style="left:0;top:27px">${c.mt > 100 ? "Cash for over eight years" : `<b>${open(c) ? "Not known. Its reported cash alone: to" : c.m <= 0 ? "Estimated depleted since" : "Lasts to about"} ${my(runDate(c))}</b>${c.m <= 0 ? "" : ", if nothing new comes in"}`}</span></div>${bridge(c, now)}`}${c.lk > 0.05 * c.c && c.lk > 1e6 ? `<p class="nt">Not counted: <b>${usd(c.lk)}</b> of restricted cash, pledged or set aside for something.</p>` : ""}${c.la || c.db || c.at || (c.v && c.v < 75e6 && c.f[3]) ? `<dl class="own">${c.la ? `<div><dt>${Q("own", "The company says")}</dt><dd>${c.la[0].startsWith("not ") ? "Not enough " : enough(c)}<b>${esc(c.la[0].replace(/^not /, ""))}</b> <a target="_blank" rel="noopener" title="${esc(c.ql)}" href="${src(c)}">↗</a></dd></div>` : ""}${says(c) > 4 ? `<p class="nt">That is about ${Math.round(says(c))} months longer than our count. The company may count savings, loans or money from later sales that we can't see.</p>` : says(c) < -9 && /20\d\d/.test(c.la[0]) ? `<p class="nt">Our count is about ${Math.round(-says(c))} months longer. The company may plan to spend more.</p>` : ""}${c.db ? `<div><dt>${Q("doubt", "Going on for a year")}</dt><dd>${c.old ? `It had substantial doubt, before ${usd(c.wi[0])} came` : '<span class="up">It has substantial doubt</span>'} <a target="_blank" rel="noopener" href="${src(c)}">↗</a></dd></div>` : ""}${c.at ? `<div><dt>${Q("room", "Left of its ATM plan")}</dt><dd><b>${usd(c.at[0])}</b>${c.v ? `, ${pct(c.at[0] / c.v)} of its value` : ""}, on ${when(c.end)} <a target="_blank" rel="noopener" title="${esc(c.qa)}" href="${src(c)}">↗</a></dd></div>` : ""}${c.v && c.v < 75e6 && c.f[3] ? `<div><dt>${Q("third", "Limit on plan sales")}</dt><dd>At most about <b>${usd(c.v / 3)}</b> in a year</dd></div>` : ""}</dl>` : ""}</section>
+            `<section><h3>Cash Runway <small>at the pace of the last year</small></h3>${c.m == null ? `<p class="nt" style="font-size:13px">${c.gap ? `Its operations bring in cash, but its equipment costs <b>${usd(c.gap)}</b> a year more than that. Without loans or new shares its cash would pay for that for <b>${c.cn / c.gap < 0.08 ? "under a month" : `about ${mon((c.cn / c.gap) * 12)} months`}</b>.` : "Its operations bring in cash, so there is no end date."} Cash: <b>${usd(c.c)}</b> on ${when(c.end)}.</p>` : `<div class="run"><div class="t"></div><div class="f" style="width:${pos(c.m0)}%"></div>${mt > c.m0 ? `<div class="f nw2" style="left:${pos(c.m0)}%;width:${pos(mt) - pos(c.m0)}%"></div>` : ""}<u style="left:${pos(today)}%"></u><span style="left:${Math.min(pos(today), 85)}%;top:-6px;margin-left:-3px;color:var(--red);font-weight:600">Today</span><span style="left:0;top:27px">${c.mt > 100 ? "Cash for over eight years" : `<b>${open(c) ? "Not known. Its reported cash alone: to" : "Lasts to about"} ${my(runDate(c))}</b>${c.m <= 0 ? "" : ", if nothing new comes in"}`}</span></div>${bridge(c, now)}`}${c.lk > 0.05 * c.c && c.lk > 1e6 ? `<p class="nt">Not counted: <b>${usd(c.lk)}</b> of restricted cash, pledged or set aside for something.</p>` : ""}${c.la || c.db || c.at || (c.v && c.v < 75e6 && c.f[3]) ? `<dl class="own">${c.la ? `<div><dt>${Q("own", "The company says")}</dt><dd>${c.la[0].startsWith("not ") ? "Not enough " : enough(c)}<b>${esc(c.la[0].replace(/^not /, ""))}</b> <a target="_blank" rel="noopener" title="${esc(c.ql)}" href="${src(c)}">↗</a></dd></div>` : ""}${says(c) > 4 ? `<p class="nt">That is about ${Math.round(says(c))} months longer than our count. The company may count savings, loans or money from later sales that we can't see.</p>` : says(c) < -9 && /20\d\d/.test(c.la[0]) ? `<p class="nt">Our count is about ${Math.round(-says(c))} months longer. The company may plan to spend more.</p>` : ""}${c.db ? `<div><dt>${Q("doubt", "Going on for a year")}</dt><dd>${c.old ? `It had substantial doubt, before ${usd(c.wi[0])} came` : '<span class="up">It has substantial doubt</span>'} <a target="_blank" rel="noopener" href="${src(c)}">↗</a></dd></div>` : ""}${c.at ? `<div><dt>${Q("room", "Left of its ATM plan")}</dt><dd><b>${usd(c.at[0])}</b>${c.v ? `, ${pct(c.at[0] / c.v)} of its value` : ""}, on ${when(c.end)} <a target="_blank" rel="noopener" title="${esc(c.qa)}" href="${src(c)}">↗</a></dd></div>` : ""}${c.v && c.v < 75e6 && c.f[3] ? `<div><dt>${Q("third", "Limit on plan sales")}</dt><dd>At most about <b>${usd(c.v / 3)}</b> in a year</dd></div>` : ""}</dl>` : ""}</section>
  ${rights(c)}${sales(c)}${market(c)}${given(c)}<section class="wi"><h3>What If It Sells Shares? <small>your assumptions</small><button class="lk" data-again style="margin-left:auto">Reset</button></h3><label><span>It raises before costs, in $ million${use ? '<small class="mu" style="display:block">starts at one year of cash use</small>' : ""}</span><input class="sel" type="number" id="o1" min="0" step="any" aria-label="It raises, in million dollars" value="${Number((W.raise / 1e6).toPrecision(2))}"><input type="range" id="r1" aria-label="It raises" min="0" max="1000" value="${Math.round((W.raise / mx) * 1000)}"></label><label>Price below today's $${c.px?.toFixed(2) ?? "–"}<span class="num"><input class="sel" type="number" id="o2" min="0" max="90" step="1" value="10" aria-label="Percent below today's price">%</span><input type="range" id="r2" min="0" max="50" value="10"></label><label>Costs of the sale<span class="num"><input class="sel" type="number" id="o5" min="0" max="30" step="any" value="${W.cost}" aria-label="Costs in percent">%</span><input type="range" id="r5" min="0" max="15" value="${W.cost}"></label><label><span>${Q("warr", "Warrants")} with each new share</span><span class="num"><input class="sel" type="number" id="o4" min="0" max="10" step="any" value="${W.wr}" aria-label="Warrants with each new share"></span><input type="range" id="r4" min="0" max="4" step="0.05" value="${W.wr}"></label>${use ? `<label>Change in cash used<span class="num"><input class="sel" type="number" id="o3" min="-100" max="500" step="1" value="0" aria-label="Change in cash used, in percent">%</span><input type="range" id="r3" min="-75" max="100" step="5" value="0"></label>` : ""}<div class="res" id="res"></div><dl class="own resn" id="resn"></dl><div id="fund"></div><p class="nt">Plain arithmetic with your numbers, not our forecast.${c.v && c.px ? ` Counted on ${big(c.v / c.px)} shares, its value divided by its price.` : ""}${lw || lc ? " Costs and warrants start as in its last sale." : ""}</p></section>
  <section class="wi"><h3>What Would Change the Chance <small>now ${pct(c.p)}</small></h3>${c.sc.map(([n, p]) => `<div class="sn"><span>${n}</span><b class="${p - c.p >= 0.005 ? "up" : c.p - p >= 0.005 ? "dn" : ""}">${pct(p)}</b></div>`).join("")}<p class="nt">The same estimate with other figures. It follows what went together in the past, so it is no promise.</p></section>
  <section><h3>${Q("form", "Filings on New Shares")} <small>${c.sl.length || "none"} in a year</small></h3>${
@@ -1002,7 +1054,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
                     more = raise / price / had;
                 return `<td><b>${usd(raise)}</b><small class="${more >= 0.25 ? "up" : ""}">+${more >= 10 ? sig(more) + "×" : (more * 100).toFixed(more < 0.1 ? 1 : 0) + "%"} shares</small><small>1% is ${(1 / (1 + more)).toFixed(2)}%</small></td>`;
             };
-        return `<h3 style="margin-top:18px">Money Needed From Today</h3><table class="sal fund"><thead><tr><th>Cash For</th><th>25% Less Use</th><th>Use as Now</th><th>25% More Use</th></tr></thead><tbody>${[3, 6, 12].map((m) => `<tr><td>${m} months</td>${[0.75, 1, 1.25].map((x) => cell(m, x)).join("")}</tr>`).join("")}</tbody></table><p class="nt">Starts from ${open(c) ? "its reported cash alone, as it sold shares or borrowed since and the sum isn't fully known" : `${left > 0 ? usd(left) : "no cash"} left today, our estimate`}. Uses your price, costs and cash use above and assumes that it only sells shares, without loans. 1% is what an owner of 1% would have after the sale${wr ? ", before its warrants are used" : ""}. Arithmetic, not a forecast.</p>`;
+        return `<h3 style="margin-top:18px">Money Needed From Today</h3><table class="sal fund"><thead><tr><th>Cash For</th><th>25% Less Use</th><th>Use as Now</th><th>25% More Use</th></tr></thead><tbody>${[3, 6, 12].map((m) => `<tr><td>${m} months</td>${[0.75, 1, 1.25].map((x) => cell(m, x)).join("")}</tr>`).join("")}</tbody></table><p class="nt">Starts from ${open(c) ? "its reported cash alone. It may have more" : `${left > 0 ? usd(left) : "no cash"} left today, our estimate`}. Uses your price, costs and cash use above and assumes that it only sells shares, without loans. 1% is what an owner of 1% would have after the sale${wr ? ", before its warrants are used" : ""}. Arithmetic, not a forecast.</p>`;
     };
     function what() {
         const { c, mx } = W;
@@ -1149,7 +1201,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             .join("")}</div>
 <div class="sc edge"><table class="rows"><thead><tr>${ledCols().map(([k, v]) => `<th class="o-${k}"${OFF.s === k ? ` aria-sort="${OFF.up ? "ascending" : "descending"}"` : ""}><button data-osort="${k}">${v[0]}</button></th>`).join("")}</tr></thead><tbody>${a
             .map((x, i) => `<tr tabindex="${i ? -1 : 0}" data-deal="${esc(x.path)}"${x.plan ? " data-plan" : ""}${OFF.at === x.path ? ' class="me" aria-expanded="true"' : ""}>${ledCols().map(([k, v]) => `<td class="o-${k}${["w", "pt", "si"].includes(k) && v[1](x) == null ? " no" : ""}">${v[2](x)}</td>`).join("")}</tr>${OFF.at === x.path ? `<tr class="dl"><td colspan="${ledCols().length}">${x.c.full ? terms(x) : '<p class="empty">One moment.</p>'}</td></tr>` : ""}`)
-            .join("")}</tbody></table>${a.length ? "" : '<p class="empty">Nothing fits. Take a filter away.</p>'}${F.total > a.length ? `<button class="lk more" data-omore>Show More of ${F.total.toLocaleString("en-US")}</button>` : ""}<p class="nt">Read by our program from SEC filings of the companies in this tool, so a sale whose terms it couldn't read for certain is missing. "Net" is after costs. New Shares compares a sale with today's other shares. Left of Plan is the plan less the sales that we know, so it can be less than shown. Sales without a filing of their own aren't here.</p></div></div>`;
+            .join("")}</tbody></table>${a.length ? "" : '<p class="empty">Nothing fits. Take a filter away.</p>'}${F.total > a.length ? `<button class="lk more" data-omore>Show More of ${F.total.toLocaleString("en-US")}</button>` : ""}<p class="nt">Read by our program from SEC filings of the companies in this tool, so a sale whose terms it couldn't read for certain is missing. In our check on January 2, 2027, 19 of 50 sales had a wrong description or none, so open the filing before you rely on one. "Net" is after costs. New Shares compares a sale with today's other shares. Left of Plan is the plan less the sales that we know, so it can be less than shown. Sales without a filing of their own aren't here.</p></div></div>`;
         if (at) {
             $(".off .sc").scrollLeft = at[0];
             $(".off .sc").scrollTop = at[2];
@@ -1183,7 +1235,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         if (before != null && before !== c.l) a.push(["Rating", `${NAMES[before]}, ${pct(c.pb)}`, `${NAMES[c.l]}, ${pct(c.p)}`, c.l > before, `since ${QUARTER}`]);
         else if (c.dp != null && Math.abs(c.dp) >= 0.1) a.push(["12M Risk", pct(c.pb), pct(c.p), c.dp > 0, `since ${QUARTER}`]);
         if (jump >= 1.1 && days(q[0], MADE) <= FEED) a.push(["Share count", big(o[1]), big(q[1]), true, `${gr(jump)}, report cover of ${when(q[0])}`]);
-        if (c.m != null && c.m < 6 && (c.m0 == null || c.m0 >= 6)) a.push(["Cash runway", c.m0 == null ? "" : `${mon(Math.max(0, c.m0))} months at its report`, open(c) ? "Not known" : c.m <= 0 ? "Est. depleted" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`, true, "today"]);
+        if (c.m != null && c.m < 6 && (c.m0 == null || c.m0 >= 6)) a.push(["Cash runway", c.m0 == null ? "" : `${mon(Math.max(0, c.m0))} months at its report`, open(c) ? "Not known" : c.m < 0.95 ? "Under a month" : `${mon(c.m)} months`, true, "today"]);
         return a;
     };
     // companies that came into a saved search since the last visit, {search: [tickers]}
@@ -1240,7 +1292,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         $(".full").innerHTML = `<div class="alr"><div class="alh"><h3>Alerts <small>what ${mine.length ? "My List" : "My Stocks"} filed on new shares in ${FEED} days</small></h3><p class="nt">${seen == null ? "From your next visit on, what is new is marked." : n ? `<b>${n} new</b> since you last looked.` : "Nothing new since you last looked."} ${own.length} ${own.length === 1 ? "company" : "companies"}, SEC filings up to ${when(NEWEST)}.</p></div>${searches()}<section class="first"><h3>Needs Attention First <small>what got worse, then the higher risk</small></h3><table><thead><tr><th>Company</th><th>12M Risk</th><th>Cash Runway</th><th>What Changed</th></tr></thead><tbody>${own
             .map((t) => [by[t], turned(by[t])])
             .sort(([x, a], [y, b]) => b.some((z) => z[3]) - a.some((z) => z[3]) || y.p - x.p)
-            .map(([c, w]) => `<tr><td><button data-go="${c.t}">${who(c)}</button></td><td>${ch(c)}</td><td class="${c.m != null && c.m < 6 ? "up" : ""}">${c.m == null ? "Makes cash" : open(c) ? "Not known" : c.m <= 0 ? "Est. depleted" : `${mon(c.m)}${c.m < 0.95 ? " month" : " months"}`}</td><td>${w.length ? w.map((x) => `<div>${x[0]}: ${x[1] ? `${x[1]} → ` : ""}<b class="${x[3] ? "up" : "dn"}">${x[2]}</b> <span class="mu">${x[4]}</span></div>`).join("") : `<span class="mu">${c.needs?.length ? `${esc(c.needs[0])}. ` : ""}No large change</span>`}</td></tr>`)
+            .map(([c, w]) => `<tr><td><button data-go="${c.t}">${who(c)}</button></td><td>${ch(c)}</td><td class="${c.m != null && c.m < 6 ? "up" : ""}">${c.m == null ? "Makes cash" : open(c) ? "Not known" : `${mon(c.m)}${c.m < 0.95 ? " month" : " months"}`}</td><td>${w.length ? w.map((x) => `<div>${x[0]}: ${x[1] ? `${x[1]} → ` : ""}<b class="${x[3] ? "up" : "dn"}">${x[2]}</b> <span class="mu">${x[4]}</span></div>`).join("") : `<span class="mu">${c.needs?.length ? `${esc(c.needs[0])}. ` : ""}No large change</span>`}</td></tr>`)
             .join("")}</tbody></table></section><h3 style="margin-top:22px">What They Filed</h3>${
             a.length
                 ? `<table><thead><tr><th>Filed</th><th>Company</th><th>What It Says</th><th>12M Risk</th><th>Filing</th></tr></thead><tbody>${a
@@ -1277,7 +1329,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             return `<ul class="sh">${[
                 `${NAMES[c.l]} risk, ${pct(c.p)}`,
                 why !== "None" && `Signs: ${why.toLowerCase()}`,
-                c.m == null ? "Makes cash" : open(c) ? "Cash runway not known" : c.m <= 0 ? "Cash estimated depleted" : `Cash for ${c.m < 0.95 ? "under a month" : `${String(mon(c.m)).includes("+") ? "over 100" : `about ${mon(c.m)}`} months`}`,
+                c.m == null ? "Makes cash" : open(c) ? "Cash runway not known" : `Cash for ${c.m < 0.95 ? "under a month" : `${String(mon(c.m)).includes("+") ? "over 100" : `about ${mon(c.m)}`} months`}`,
                 last ? `Sold ${{ notes: "notes", preferred: "preferred stock" }[last[8]] || "shares"}: ${usd(last[4])}, ${when(last[0])}` : c.dr ? `Sold at the market: ${usd(c.dr[1])}` : "No sale with clear terms in a year",
             ]
                 .filter(Boolean)
@@ -1306,7 +1358,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             ["Market cap", (c) => usd(c.v)],
             ["Cash runway, months", (c) => (open(c) ? "Not known" : mon(c.m)), (c) => c.m ?? 1e9, -1],
             ["Reported cash plus money since", (c) => usd(c.cn)],
-            ["Left today, our estimate", (c) => (c.u > 0 && c.m != null ? (open(c) ? "Not known" : c.m <= 0 ? '<span class="up">Est. depleted</span>' : usd(c.cn - (useOf(c) * days(c.end, MADE)) / 365)) : "–")],
+            ["Left today, our estimate", (c) => (c.u > 0 && c.m != null ? (open(c) ? "Not known" : usd(c.cn - (useOf(c) * days(c.end, MADE)) / 365)) : "–")],
             ["Cash burn in a year", COL.u[2]],
             ["Share count"],
             ["Shares, 1 year", (c) => gr(c.g), (c) => c.g, 1],
@@ -1419,7 +1471,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
      .join(
          "",
      )}</tbody></table></section><section><h3>What It Can't Tell You</h3><p class="nt" style="font-size:13px">Whether to buy or sell. Why the shares are added: a takeover paid in shares counts like a sale for cash. How well our newest step works: we now count money and shares that came after a report and leave out sales of bonds. The test above is without that step. How good it will be from now on.</p></section>
- <section><h3>Ratings Published Before the Result</h3><table><tbody><tr><td>First saved</td><td>December 31, 2026</td></tr><tr><td>Results so far</td><td>None yet</td></tr><tr><td>First results</td><td>From the end of 2027</td></tr></tbody></table><p class="nt">Each week's ratings are saved with their date and never changed. Their hits and misses will stand here, apart from the test.</p></section></div>
+ <section><h3>Our Last Check Against Filings</h3><table><tbody><tr><td>Checked</td><td>January 2, 2027</td></tr><tr><td>Figures that matched, of 300</td><td>293</td></tr><tr><td>Share sales described right, of 50</td><td>31</td></tr></tbody></table><p class="nt">The other figures and sales were wrong or had no description. We are repairing the causes, and a larger check follows. Before you rely on a figure, open its filing.</p></section><section><h3>Ratings Published Before the Result</h3><table><tbody><tr><td>First saved</td><td>December 31, 2026</td></tr><tr><td>Results so far</td><td>None yet</td></tr><tr><td>First results</td><td>From the end of 2027</td></tr></tbody></table><p class="nt">Each week's ratings are saved with their date and never changed. Their hits and misses will stand here, apart from the test.</p></section></div>
  ${
      D.year
          ? `<div><div class="fil"><h3>Check Every Rating of 2024 <small>${YEAR.of.toLocaleString("en-US")}</small></h3><input id="rq" placeholder="Company" type="search" value="${esc(S.rq)}"><div class="pl">${Object.entries(
@@ -1602,7 +1654,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
         ["12-month risk", "Estimated chance, 0 to 1, of at least 25% more shares within a year. It counts money and shares that came after the newest report, where a filing names them."],
         ["Risk at its last report", "The same without what came after the report."],
         ["Change in 3 months", "In points of 100, divided by 100."],
-        ["Cash runway today, months", "Cash, less what was used since, divided by the use of the last four quarters with equipment. 0 means estimated depleted at that pace. Empty means that operations bring in cash."],
+        ["Cash runway today, months", "Cash, less what was used since, divided by the use of the last four quarters with equipment. Not known means that the reported cash alone would be gone by now at that pace. Empty means that operations bring in cash."],
         ["Shares today, without splits", "Count on the cover of the newest report, with splits and named sales since. Companies with several kinds of shares can have more."],
         ["Filed to sell in a year", "What filings allow, not what was sold."],
         ["Raised in a year", "Money from new shares, warrants, preferred stock and notes that can turn into shares in the year up to the newest report, from the cash flow statement, and what later filings name. Where its sales have no usual name there: all money from financing, loans too, less what was paid back."],
@@ -1656,7 +1708,7 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             "Last sale plan",
             "Private sales in a year",
             "Potential shares",
-            "Estimated depleted around",
+            "Reported cash alone lasts to about",
             "Newest report",
             "Newest filing since its report",
             "Risk at its last report",
@@ -2014,10 +2066,34 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
             app.classList.remove("reporting");
             $(".rep").remove();
         } else if ("home" in d) {
+            const painted = S.home === 2; // no company was open, so there is nothing to go back from
             S.home = 1;
             company();
+            side(1);
             $(".mid").scrollTop = 0;
-            if (innerWidth < 900) opened ? history.back() : toList();
+            if (innerWidth < 900 && painted) scrollTo(0, 0);
+            else if (innerWidth < 900) opened ? history.back() : toList();
+        } else if ("picture" in d) {
+            S.home = 2;
+            company();
+            side();
+            $(".mid").scrollTop = 0;
+            if (innerWidth < 900) scrollTo(0, 0);
+        } else if ("play" in d) play(b);
+        else if ("allind" in d) {
+            S.allind = !S.allind;
+            if (S.home) company();
+            side(1);
+        } else if (d.sector) {
+            Object.assign(S, { g: 3, auto: 0, ind: d.sector, cash: "", plan: "", val: "", more: "", q: "", mine: 0 });
+            again().then(() => innerWidth < 900 && $(".list .oall")?.scrollIntoView({ block: "start" }));
+        } else if ("find" in d) {
+            $("#q").focus({ preventScroll: true });
+            $(".list .oall").scrollIntoView({ block: "start" });
+        } else if ("torec" in d) {
+            S.v = "rec";
+            draw();
+            scrollTo(0, 0);
         } else if ("allown" in d) {
             S.allown = 1;
             if (S.home) company();
@@ -2267,6 +2343,6 @@ ${join(`Why ${esc(c.n)} Has This Rating`, "See its sales of new shares, warrants
     if (!by[S.t] || (!asked && !mayRead(by[S.t]))) S.t = START.example;
     S.cmp = (wish.get("with")?.toUpperCase().split(".") || last?.cmp || []).filter((t) => by[t]).slice(0, SIDE);
     if (tabs.some(([key]) => key === tab)) S.v = tab;
-    S.home = !by[asked] && watched().length ? 1 : 0;
+    S.home = by[asked] ? 0 : 1;
     draw();
 }

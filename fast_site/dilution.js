@@ -61,6 +61,13 @@ async function companies(request, env, url, found, asked, signedIn) {
     return say({ companies: await Promise.all(names.map(async (name) => ({ ...found.one(name), ...(await file(env, url, `${drawer(name)}.json`))[name] }))) });
 }
 
+// What Big Picture shows: the industries, and a year of the one company that everybody can open
+async function picture(env, url, found) {
+    const counts = found.has(EXAMPLE) ? ((await file(env, url, `${drawer(EXAMPLE)}.json`).catch(() => null))?.[EXAMPLE]?.hs ?? []) : [], newest = counts.at(-1);
+    const from = newest ? counts.findLastIndex(([day]) => (Date.parse(newest[0]) - Date.parse(day)) / 864e5 >= 330) : -1;
+    return { industries: found.industries(), year: from < 0 ? [] : counts.slice(from), raised: from < 0 ? null : found.one(EXAMPLE).ra };
+}
+
 /** The answer to an address of the tool, or null for any other. tooMany says whether this address asked for too much in the last minute. */
 export async function dilution(request, env, url, tooMany) {
     if (!/^\/newshares(\/|$)/.test(url.pathname)) return null;
@@ -76,7 +83,7 @@ export async function dilution(request, env, url, tooMany) {
     try {
         if (asked.what === "year") return await year(env, url, asked);
         const found = await all(env, url), signedIn = await mayOpen(request, env);
-        if (asked.what === "start") return say({ ...found.about(), member: signedIn, example: EXAMPLE, known: found.known(asked.names, signedIn) });
+        if (asked.what === "start") return say({ ...found.about(), member: signedIn, example: EXAMPLE, known: found.known(asked.names, signedIn), picture: await picture(env, url, found) });
         if (asked.what === "list") {
             const most = signedIn ? Infinity : SEEN;
             return say({ member: signedIn, most: signedIn ? null : SEEN, page: PAGE, ...found.list(asked, signedIn, whole(asked.from), most) });

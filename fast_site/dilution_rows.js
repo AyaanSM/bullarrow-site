@@ -26,8 +26,9 @@ export function ratings(C, D) {
     const gr = (g) => (g == null ? "–" : g >= 3 ? sig(g, 2) + "×" : (g >= 1 ? "+" : "−") + (Math.abs(g - 1) < 0.0995 || g < 0.005 ? (Math.abs(g - 1) * 100).toFixed(1) : Math.round(Math.abs(g - 1) * 100)) + "%");
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
-        mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Est. depleted" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
-    const FRESH = 45, // days that a sale or a plan counts as new
+        mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Not known" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
+    const ENOUGH = 30, // no percentage from fewer companies
+        FRESH = 45, // days that a sale or a plan counts as new
         LEVELS = ["Low", "Some", "High", "Very High"];
     const LV = (p) => D.limits.filter((x) => p >= x).length;
     C.forEach((c) => {
@@ -124,7 +125,7 @@ export function ratings(C, D) {
     };
     const moved = (c) => c.wi && Math.abs(c.p - c.pr0) >= 0.01 && Math.round(c.p * 100) !== Math.round(c.pr0 * 100),
         stale = (c) => !!(c.un || (!(c.wi && c.wi[0]) && c.as > 0.05)),
-        open = (c) => c.m != null && c.m <= 0 && (stale(c) || !!c.nd); // nd: it took on debt since its report, so nobody can say that its cash is gone (Lucid)
+        open = (c) => c.m != null && c.m <= 0; // its reported cash alone would be gone. Credit, securities and later money are not all in our figures, so nobody can say that a company has none left
     const SG = ["losses", "cash", "debt", "size", "growth", "sale plans", "private sales", "promised shares", "reverse split", "listing notice"],
         whyd = (c) => {
             if (!c.wy || c.dp == null || Math.abs(c.dp) < 0.02) return "";
@@ -147,7 +148,7 @@ export function ratings(C, D) {
         [
             c.db && !c.old ? "doubts it can go on" : "",
             c.uq > 1e6 ? `maybe ${usd(c.uq)} more than its report shows` : stale(c) ? "sold shares after its report" : "",
-            open(c) ? "" : c.m != null && c.m <= 0 ? "cash est. depleted" : c.m != null && c.m < 6 ? `cash for ${String(mon(c.m)).toLowerCase()} mo` : "",
+            open(c) ? "" : c.m != null && c.m < 6 ? `cash for ${String(mon(c.m)).toLowerCase()} mo` : "",
             c.sl[0] && days(c.sl[0][0], MADE) <= 90 ? `filed on new shares ${when(c.sl[0][0])}` : "",
             c.dp >= 0.05 ? `risk up ${Math.round(c.dp * 100)}` : "",
             c.g >= 1.25 ? `shares ${gr(c.g)}` : "",
@@ -307,7 +308,7 @@ export function ratings(C, D) {
         if (!c.l && !(sale?.[4] > 0.05 * c.v) && !rose && !doubt) return []; // large companies file such plans as a habit
         const a = [
             member && sale && `Sold ${kind} for ${usd(sale[4])} on ${when(sale[0])}`,
-            c.m == null || (c.pr > 0 && !c.l) ? "" : open(c) ? "Its reported cash alone would be gone by now, and what it has left isn't known" : c.m <= 0 ? "Its cash is estimated depleted" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
+            c.m == null || (c.pr > 0 && !c.l) ? "" : open(c) ? "Its reported cash alone would be gone by now, and what it has left isn't known" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
             member && !sale && plan && `Filed on ${when(plan[0])} to sell ${plan[2] ? `up to ${usd(plan[2])}` : "new shares"}`,
             member && large && `Can sell up to ${usd(c.os)} of new shares, ${sig((c.os / c.v) * 100, 2)}% of its market value`,
             member && joined && `Merged ${sig(1 / joined[1])} shares into 1 on ${when(joined[0])}`,
@@ -320,7 +321,7 @@ export function ratings(C, D) {
 
     const CHOICES = {
         ind: ["!Medicines", ...INDS],
-        cash: ["0.01", "3", "6", "12", "24", "x", "99", "g"],
+        cash: ["3", "6", "12", "24", "x", "99", "g"],
         plan: ["30", "90", "365", "o", "0"],
         val: ["a", "b", "c", "d", "e", "f"],
         more: ["up", "down", "priv", "big", "grew", "rev", "deal", "sold", "doubt", "room"],
@@ -341,6 +342,11 @@ export function ratings(C, D) {
     return {
         has: (t) => Object.hasOwn(by, t),
         about: () => ({ of: C.length, newest: NEWEST, inds: INDS, first: (C.find((c) => c.l === 3) || C[0]).t }),
+        /** For Big Picture: of every industry with enough companies, how many are rated Very High, and its largest one. Nothing else of a company. */
+        industries: () => INDS.filter((i) => i !== "All Others").map((i) => {
+            const all = C.filter((c) => c.i === i), very = all.filter((c) => c.l === 3);
+            return [i, very.length, all.length, very.reduce((top, c) => (!top || (c.v || 0) > (top.v || 0) ? c : top), null)?.t ?? null];
+        }).filter((x) => x[2] >= ENOUGH).sort((x, y) => y[1] / y[2] - x[1] / x[2] || (x[0] < y[0] ? -1 : 1)),
         /** The companies of a list, by ticker. */
         known: (a, member) => tickers(a, 500).map((t) => Object.assign(light(by[t], member), { needs: needs(by[t], member).slice(0, 3) })),
         /** One page of the list, and how many companies each choice of a filter would leave. */

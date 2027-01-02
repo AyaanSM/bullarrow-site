@@ -212,12 +212,12 @@ const INDUSTRY_WORDS = { "Information Technology": "Tech", "Communication Servic
 const IN_FILE = 100, PAGE = globalThis.innerWidth < 640 ? 10 : 25, FEW_REPORTS = 30; // companies in a file and in a step of the table, and reports of a month for a share that says something
 const SIZES = [["Any Size", 0, Infinity], ["Over $100B", 1e11, Infinity], ["$10B to $100B", 1e10, 1e11], ["$2B to $10B", 2e9, 1e10], ["Under $2B", 1, 2e9]];
 
-// What fears.js, the page itself since January 2, 2027, reads words with. What is drawn below is the page before it, which only shows without data.next
+// What fears.js, the new page at ?new=1, reads words with
 const TOOLS = { load, find, hits, around, redline, newest, gist, heading, wordsOf, places, safe, shortName, fileOf, clean, ownStocks, sinceVisit, download, lastYear: nearest, whole, day, SMALL };
 
 export default function ({ data, parentElement: root }) {
     if (root.querySelector(".cw, .fears")) return;
-    if (data.next) { import(data.next).then(({ default: run }) => run({ data, parentElement: root, tools: TOOLS })).catch(console.error); return; }
+    if (data.next && new URLSearchParams(location.search).has("new")) { import(data.next).then(({ default: run }) => run({ data, parentElement: root, tools: TOOLS })).catch(console.error); return; }
     const { folder, lead: [lead], spread, faded } = data, box = document.createElement("div"), site = folder.split("/worries/")[0], [before, year] = data.years;
     const number = (value) => value.toLocaleString("en-US");
     const logo = (ticker) => `<img class="logo" src="${site}/logos/${fileOf(ticker)}.webp" alt="" loading="lazy">`;

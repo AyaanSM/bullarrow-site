@@ -1,5 +1,5 @@
-// Company Fears as a tool: the list, what is open and its proof side by side, and one below the other on phones. worries.js starts it
-// and hands it what both need to read words. Everything that is typed stays in the browser.
+// Company Fears as a tool: the list, what is open and its proof side by side, and one below the other on phones. It stands at ?new=1 until it takes the place
+// of the older page in worries.js, which starts it and hands it what both need to read words. Everything that is typed stays in the browser.
 const STYLES = "/* fears.css */"; // put in by company_worries_view.py
 const TABS = [["fears", "Current Fears"], ["companies", "Companies"], ["table", "Full Table"], ["news", "New Warnings"], ["compare", "Compare"], ["alerts", "Alerts"], ["scares", "Past Scares"]];
 const VIEWS = { companies: "companies", rankings: "table", warnings: "news", compare: "compare", alerts: "alerts", scares: "scares", "ai-news": "scares", leaders: "scares" };
@@ -16,7 +16,7 @@ export default function ({ data, parentElement, tools }) {
     const day = tools.day(data.until).replace(/, \d+$/, "");
     root.innerHTML = `<style>${STYLES}</style><div id="app"><header class="top"><h1>Company Fears</h1><span class="free">BullArrow Pro · Free for Now</span><nav aria-label="Parts of Company Fears">${TABS.map(([key, name]) => `<button data-tab="${key}">${name}</button>`).join("")}<button class="more" data-more aria-expanded="false">More</button></nav><span class="until">Yearly reports to ${day}</span></header><div class="menu" hidden></div><div class="back" hidden></div><main id="w"><p class="empty">Loading the companies …</p></main></div>`;
     parentElement.append(host);
-    document.head.append(Object.assign(document.createElement("style"), { textContent: `.block-container:has(.fears) {max-width: none; padding: var(--bar-full) 0 0;} .stVerticalBlock:has(> .stElementContainer [data-part="offherd_worries"]), .block-container:has(.fears) .stVerticalBlock {gap: 0 !important;} .block-container:has(.fears) :is(.tl-head, .tool-title) {display: none;} .block-container:has(.fears) .st-key-block_worries_rules {width: auto; margin: 1rem; padding-inline: 1rem;} .block-container:has(.fears) :is(.st-key-worries, .st-key-block_worries) {margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none;} .block-container:has(.fears) .st-key-footer {padding-inline: 1rem; padding-bottom: 2rem;}` }));
+    document.head.append(Object.assign(document.createElement("style"), { textContent: `.block-container:has(.fears) {max-width: none; padding: var(--bar-full) 0 0;} .stVerticalBlock:has(> .stElementContainer [data-part="offherd_worries"]), .block-container:has(.fears) .stVerticalBlock {gap: 0 !important;} .block-container:has(.fears) :is(.tl-head, .tool-title, .st-key-block_worries_rules) {display: none;} .block-container:has(.fears) :is(.st-key-worries, .st-key-block_worries) {margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none;} .block-container:has(.fears) .st-key-footer {padding-inline: 1rem; padding-bottom: 2rem;}` }));
     const begin = () => tool(data, host, root, tools).catch((error) => {
         console.error(error);
         root.querySelector("#w").innerHTML = '<p class="empty">The companies didn’t load. Check your connection. <button class="link">Try Again</button></p>';
@@ -88,7 +88,8 @@ async function tool(data, host, root, tools) {
     const star = (ticker) => { const own = list().has(ticker), kept = ownStocks().has(ticker); return kept ? '<span class="bt on">★ In My Stocks</span>' : `<button class="bt${own ? " on" : ""}" data-star="${ticker}">${own ? "★ In My List" : "☆ My List"}</button>`; };
 
     // ---------------------------------------------------------------- addresses
-    const link = (wanted) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(wanted).filter(([, value]) => value !== undefined && value !== "" && value !== null)) })}`;
+    const isNew = new URLSearchParams(location.search).has("new");
+    const link = (wanted) => `?${new URLSearchParams({ ...(isNew ? { new: 1 } : {}), ...Object.fromEntries(Object.entries(wanted).filter(([, value]) => value !== undefined && value !== "" && value !== null)) })}`;
     function read() {
         const asked = new URLSearchParams(location.search), one = (key, most = 60) => asked.get(key)?.slice(0, most) ?? "", view = one("view");
         const state = { word: one("word"), company: one("company", 12).toUpperCase(), part: one("part"), who: one("who", 12).toUpperCase(), at: one("at"), scare: one("scare", 10), day: one("day", 10), with: one("with", 90), view };
