@@ -892,6 +892,16 @@ RISKS_METHOD = """- **Risks, Stock by Stock** has four facts on each company. A 
 """
 
 
+CHANGES_METHOD = """- **What Changed in Your Companies** covers the past 92 days: results, cash, analysts' forecasts, loans, deals, warnings, large owners, insiders and who
+  runs the company. **Worse** means that sales and profit both fell, forecasts were cut by at least 10%, or there was a serious warning. **Better** means that sales and profit
+  both rose, forecasts were raised by at least 10%, or a year's own cash turned positive. Good and bad news together is **Mixed**. Most changes have no direction.
+  None of this says where the share price goes.
+- **How often it was wrong.** A program reads the filings. On January 2, 2027 we held it against the filings of 95 companies picked at random: all 124 changes called
+  better, worse or mixed were right. In the test before, one company was called better while its quarter had turned into a loss, and we repaired that rule.
+  Notes about a chief executive or finance chief who comes or leaves are less sure: 4 of 90 were wrong. So each line links to its filing.
+"""
+
+
 def draw_portfolio_method():
     """The Portfolio page's section of the How it works page."""
     covered = "about 1,200 US stocks and 105 popular funds" if country_choice.current() is countries.US else f"{len(data.load("stocks")):,} Indian stocks and two funds"
@@ -932,9 +942,9 @@ def draw_portfolio_method():
   isn't a sign that a stock is good.
 - **Forecasts Cut** means that analysts expect at least {-health.CUT:.0%} less profit over the next 12 months than they did 90 days ago, that
   more of them cut than raised, and that at least {health.LEAST_ANALYSTS} follow the company.
-- **The warning line** above the views is what companies told the SEC in the past four months, such as broken debt terms or an auditor
+- **The warning line** is what companies told the SEC in the past four months, such as broken debt terms or an auditor
   that resigned. We look every trading evening, at US companies with at least $50 million of assets.{explained}
-{RISKS_METHOD if own_risks_view.is_on() else ""}- **Late Report** is a company's own notice to the SEC from the past month. India's companies have no such notice in our data.
+{CHANGES_METHOD if mine.is_on() else ""}{RISKS_METHOD if own_risks_view.is_on() else ""}- **Late Report** is a company's own notice to the SEC from the past month. India's companies have no such notice in our data.
 {REASONS_METHOD if country_choice.current() is countries.US else ""}
 **Value and Gains**
 
