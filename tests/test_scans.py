@@ -318,7 +318,7 @@ def test_choices_say_their_amounts():
     topics = scans_view._topics()
     assert list(topics["Revenue Growth"][1]) == ["Over 5%", "Over 10%", "Over 20%", "Over 30%"]
     assert list(topics["Market Cap"][1]) == ["Over $100B", "Over $10B", "Under $2B"]
-    assert topics["Forward P/E"][1]["P/E under 20"] == ["Forward P/E > 0", "Forward P/E < 20"]
+    assert topics["Forward P/E"][1]["Under $20"] == ["Forward P/E > 0", "Forward P/E < 20"]
     assert scans_view._about("Revenue Growth", ["Revenue Growth > 12", "Profit Growth > 5"]) == ["Revenue Growth > 12"]
     assert scans_view._amount(["Revenue Growth > 12"]) == "Over 12%"
 
@@ -351,9 +351,19 @@ def test_what_phones_need_is_not_only_for_the_narrowest():
         assert style in phones
 
 
-def test_the_three_tabs_and_the_list_to_start_with():
+def test_the_four_tabs_and_the_list_to_start_with():
     import scan_library
     import scans_view
-    assert [name.replace("\u2060", "") for name in scans_view.TABS] == ["Ready-Made Lists", "Create Your Own", "On the Most Lists"]
-    assert [address for _, address in scans_view.TABS.values()] == [{}, {"view": "build"}, {"view": "match"}]  # the addresses that people may have kept
+    assert [name.replace("\u2060", "") for name in scans_view.TABS] == ["Ready-Made Lists", "Create Your Own", "On the Most Lists", "Professional"]
+    assert [address for _, address in scans_view.TABS.values()] == [{}, {"view": "build"}, {"view": "match"}, {"view": "pro"}]  # the addresses that people may have kept
     assert scans_view.FIRST_LIST in scan_library.LISTED
+
+
+def test_professional_is_loaded_with_the_screener():
+    """The browser's Python only gets the modules that are loaded when the site is built. Without this file every typed limit on Professional did nothing."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    for first in ("scans_view", "screener_pro"):
+        done = subprocess.run([sys.executable, "-c", f"import sys, {first}; assert {{'screener_pro', 'screen_desk', 'list_board', 'most_lists'}} <= set(sys.modules)"], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr[-800:]

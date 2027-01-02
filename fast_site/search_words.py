@@ -107,7 +107,11 @@ def _screener(asked):
         return f"{scan.name}: {where} that fit today", f"{scan.about} See which {where} fit today, with their figures."
     if period := relative_returns.PERIODS.get(asked.get("beat")):
         return f"Stocks that beat the market over {period.title}", f"{where} that earned more than the market as a whole over {period.title}, with how far ahead each one is."
-    return None
+    return {
+        "build": (f"Create your own list of {where} with a few questions", f"Answer a few questions on growth, profit, price and debt, and see how many {where} fit and what to look out for in each one."),
+        "match": (f"The {where} that are on the most lists", f"Which {where} several ready-made lists find at once, and which warning lists they are on too."),
+        "pro": (f"Professional screener for {where}: every rule, limit and proof", f"Set limits for up to 120 measures, see what each rule costs, which {where} just missed it, and the proof for each one that fits."),
+    }.get(asked.get("view"))
 
 
 LISTS = {  # on Top Investors
