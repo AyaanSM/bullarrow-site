@@ -441,7 +441,8 @@ h2 + .op { margin-top: 8px; }
     .sd .li:has(.rk) { order: 2; }
     .fc.xl { width: 48px; height: 48px; }
     .named { max-width: 190px; font-size: 17px; }
-    .score b { font-size: 22px; }
+    .score { width: 100%; text-align: left; }
+    .score b { display: inline; margin-right: 6px; font-size: 22px; }
     .bw { gap: 16px; }
     .vs { gap: 8px; padding: 16px 10px; }
     .v1, .v1:last-child { flex-direction: column; gap: 8px; }
