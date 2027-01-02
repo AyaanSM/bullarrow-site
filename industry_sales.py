@@ -12,6 +12,8 @@ LEAST = 10  # companies, under which an industry's share or middle isn't shown
 MOST_IN = 0.75  # of the companies of the quarter before have to be in, until a quarter becomes the page's own
 DAYS = 30  # a report is new for so long
 LATE = pd.Timedelta(days=45)  # half a quarter: it counts for the calendar quarter that most of its days are in
+NEWS = 60  # days after a quarter, within which an announcement is of this quarter
+PAST = 9  # quarters of a company in the evidence: the newest and eight before it, so that each of the last has its year before
 AGAIN = 8  # quarters that are counted again from the listed companies, as many as the tab Quarter by Quarter shows
 COLUMNS = ["ticker", "kind", "end", "firstFiled", "sales", "operatingIncome"]
 
@@ -69,7 +71,7 @@ def put_together(rows, industries, names):
         own = with_places(now[now["industry"] == name])
         whole.append({"name": name} | of_industry(own))
         for row in own.itertuples():
-            companies.append([row.ticker, names.get(row.ticker, row.ticker), at, number(row.sales / 1e6), number(row.growth), number(row.margin), number(row.marginBefore), number(row.part, 2), number(row.taken, 2), number(last.get(row.ticker)), f"{row.end:%Y-%m-%d}"])
+            companies.append([row.ticker, names.get(row.ticker, row.ticker), at, number(row.sales / 1e6), number(row.growth), number(row.margin), number(row.marginBefore), number(row.part, 2), number(row.taken, 2), number(last.get(row.ticker)), f"{row.end:%Y-%m-%d}", number(row.salesBefore / 1e6)])
     until = table["filed"].max()
     since = until - pd.Timedelta(days=DAYS)
     before = table.assign(quarter=table["quarter"] + 1)[["ticker", "quarter", "growth"]]
@@ -105,3 +107,27 @@ def longer(found, rows, industries):
 
     return found | {"quarters": found["quarters"][:keep] + span, "prices": prices, "all": more(table, found["all"]), "others": more(table[table["industry"] == OTHERS], found["others"]),
         "industries": {name: more(table[table["industry"] == name], held, True) for name, held in found["industries"].items()}}
+
+
+def evidence(rows, reports, among):
+    """What stands behind each company's figure, for the page's right side: {ticker: [[end, sales in millions, report, kind, day it was filed]]}, the newest last. among are the
+    tickers on the page. reports has a row for each report to the SEC. Until a report is filed, the company's announcement to the SEC stands in. The address is without the part that all have in common, and only there where the page links it."""
+    start = "https://www.sec.gov/Archives/edgar/data/"
+    rows = rows[rows["kind"].eq("quarter") & rows["sales"].gt(0) & rows["ticker"].isin(among)].assign(end=lambda table: table["end"].astype(str).str[:10])
+    rows = rows.sort_values(["ticker", "end"]).drop_duplicates(["ticker", "end"], keep="last").groupby("ticker").tail(PAST)
+    known = {(row.ticker, str(row.period)[:10]): row for row in reports[reports["ticker"].isin(among) & reports["kind"].ne("release") & reports["url"].str.startswith(start, na=False)].itertuples()}
+    news = reports[reports["ticker"].isin(among) & reports["kind"].eq("release") & reports["url"].str.startswith(start, na=False)].groupby("ticker")
+    news = {ticker: list(own.itertuples()) for ticker, own in news}
+    found = {}
+    for row in rows.itertuples():
+        report = known.get((row.ticker, row.end)) or next((one for one in news.get(row.ticker, []) if 0 < (pd.Timestamp(one.filed) - pd.Timestamp(row.end)).days <= NEWS), None)
+        found.setdefault(row.ticker, []).append([row.end, round(row.sales / 1e6, 3), *([report.url[len(start):], {"annual": "year", "release": "news"}.get(report.kind, "quarter"), str(report.filed)[:10]] if report else [])])
+    return found
+
+
+def unproven(companies, proof):
+    """Tickers of companies whose growth has no report behind it for the quarter or the one a year before. They never carry a finding that the page opens with."""
+    def proven(ticker, end):
+        behind = [row[0] for row in proof.get(ticker, []) if len(row) > 2]
+        return end in behind and any(abs((pd.Timestamp(end) - pd.Timestamp(day)).days - 365) < 25 for day in behind)
+    return [row[0] for row in companies if not proven(row[0], row[10])]

@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 import company_signs as signs
+import company_signs_view as view
 import industry_sales as sales
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,3 +119,25 @@ console.log(JSON.stringify([first.news, first.last, soon.news, later.news, later
     done = subprocess.run(["node", "--input-type=module", "-"], input=script, capture_output=True, text=True, timeout=60)
     # Nothing on a first visit, half an hour counts as the same one, a stock added since isn't news, and a look again within a visit still shows it
     assert json.loads(done.stdout) == [[], None, [], ["A"], 0, ["A"], [], 3600000, []], done.stderr
+
+
+def test_every_figure_of_the_new_page_leads_to_its_report():
+    start = "https://www.sec.gov/Archives/edgar/data/"
+    reports = pd.DataFrame([("UP", "quarterly", "2026-09-30", "2026-11-04", start + "1/up.htm"), ("UP", "annual", "2025-09-30", "2025-11-20", start + "1/year.htm"), ("UP", "release", "2026-12-27", "2027-01-31", start + "1/news.htm"), ("DOWN", "quarterly", "2026-09-30", "2026-11-04", "https://example.com/x")], columns=["ticker", "kind", "period", "filed", "url"])
+    found = sales.evidence(ROWS, reports, {"UP", "DOWN"})
+    assert set(found) == {"UP", "DOWN"} and [row[:2] for row in found["UP"]] == [["2025-09-30", 100], ["2025-12-27", 100], ["2026-09-30", 150], ["2026-12-27", 180]]
+    assert found["UP"][0][2:] == ["1/year.htm", "year", "2025-11-20"] and found["UP"][2][2:] == ["1/up.htm", "quarter", "2026-11-04"]
+    assert found["UP"][3][2:] == ["1/news.htm", "news", "2027-01-31"] and len(found["UP"][1]) == 2  # an announcement stands in until the report is filed, but only for its own quarter
+    assert all(len(row) == 2 for row in found["DOWN"])  # other addresses are never linked
+    companies = [[ticker, ticker, 0, 1, 1, 1, 1, 1, 1, 1, "2026-09-30", 1] for ticker in ("UP", "DOWN", "GONE")]
+    assert sales.unproven(companies, found) == ["DOWN", "GONE"]  # so none of them can carry a finding that the page opens with
+
+
+def test_the_new_page_has_its_styles_and_all_that_it_reads_with():
+    script = view.script()
+    assert "/* sales.css */" not in script and "--bar-full" in script
+    given = re.search(r"^const TOOLS = \{(.*?)\};", (ROOT / "visitor_tools" / "industries.js").read_text(), re.M)[1]
+    used = re.search(r"const \{([^}]*)\} = tools", script)[1]
+    names = lambda text: {name.split(":")[0].strip() for name in text.split(",")}  # noqa: E731
+    assert names(used) <= names(given)
+    assert not re.search(r"(?i)\b(?:should (?:buy|sell)|buy now|sell now|safe (?:stock|investment))\b", script)
