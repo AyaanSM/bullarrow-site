@@ -346,6 +346,9 @@ circle { fill: var(--c-watch-mark); }
     .bar > .link { min-height: 44px; grid-column: 1 / -1; }
     .full { overflow-x: auto; }
     .full thead th { position: static; }
+    .full:has(.fullt, .cmp) { max-height: calc(100dvh - 190px); overflow: auto; overscroll-behavior: auto; }
+    .full :is(.fullt, .cmp) thead th { position: sticky; top: 0; }
+    .full:has(.fullt, .cmp)::before { content: "Swipe sideways for more"; position: sticky; left: 0; display: block; width: max-content; padding: 10px 16px 0; font-size: 13px; color: var(--m); }
     .sug { top: 50px; width: 100%; }
     .evt, .evt tbody { display: block; }
     .evt thead { display: none; }
