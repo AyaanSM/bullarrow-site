@@ -100,6 +100,8 @@ SOURCES = {
     "foreign_flows": DATA_DIR / "foreign_flows.csv",
     "world_events": DATA_DIR / "world_events.csv",
     "report_days": DATA_DIR / "report_days.csv",
+    "economic_estimate_tests": DATA_DIR / "economic_estimate_tests.csv",
+    "estimate_results": DATA_DIR / "estimate_results.csv",
     "economic_estimates": DATA_DIR / "economic_estimates.csv",
     "lists": DATA_DIR / "list_history.csv.gz",
     "fall_odds": DATA_DIR / "fall_odds.csv",
@@ -115,6 +117,7 @@ SOURCES = {
     "universe": DATA_DIR.parent / "tickers.csv",
 }
 PRIVATE_LOANS_FILE = DATA_DIR / "private_loans.json"  # see fetch_private_loans.py
+PRIVATE_COMPANIES_FILE = DATA_DIR / "private_companies.json"  # companies whose loans can't be compared, from the same program
 PRIVATE_MARKET_FILE = DATA_DIR / "private_market.json"  # see fetch_private_market.py
 PRIVATE_PAST_FILE = DATA_DIR / "private_loan_history.json"  # see docs/private-loans.md
 COMMON = ("commodities",)  # the same for every country
@@ -717,8 +720,17 @@ def yearly_figures():
 
 
 def long_record(ticker):
-    """One company's sales, profit and debt since 2009 or so, oldest first. Empty without a file or for a company that isn't in it."""
+    """One company's sales, profit and debt since 2009 or so, oldest first. Empty without a file or for a company that isn't in it.
+
+    They come from the table that is renewed every night. The file of its own is older, and only for a copy of the site without that table.
+    """
     country = countries.of(ticker)
+    if country is countries.US and ticker in filed_tickers():
+        import filed_history as rules  # here, as this module has a function of that name
+
+        rows, about = rules.long_rows(filed_history(ticker)), _row_of("stocks", ticker)
+        # Utilities and landlords state interest as banks do, and their debt is worth showing.
+        return rows.assign(bank=rows["bank"] & (about is None or about["sector"] == "Financials"))
     path = LONG_RECORD_FILE
     if country is not countries.US or not path.exists():
         return pd.DataFrame(columns=["ticker", "yearEnd", "bank", "sales", "salesFirst", "netIncome", "netIncomeFirst", "debt"])
@@ -736,7 +748,7 @@ def _filed_whole(modified):
     import filed_history  # here, as this module has a function of that name
     import pyarrow.parquet as pq  # which a visitor's browser doesn't have
 
-    return set(filed_history.COLUMNS) <= set(pq.read_schema(FILED_FILE).names)
+    return set(filed_history.COLUMNS) - filed_history.NEWEST <= set(pq.read_schema(FILED_FILE).names)
 
 
 @st.cache_data(show_spinner=False)
@@ -778,7 +790,7 @@ def filed_history(ticker):
     """One company's figures by year and quarter, see filed_history.py."""
     import filed_history as rules  # here, as this module has a function of that name
 
-    table = pd.read_parquet(FILED_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True)
+    table = rules.possible(pd.read_parquet(FILED_FILE, filters=[("ticker", "==", ticker)]).reset_index(drop=True))
     return rules.on_todays_shares(table, load_splits(ticker))
 
 

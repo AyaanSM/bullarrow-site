@@ -34,7 +34,7 @@ async function device(who, options = {}) {
 const COMPANY = { cik: 77, name: "Test Company", tickers: ["TST"], was: ["Old Name"], money: "USD", ended: "", joined: [], changes: [["Revenue", 0, 5e9, 3e9, "2024-02-20", "77/0000000077-24-000001"]],
     n: { ends: ["2022-12-31", "2023-12-31"], heads: ["Dec 2022", "Dec 2023"], last: 0, filed: ["2023-02-20", "2024-02-20"], reports: [null, null], s: { income: [["Profit", [{ l: "Revenue", f: "sales", v: [3e9, 4e9], o: { 0: 5e9 } }]]] } } };
 const PATHS = ["/admin/accounts", "/admin/counts", "/admin/log", `/admin/account?id=${encodeURIComponent(boss.sub)}`];
-PATHS.push("/admin/check-up/about", "/admin/check-up/of?names=VOO", "/admin/takeovers", "/admin/takeovers/past", "/admin/overview", "/admin/posts", "/admin/records", "/admin/file?slug=first&n=0");
+PATHS.push("/admin/check-up/about", "/admin/check-up/of?names=VOO", "/admin/takeovers", "/admin/takeovers/odds", "/admin/takeovers/reading", "/admin/overview", "/admin/posts", "/admin/records", "/admin/jobs", "/admin/visits", "/admin/file?slug=first&n=0");
 const everything = async (one) => [await one.status("/admin/post", { slug: "first", do: "approve" }), await one.status("/admin"), await one.status("/admin/check-up"), ...await Promise.all(PATHS.map((path) => one.status(path))), await one.status("/admin/account", { id: boss.sub, do: "sign-out" })];
 const book = { lots: [{ ticker: "NKE", shares: 10, cost: 71.5, date: "2025-03-14" }, { ticker: "KO", shares: 25, cost: null, date: null }, { ticker: "AAPL", shares: 4, cost: 189.2, date: "2024-06-03", in: 1 }], sales: [{ ticker: "DIS", shares: 20, cost: 112.09, date: "2025-02-06", soldFor: 101.66, soldOn: "2026-03-09" }], names: ["My Portfolio", "Retirement"] };
 const save = (one, list, value, rev = 0) => one.status("/account/lists", { name: list, rev, text: JSON.stringify(value) });
@@ -48,6 +48,7 @@ async function fill(version = 1, round = 0) {
     const files = [["marketing/library/posts.json", JSON.stringify(posts)], ["marketing/first/card.txt", "0123456"], ["marketing/first/card.png", DOT]];
     for (const n of [0, 1, 3, 4, 5]) files.push([`estimate-record/days/${day(n)}/manifest.json`, "{}"]);
     files.push([`estimate-record/days/${day(1)}/manifest.json.ots`, "x"]);
+    files.push(["admin/settings.json", JSON.stringify({ jobs: [["good", "Prices", 100], ["bad", "Strategies", 100], ["late", "Fund Reports", 24]].map(([file, name, hours]) => ({ repo: "someone/site", file: `${file}.yml`, name, how: "Nightly", hours })), costs: { day: "2027-01-02", without: "the web address", items: [{ name: "Website", low: 5, high: 5, note: "Much included" }, { name: "Data Jobs", low: 12, high: 17, note: "Our estimate" }, { name: "Emails", low: 0, high: 0, note: "3,000 included", of: "emails", most: 3000 }] } })]);
     const list = [];
     for (const [n, [file, data]] of files.entries()) list.push({ name: file, sha256: "", parts: [await put(`records/files/${id}-${n}`, data)] });
     await put(`records/lists/${day(0)}T13${name === "tabs" ? 5 : 1}${round}00Z.json`, JSON.stringify({ saved: "", problems: [], files: list }));
@@ -55,7 +56,7 @@ async function fill(version = 1, round = 0) {
 
 const cases = {
     async history() {
-        const paths = ["/admin/history", "/admin/history.html", "/admin/history/list", "/admin/history/company?id=77", "/admin/history/start", "/admin/history/sold?of=77"], member = await device(user("ann")), one = await device(boss, { acceptDownloads: true }), out = {};
+        const paths = ["/admin/history", "/admin/history.html", "/admin/history/list", "/admin/history/company?id=77", "/admin/history/start", "/admin/history/sold?of=77", "/admin/history/notes?id=77"], member = await device(user("ann")), one = await device(boss, { acceptDownloads: true }), out = {};
         const text = gzipSync(JSON.stringify(COMPANY)), head = Buffer.alloc(16);
         [1, 77, 16, text.length].forEach((value, at) => head.writeUInt32LE(value, 4 * at));
         const put = (file, body) => fetch(`${address}/test/files/company-history/${file}`, { method: "PUT", body });
@@ -65,6 +66,7 @@ const cases = {
         out.nothingYet = [await one.status("/admin/history/list"), await one.status("/admin/history/company?id=77"), await one.status("/admin/history/start")];
         const row = { id: 77, name: "Test Company", t: "TST", say: "Up 10 years in a row", title: "Test Company Has Sold More Every Year", what: "sales", from: 2022, v: [1000, 2000], old: 0 };
         await put("start.json", JSON.stringify({ made: "2027-01-03", lists: { streaks: [row] }, stories: [row], latest: [{ id: 77, name: "Test Company", t: "TST", money: "USD", period: "Quarter to Dec 2026", filed: "2027-01-02", report: "77/1", sales: [3e9, 2e9, 2.5e9], profit: [-1e8, 2e8, 2e8], changed: 1, first: ["Revenue", "2025", 9e9, 8e9] }] }));
+        await put("notes-13.json", JSON.stringify({ made: "2027-01-03", companies: { 77: { head: "Test Sold More.", fear: { "2023-12-31": 3 }, tiles: [{ title: "Which Funds Hold It?", big: "2", small: "of 9 funds", text: "They have it.", of: "Fund Reports", to: "fund-reports?fund=VOO" }] } } }));
         await put("sold.json", JSON.stringify({ "77/1": ["sold", "Soap"], "8/1": ["sold", "Other"] }));
         await put("files-1.bin", Buffer.concat([head, text]));
         await put("list.json", JSON.stringify({ made: "2027-01-03", companies: [[77, "Test Company", ["TST"], ["Old Name"], "", "2022", "2023", 2, 1, "USD", 5]] }));
@@ -74,19 +76,22 @@ const cases = {
         page.on("pageerror", (error) => wrong.push(error.message));
         out.named = await one.json("/admin/history/sold?of=77");
         await page.goto(`${address}/admin/history`);
-        out.start = [await page.locator(".hs-story h2").innerText(), await page.locator(".hs-row").count(), await page.locator(".hi-head").count()];
-        await page.getByRole("tab", { name: "Latest Results" }).click();
+        out.start = [await page.locator(".hs-story h2").innerText(), await page.locator(".hs-row").count(), await page.locator(".co-main").count()];
+        await page.getByRole("button", { name: "Latest Results" }).click();
         out.latest = (await page.locator(".hs-in").innerText()).replaceAll(/\s+/g, " ");
-        await page.getByRole("tab", { name: "My Stocks" }).click();
+        await page.getByRole("button", { name: "My Stocks" }).first().click();
         out.none = await page.locator(".hs-none h2").innerText();
         await page.evaluate(() => localStorage.setItem("offherd:watchlist", '["TST","SPY"]')); await page.reload();
         await page.locator(".hs-row svg").waitFor();
         out.own = await page.locator(".hs-rows, .hi-source").allInnerTexts().then((all) => all.map((one) => one.replaceAll(/\s+/g, " ")));
         await page.locator(".hs-row").click();
-        await page.locator(".hi-head h2").waitFor();
+        out.title = await page.locator(".co-main h2").innerText();
         out.at = new URL(page.url()).search;
-        await page.locator(".hi-table[aria-label=Figures] table").waitFor();
-        out.title = await page.locator(".hi-head h2").innerText();
+        out.tile = await page.locator(`a[href$="/fund-reports?fund=VOO"]`).count();
+        out.without = [await one.json("/admin/history/notes?id=78"), await one.json("/admin/history/notes?id=x")];
+        await page.getByRole("tab", { name: "Statements", exact: true }).click();
+        await page.locator(".cs-table").first().waitFor();
+        out.statements = [new URL(page.url()).search, await page.locator(".cs-head h2").innerText()];
         const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Excel/ }).first().click()]);
         out.file = file.suggestedFilename(); out.wrong = wrong;
         if (pictures) await page.screenshot({ path: `${pictures}/history.png`, fullPage: true });
@@ -198,50 +203,47 @@ const cases = {
         const admin = await device(boss), { page } = admin, wrong = [], out = {}, signedOut = await (await device(boss)).call("/admin/takeovers");
         out.signedOut = [signedOut.status(), signedOut.headers().location];
         await admin.signIn("/admin/takeovers");
-        out.noFile = await admin.status("/admin/takeovers/past");
-        const ended = (company, buyer, kind, start, end, days, more = {}) => [company, buyer, kind, start, end, days, more.cash ?? null, more.shares ?? null, more.above ?? null, more.why ?? null, more.note ?? null, 1, more.winner ?? null, "1/2/offer.htm", "1/2/end.htm", more.after ?? null];
-        const past = { made: "2026-12-31", years: [2015, 2024], known: ["Gone"], total: 200, finished: 188, better: 2, failed: 10, middle: 100, unwanted: 1, above: [31, 33], aboveOf: [90, 3], waits: [[0, 10, 200], [3, 9, 100], [6, 8, 50], [9, 6, 30], [12, 5, 10]], why: ["Regulators or Courts", "Shareholders", "Money or a Crisis", "Other Reasons"],
-            list: [ended("Done <b>Co</b>", "Buyer", 0, "2020-01-01", "2020-03-01", 60, { shares: [0.5, "and"], cash: 3 }), ended("Newer", "Buyer", 0, "2024-01-01", "2024-02-01", 31, { above: 60 }), ended("Lost", "Low Bidder", 1, "2021-01-01", "2021-05-01", 120, { winner: "High Bidder" }),
-                ended("Gone", "Somebody", 2, "2022-01-01", "2023-03-01", 424, { cash: 20, above: 25, why: 0, note: "A court blocked it.", after: [16, 12, "2023-04-01", 10, 1, ["2021-11-01", [[0, 15], [100, 18], [300, 17], [520, 12]], [["2022-06-01", 19]]]] })] };
+        out.noFile = [await admin.status("/admin/takeovers/odds"), await admin.status("/admin/takeovers/reading")];
+        const past = { made: "2026-12-31", years: [2015, 2024], total: 202, better: 2, waits: [[0, 10, 200], [3, 9, 100], [6, 8, 50], [9, 6, 30], [12, 5, 10]], test: [[0, 5, 100, 5, 100], [3, 4, 50, 5, 50], [6, 4, 25, 4, 25], [9, 3, 15, 3, 15], [12, 3, 5, 2, 5]], sued: [["Gone", "Somebody", 2022, 1, "https://www.justice.gov/x"], ["Done <b>Co</b>", "Buyer", 2020, 0, "https://www.ftc.gov/y"]],
+            more: { KO: { court: "Trial in June." } }, lands: { low: 0.8, high: 1.1, many: 30, below: 17, above: 13 }, warned: { over: ["Gone"], missed: ["Other"] }, kept: { since: "2026-12-31", days: 3, ended: [["Was Open", "Finished", "2027-01-06", 5, 12]] } };
         const put = async (key, data) => (await fetch(`${address}/backup/${key}`, { method: "PUT", headers: { authorization: "Bearer copy-key", "x-sha256": createHash("sha256").update(data).digest("hex") }, body: data })).ok && key;
-        const part = await put("records/files/odds-0", JSON.stringify(past));
-        await put("records/lists/2027-01-08T134000Z.json", JSON.stringify({ saved: "", problems: [], files: [{ name: "scores/takeovers/list.json", sha256: "", parts: [part] }] }));
-        const offer = { company: "Cash Co", buyer: "Buyer", ticker: "AAPL", days: 20, price: 14, worth: 20, before: 10, shares: false, step: "Vote", stepDay: "2027-02-03", note: "Why so far", expected: "By May" };
-        const offers = [{ ...offer, company: "Old <b>Co</b>", days: 400, shares: true }, offer, { ...offer, company: "Near", days: 100, price: 19.9 }, { ...offer, company: "Small", before: 19 }, { ...offer, company: "Over", price: 21 }];
-        await page.route("**/takeovers.json", (route) => route.fulfill({ json: { day: "2027-01-07", offers } }));
+        const part = await put("records/files/odds-0", JSON.stringify(past)), code = await put("records/files/odds-1", readFileSync(new URL("../takeover_reading.js", import.meta.url)));
+        await put("records/lists/2027-01-08T134000Z.json", JSON.stringify({ saved: "", problems: [], files: [{ name: "scores/takeovers/odds.json", sha256: "", parts: [part] }, { name: "scores/takeovers/reading.js", sha256: "", parts: [code] }] }));
+        const offer = { ticker: "AAPL", company: "Cash Co", buyer: "Buyer", logo: "", signed: "2026-12-18", days: 20, price: 14, worth: 20, before: 10, beforeDay: "2026-12-01", about: true, shares: false, cash: 20, ratio: null, pays: "", extra: "", deal: 2e9, step: "Vote", stepDay: "2027-02-03", stage: "vote", note: "Why so far", expected: "Around January 7, 2028", closing: ["2028-01-07", "2028-01-07"], url: "https://www.sec.gov/Archives/x.htm", read: "2026-12-31" };
+        const offers = [{ ...offer, ticker: "OLD", company: "Old <b>Co</b>", days: 400, shares: true }, { ...offer, ticker: "KO", company: "Long Name (Sued Co)", days: 300, step: "Regulator sued", shares: true }, { ...offer, ticker: "NEAR", company: "Near", days: 100, price: 19.9 }, offer, { ...offer, ticker: "LOW", company: "Small", before: 19 }, { ...offer, ticker: "TOP", company: "Over", price: 21 }, { ...offer, ticker: "DAY", company: "No Day", closing: null, expected: "" }, { ...offer, ticker: "NO", company: "No Old", before: null }];
+        await page.route("**/takeovers.json", (route) => route.fulfill({ json: { day: "2027-01-07", rates: [[0.5, 4], [1, 5]], offers, over: [] } }));
         page.on("pageerror", (error) => wrong.push(String(error)));
         page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
+        const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), text = (place) => page.locator(place).allInnerTexts();
         await page.goto(`${address}/admin/takeovers`);
-        const names = (box) => page.locator(box + " .name").allTextContents(), said = () => page.locator("#said").textContent();
-        await page.locator("#list .row").first().waitFor();
-        out.past = [await page.locator("h1").textContent(), await names("#list"), await page.locator("#cols button").allTextContents(), await said()];
-        await page.locator("#list summary").first().click(); // the best known comes first
-        out.story = [await page.locator("#list .story > p").textContent(), await page.locator("#list .story dd").allTextContents(), await page.locator("#list .story a").evaluateAll((all) => all.map((one) => one.href)), await page.locator("#list .price .strong").allTextContents()];
-        await page.locator("#cols button").nth(1).click();
-        out.long = [await names("#list"), await said()];
-        await page.getByRole("button", { name: "Clear" }).click();
-        await page.locator("#ends button").nth(3).click();
-        await page.getByRole("button", { name: "Shareholders" }).click();
-        out.none = await page.locator("#list .none").count();
-        await page.getByRole("button", { name: "Clear" }).click();
-        await page.locator("#order").selectOption({ label: "Highest Premium" });
-        out.sorted = await names("#list");
-        await page.locator("#find").fill("high bid"); // the winner's name finds it too
-        out.winner = await names("#list");
-        await page.locator("#tabNow").click();
-        const rows = () => page.locator("#open .row").evaluateAll((all) => all.map((one) => [".name", ".time", ".gap", ".odd"].map((part) => one.querySelector(part).textContent)));
-        out.now = [await page.locator("h1").textContent(), await page.locator("#about").textContent(), await rows()];
-        await page.locator("#open summary").first().click();
-        out.next = [await page.locator("#open .story > p").textContent(), await page.locator("#open .story dd").allTextContents()];
-        await page.getByRole("button", { name: "Longest Wait" }).click();
-        out.oldest = (await rows())[0][0];
-        await page.locator("#findNow").fill("near");
-        out.found = await names("#open");
-        await page.reload(); // the tab stays
-        await page.locator("#open .row").first().waitFor();
-        out.stays = await page.locator("#past").isVisible();
-        await page.setViewportSize({ width: 360, height: 800 });
-        out.wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        await page.locator(".case h2").waitFor();
+        out.groups = await page.locator("#picture .wait").evaluateAll((all) => all.map((one) => [one.querySelector(".when b").textContent, one.querySelector(".share b").textContent, [...one.querySelectorAll(".dot > span:last-child")].map((dot) => dot.textContent)]));
+        out.lead = [...await text(".case h2"), ...await text(".case .meters small:last-child")];
+        await page.locator("#picture .find").fill("near");
+        out.found = await text(".case h2");
+        await page.getByRole("tab", { name: "Open Deals" }).click();
+        out.list = await page.locator(".it").evaluateAll((all) => all.map((one) => [one.querySelector("b").textContent, ...[...one.querySelectorAll(".right")].map((part) => part.textContent)]));
+        await page.locator(".it", { hasText: "Cash Co" }).click();
+        out.sum = await text(".proof dd");
+        await page.locator(".what input").fill("14");
+        out.lands = await text(".what b");
+        await page.locator(".it", { hasText: "Sued Co" }).click();
+        out.sued = [...await text(".answer"), (await text(".why dd")).includes("Trial in June.")];
+        await page.goBack();
+        out.back = await text(".title h2");
+        await page.reload();
+        await page.locator(".title h2").waitFor();
+        out.stays = await text(".title h2");
+        await page.getByRole("tab", { name: "Track Record" }).click();
+        out.record = [await text("#record .card:first-child tr:last-child td"), await text("#record .duo .table td"), await text(".suits a")];
+        out.wide = await wide();
+        await page.setViewportSize({ width: 360, height: 780 });
+        await page.goto(`${address}/admin/takeovers#deals`);
+        await page.reload();
+        await page.locator(".it").first().waitFor();
+        out.phone = [await page.locator(".mid").isVisible(), await text(".it .cost >> nth=3"), await wide()];
+        await page.locator(".it", { hasText: "Cash Co" }).click();
+        out.phone.push(await page.locator(".left").isVisible(), await wide());
         out.errors = wrong;
         return out;
     },
@@ -261,7 +263,7 @@ const cases = {
         page.on("pageerror", (error) => wrong.push(String(error)));
         page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
         await page.goto(`${address}/admin/fund-reports`);
-        await page.locator(".hits li").first().waitFor();
+        await page.locator(".hits .nm").first().waitFor(); // the headings come first
         out.all = await page.locator(".hits .nm").count(); // without the one that not everybody can buy
         await page.getByRole("button", { name: /^All 4$/ }).click();
         out.every = await page.locator(".hits .nm").count();
@@ -287,36 +289,32 @@ const cases = {
         out.young = [await page.locator(".grade").count(), await page.locator(".alert").first().textContent()];
         await page.getByRole("tab", { name: "Holdings" }).click();
         out.young.push(await page.locator("section:visible h2").allTextContents());
-        // What visitors get: the same without the grade, in the words, the code and the figures
+        // What visitors get: another page without the grade, in the words, the code and the figures. An admin gets the same one there
         const visitor = await device(boss), said = [], theirs = visitor.page;
         out.open = [await visitor.status("/fund-reports/of?fund=ZZZZ"), await visitor.status("/fund-reports/other"), await theirs.goto(`${address}/fund-reports`).then((answer) => [answer.status(), answer.headers()["x-robots-tag"] ?? ""])];
         theirs.on("pageerror", (error) => wrong.push(String(error)));
         theirs.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
         theirs.on("response", async (one) => { if (one.url().includes("/fund-reports")) said.push(await one.text().catch(() => "")); });
-        await theirs.reload();
-        await theirs.locator(".hits .nm").first().waitFor();
-        out.open.push(await theirs.title(), await theirs.locator("h1:visible").allTextContents(), await theirs.locator(".free-now").isVisible(), await theirs.getByRole("group", { name: "Grade" }).count());
-        await theirs.locator(".find input").fill("fcntx");
-        await theirs.locator(".hits .nm").first().click();
-        await theirs.locator(".tabs").waitFor();
-        out.open.push(await theirs.locator("h1:visible").allTextContents(), await theirs.locator("#part-Summary .q").allTextContents(), await theirs.getByRole("tab").allTextContents());
-        await theirs.goto(`${address}/fund-reports?compare=FCNTX,VOO`);
-        await theirs.locator("table.side").waitFor();
+        for (const [asked, shown] of [["", ".tl"], ["?tab=funds", ".ls tbody a"], ["?fund=FCNTX", ".ans"], ["?tab=mine", ".say1:visible"], ["?compare=FCNTX,VOO", "table.side"], ["?tab=table", ".hits .nm"]]) { await theirs.goto(`${address}/fund-reports${asked}`); await theirs.locator(shown).first().waitFor(); }
+        out.open.push(await theirs.title(), await theirs.getByRole("group", { name: "Grade" }).count());
         const names = await visitor.json("/fund-reports/names"), one = await visitor.json("/fund-reports/of?fund=FCNTX");
-        out.open.push(said.length > 3, said.flatMap((text) => text.match(/.{0,40}(?:grade|"odds"|"past"|"cuts").{0,20}/gi) ?? []), names.funds.map((fund) => fund[4]), one.fund.signs.map(([place]) => place !== null));
-        await page.goto(`${address}/admin/fund-reports?fund=FCNTX`); // an admin sees the grade at the address for everybody
+        out.open.push(said.length > 9, said.flatMap((text) => text.match(/.{0,40}(?:grade|"odds"|"past"|"cuts").{0,20}/gi) ?? []), names.funds.map((fund) => fund[4]), one.fund.signs.map(([place]) => place !== null));
+        await page.goto(`${address}/fund-reports`);
+        await page.locator(".tl").first().waitFor();
+        out.open.push(/grade/i.test(await page.content()));
+        await page.goto(`${address}/admin/fund-reports?fund=FCNTX`); // the grades have the older page for themselves
         await page.locator(".grade").waitFor();
         out.open.push(new URL(page.url()).pathname + new URL(page.url()).search);
         out.errors = wrong;
         return out;
     },
-    async newFundReports() { // the new page at ?new=1, with the files that the test before this one has put there
+    async newFundReports() { // the page for everybody, with the files that the test before this one has put there
         const visitor = await device(boss), { page } = visitor, wrong = [], out = {}, file = readFileSync(pictures), lists = readFileSync(pictures.replace("grades.bin", "holdings.bin"));
         for (const [name, body] of [["grades", file], ["holdings", lists]]) await fetch(`${address}/backup/records/fund-check/${name}.bin`, { method: "PUT", headers: { authorization: "Bearer copy-key", "x-sha256": createHash("sha256").update(body).digest("hex") }, body });
         page.on("pageerror", (error) => wrong.push(String(error)));
         page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
-        const answer = await page.goto(`${address}/fund-reports?new=1`);
-        out.opened = [answer.status(), answer.headers()["x-robots-tag"], /grade/i.test((await answer.text()).split("admin-page").slice(1).join())];
+        const answer = await page.goto(`${address}/fund-reports`);
+        out.opened = [answer.status(), answer.headers()["x-robots-tag"] ?? "", /grade/i.test((await answer.text()).split("admin-page").slice(1).join())];
         const title = page.locator(".mn h2"), own = page.locator(".ow"), fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
         await page.locator(".tl").first().waitFor();
         out.first = [await title.textContent(), await page.locator(".ch > button").count(), await fits()];
@@ -333,10 +331,10 @@ const cases = {
         await page.getByRole("link", { name: "My Funds" }).click();
         await own.first().waitFor();
         out.mine = [await own.count(), await page.locator(".say1:visible").textContent(), await page.locator(".ex").count()];
-        await page.goto(`${address}/fund-reports?new=1&compare=FCNTX,VOO`);
+        await page.goto(`${address}/fund-reports?compare=FCNTX,VOO`);
         await page.locator("table.side").waitFor();
         out.compared = [await page.locator(".cmp h1").textContent(), await fits()];
-        out.old = [await visitor.status("/fund-reports/of?fund=SCHD"), await visitor.status("/fund-reports/of?fund=SCHD&new=1")]; // the funds without a grade are on the new page only
+        out.old = [await visitor.status("/fund-reports/of?fund=SCHD"), await visitor.status("/fund-reports/of?fund=SCHD&new=1")]; // the funds without a grade only for a page that asks for them
         out.errors = wrong;
         return out;
     },
@@ -424,32 +422,39 @@ const cases = {
         await set({ people: Array.from({ length: 57 }, (_, n) => { const who = `${first[n % 10]} ${last[n % 6]}`, email = `${who.toLowerCase().replace(" ", ".")}${n}@example.com`; return { user_id: n % 3 ? `google-oauth2|made-${n}` : `auth0|made-${n}`, name: n % 7 ? who : email, email, email_verified: n % 9 !== 3, created_at: day(n * 1.7 + 1), last_login: day(n % 40), logins_count: 1 + n % 12, blocked: n === 5 }; }) });
         const ann = await device(user("ann", { name: "<img src=x onerror=document.title='bad'>" })), phone = Boolean(process.env.PHONE);
         await ann.signIn();
-        const admin = await device(boss, phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }), { page } = admin, wrong = [], shot = async (what) => { if (pictures) await page.screenshot({ path: `${pictures}/${what}.png`, fullPage: true }); };
+        const admin = await device(boss, phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), { page } = admin, wrong = [], shot = async (what) => { if (pictures) await page.screenshot({ path: `${pictures}/${what}.png`, fullPage: true }); };
         page.on("pageerror", (error) => wrong.push(String(error)));
-        page.on("console", (line) => { if (line.type() === "error" && !line.location().url.includes("/live/prices-of")) wrong.push(line.text()); });
+        page.on("console", (line) => { if (line.type() === "error" && !line.location().url.includes("/live/")) wrong.push(line.text()); });
         page.on("dialog", (dialog) => dialog.accept());
         const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         await admin.signIn("/admin");
         await page.goto(`${address}/admin#accounts`);
-        const row = (text) => page.locator("#people tbody tr", { hasText: text });
+        const row = (text) => page.locator("#people button", { hasText: text }), fits = (text) => page.locator("#state", { hasText: text }).waitFor();
         await row("Boss").first().waitFor();
         await page.getByText("signed in within 30 days").waitFor();
-        const out = { at: new URL(page.url()).pathname, total: parseInt(await page.locator("#total").textContent(), 10) >= 59, rows: await page.locator("#people tbody tr").count(), blocked: /[1-9]\d* blocked/.test(await page.locator("#some").textContent()) };
+        const out = { at: new URL(page.url()).pathname, total: parseInt(await page.locator("#some b").textContent(), 10) >= 59, rows: await page.locator("#people button").count(), blocked: /[1-9]\d* blocked/.test(await page.locator("#some").textContent()) };
         await shot("list");
         out.wide = [await wide()];
         await page.locator("#after").click();
         await page.getByText("Page 2 of 2").waitFor();
+        out.only = [];
+        for (const name of ["Blocked", "Not Confirmed", "New This Week", "All"]) { // each asks again, from the first page
+            await page.locator("#filters").getByRole("button", { name, exact: true }).click();
+            if (name === "All") await page.getByText("Page 1 of 2").waitFor(); else await fits("fit");
+            out.only.push(await page.locator("#people .tag").evaluateAll((tags) => [...new Set(tags.map((one) => one.textContent))].sort().join()));
+        }
         await page.locator("#q").fill(user("ann").email);
-        await page.getByRole("button", { name: "Search" }).click();
-        await page.getByText("1 account fits").waitFor();
+        await page.getByRole("button", { name: "Search", exact: true }).click();
+        await fits("1 account fits");
         out.title = await page.title();
         await save(ann, "portfolio", book); await save(ann, "watchlist", ["KO", "AAPL"]); await save(ann, "watchlists", { lists: [{ name: "Growth", stocks: ["NKE"] }] });
         await set({ people: [{ user_id: user("ann").sub, name: "Ann Example", email: user("ann").email, email_verified: true, created_at: day(9), last_login: day(1), last_ip: "203.0.113.7", logins_count: 6 }] });
-        await row(user("ann").email).locator("button").click();
+        await row(user("ann").email).click();
         await page.getByRole("heading", { name: "Retirement" }).waitFor();
+        out.beside = await page.locator("#people").isVisible() !== phone;
         await shot("account");
         out.wide.push(await wide());
-        const box = page.locator("section", { has: page.getByRole("heading", { name: "Portfolios", exact: true }) }), lists = async () => (await ann.json("/account/lists")).lists;
+        const box = page.locator(".box", { has: page.getByRole("heading", { name: "Portfolios", exact: true }) }), lists = async () => (await ann.json("/account/lists")).lists;
         await box.getByRole("button", { name: "Change" }).click();
         await box.getByLabel("Shares of NKE").fill("12.5");
         await box.getByLabel("Remove KO").click();
@@ -457,29 +462,29 @@ const cases = {
         await box.getByRole("button", { name: "Save Changes" }).click();
         await page.getByText("Saved. Their browsers").waitFor();
         out.lots = JSON.parse((await lists()).portfolio.text);
-        const named = page.locator("section", { has: page.getByRole("heading", { name: "Watchlist", exact: true }) });
+        const named = page.locator(".box", { has: page.getByRole("heading", { name: "Watchlist", exact: true }) });
         await named.getByRole("button", { name: "Change" }).click();
         await named.getByRole("button", { name: "Remove Everything Here" }).click();
         await page.getByText("Removed.").waitFor();
         out.emptied = (await lists()).watchlist.text;
-        await page.getByRole("button", { name: "Block" }).click();
-        await page.getByRole("button", { name: "Unblock" }).waitFor();
-        await page.getByRole("button", { name: "Delete…" }).click();
+        await page.locator(".act").getByRole("button", { name: /^Block/ }).click();
+        await page.locator(".act").getByRole("button", { name: /^Unblock/ }).waitFor();
+        await page.locator(".act").getByRole("button", { name: /^Delete/ }).click();
         const sure = page.getByRole("button", { name: "Delete for Good" });
         out.careful = await sure.isDisabled();
         await page.getByPlaceholder(user("ann").email).fill(user("ann").email);
         await shot("delete");
         await sure.click();
         await page.getByText("The account is deleted.").waitFor();
-        await page.getByText("No account fits this.").waitFor();
+        await fits("No account fits this.");
         await page.locator("#log summary").click();
         await page.locator("#entries").getByText("Deleted it").first().waitFor();
-        await page.locator("#q").fill(""); await page.getByRole("button", { name: "Search" }).click(); await row("Boss").first().waitFor();
-        await page.locator("#log").screenshot(pictures ? { path: `${pictures}/log.png` } : {});
+        await page.locator("#q").fill(""); await page.getByRole("button", { name: "Search", exact: true }).click(); await row("Boss").first().waitFor();
+        await shot("log");
         out.wide.push(await wide());
         await page.goto(`${address}/account`);
         await page.getByRole("link", { name: "Look After All Accounts" }).click();
-        await page.getByRole("link", { name: "Accounts", exact: true }).click();
+        await page.locator("#tabs").getByRole("link", { name: "Accounts" }).click();
         await row("Boss").first().waitFor();
         return { ...out, wrong };
     },
@@ -520,7 +525,7 @@ const cases = {
         const { came, numbers, networks } = await admin.json("/admin/posts");
         out.results = [came, numbers.first.x.views, networks.map((one) => one.name)];
         await at(OPEN + 864e5);
-        out.opened = (await admin.json("/admin/overview")).opened;
+        out.opened = (await admin.json("/admin/visits")).opened;
         out.agent = [(await (await admin.context.request.fetch(`${address}/backup/decisions`, { headers: KEY })).json()).posts.first.state, await admin.status("/backup/decisions")];
         const { log } = await admin.json("/admin/log");
         out.log = [...new Set(log.map((entry) => entry.what))].filter((what) => what.startsWith("marketing")).sort();
@@ -529,39 +534,62 @@ const cases = {
     // The other three tabs as an admin presses them
     async tabs() {
         await at(OPEN); await fill();
-        const phone = Boolean(process.env.PHONE), admin = await device(boss, phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }), { page } = admin, wrong = [], wide = [], out = { wrong, wide };
+        const run = (conclusion, hours, status = "completed") => ({ status, conclusion, updated_at: new Date(OPEN - hours * 36e5).toISOString(), html_url: "https://github.com/someone/site/actions/runs/1" });
+        await fetch(`${address}/test/runs`, { method: "POST", body: JSON.stringify({ good: [run("cancelled", 1), run("success", 5), run("failure", 29)], bad: [run(null, 0, "in_progress"), run("failure", 3), run("success", 27)], late: [run("success", 50)] }) });
+        await fetch(`${address}/test/visits`, { method: "POST", body: JSON.stringify([["20261230", "new"], ["20261230", "new"], ["20270105", "new"], ["20270106", "back"], ["20270106", "looked"], ["20270106", "at./stock/KO"], ["20270106", "read.us.2026-12-30-not-a-story"]]) });
+        const phone = Boolean(process.env.PHONE), admin = await device(boss, phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), { page } = admin, wrong = [], wide = [], out = { wrong, wide };
         page.on("pageerror", (error) => wrong.push(String(error)));
-        page.on("console", (line) => { if (line.type() === "error") wrong.push(line.text()); });
+        page.on("console", (line) => { if (line.type() === "error" && !line.location().url.includes("/live/")) wrong.push(line.text()); });
         page.on("dialog", (dialog) => dialog.accept());
-        const seen = async (what) => { wide.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); if (pictures) await page.screenshot({ path: `${pictures}/${what}.png`, fullPage: true }); }, title = (text) => page.getByRole("heading", { level: 1, name: text }).waitFor();
+        const seen = async (what) => { wide.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)); if (pictures) await page.screenshot({ path: `${pictures}/${what}.png`, fullPage: true }); }, title = (text) => page.getByRole("heading", { level: 2, name: text }).waitFor(), part = (name) => page.locator("#tab .pills").getByRole("link", { name }).click(), open = (name) => page.locator("#tabs").getByRole("link", { name }).click();
         await admin.signIn("/admin");
         await page.goto(`${address}/admin`);
-        await page.getByText("1 stock page is missing").waitFor();
-        out.needs = await page.locator(".need b").allTextContents();
-        await page.getByRole("button", { name: "New Accounts" }).click();
-        await page.getByText("Accounts opened on each day").waitFor();
+        await page.locator(".kpi small", { hasText: "In 7 days" }).waitFor();
+        await page.locator(".kpi small", { hasText: "Strategies, Fund Reports" }).waitFor();
+        out.numbers = [await page.locator(".kpi b").first().textContent(), await page.locator(".kpi b").nth(3).textContent()];
+        out.running = await page.locator(".run .ln:not(.fold)").evaluateAll((all) => all.map((one) => `${one.querySelector("b").textContent}: ${one.lastChild.textContent}`));
         await seen("overview");
-        await page.getByRole("link", { name: "Marketing", exact: true }).click();
-        await title("2 Posts Wait for Your Yes"); await seen("plan");
-        await page.locator(".plan .cover").first().click({ force: true }); // the picture opens the post as well as its name and button
-        await title("First"); await seen("post");
-        await page.getByRole("button", { name: "Open picture 2 large" }).click();
-        await page.waitForFunction(() => document.querySelector("dialog img")?.naturalWidth === 1); await seen("large");
+        await page.locator(".ms").getByRole("button", { name: "New Accounts" }).click();
+        await page.locator('svg[aria-label^="New Accounts per day"]').waitFor();
+        await page.locator(".dec button.cv").click(); // the picture of the next post, large
+        await page.waitForFunction(() => document.querySelector("dialog img")?.naturalWidth === 1);
         await page.keyboard.press("Escape");
         await page.locator("dialog").waitFor({ state: "detached", timeout: 5000 });
-        out.closed = await page.locator("dialog").count();
+        await page.locator(".dec").getByRole("button", { name: "Not This One" }).click();
+        await page.locator(".dec h2", { hasText: "Second" }).waitFor();
+        out.decided = await page.locator(".kpi b").first().textContent();
+        await open("Visitors");
+        await title("4 Visits in"); await seen("visitors");
+        out.visitors = [await page.locator(".fn", { hasText: "KO" }).count(), await page.locator(".fn", { hasText: "Not A Story" }).count()];
+        await page.locator("#tab .pills").getByRole("button", { name: "7 Days" }).click();
+        await title("2 Visits in 7 Days");
+        await open("Marketing");
+        await page.locator("#tab .ls").waitFor(); await seen("plan");
+        await part("Library");
+        await title("1 Post You Can Use"); await seen("library");
+        await page.locator(".sh a", { hasText: "First" }).click();
+        await title("First");
+        await page.getByRole("button", { name: "Use It After All" }).click();
+        await page.getByRole("button", { name: "Approve", exact: true }).waitFor(); await seen("post");
         await page.getByRole("link", { name: "Next Waiting Post" }).click();
         await title("Second");
         await page.getByRole("link", { name: "Next Waiting Post" }).click();
         await title("First");
+        await page.locator(".md button.cv").first().click();
+        await page.waitForFunction(() => document.querySelector("dialog img")?.naturalWidth === 1); await seen("large");
+        await page.keyboard.press("Escape");
+        await page.locator("dialog").waitFor({ state: "detached", timeout: 5000 });
+        out.closed = await page.locator("dialog").count();
         await page.getByRole("button", { name: "Change" }).click();
         await page.getByLabel("Title").fill("First, Changed");
         await page.getByRole("button", { name: "Save" }).click();
         await title("First, Changed");
-        await page.getByRole("button", { name: "Approve" }).click();
+        await page.getByRole("button", { name: "Approve", exact: true }).click();
+        await open("Overview");
+        await page.locator(".due", { hasText: "1 post is due: First, Changed" }).getByRole("link", { name: "Open It" }).click();
         await page.getByRole("button", { name: "Mark as Posted" }).click();
-        await page.getByText("Posted Jan 8, 2027").waitFor();
-        await page.getByRole("link", { name: "Results" }).click();
+        await page.locator(".md dd", { hasText: "Jan 8, 2027" }).first().waitFor();
+        await part("Results");
         await page.getByRole("button", { name: "Type In Numbers" }).click();
         await page.locator("form select").nth(1).selectOption("x");
         await page.getByLabel("Views").fill("1234");
@@ -569,21 +597,26 @@ const cases = {
         await page.getByText("Saved.", { exact: true }).waitFor();
         await page.getByRole("button", { name: "Done" }).click();
         await page.locator(".figs").first().getByText("1,234").waitFor(); await seen("results");
-        await page.getByRole("link", { name: "Library" }).click();
-        await title("3 Films and Picture Posts"); await seen("library");
+        await part("Plan");
         await page.getByRole("link", { name: "Add a Post" }).click();
         await page.locator("#files").setInputFiles({ name: "Card one.png", mimeType: "image/png", buffer: DOT });
         await page.getByLabel("Title").fill("Our Own <i>Card</i>");
         await seen("add");
         await page.getByRole("button", { name: "Add", exact: true }).click();
         await title("Our Own <i>Card</i>");
-        await page.waitForFunction(() => document.querySelector(".look img")?.naturalWidth === 1);
+        await page.waitForFunction(() => document.querySelector(".show img")?.naturalWidth === 1);
         await page.getByRole("button", { name: "Delete" }).click();
-        await title("3 Films and Picture Posts");
-        await page.getByRole("link", { name: "Records", exact: true }).click();
-        await title("1 Day Is Missing"); await seen("records");
-        out.missing = await page.locator(".days .missing").evaluateAll((all) => all.map((one) => one.title));
-        await page.goBack(); await title("3 Films and Picture Posts");
+        await title("2 Posts You Can Use");
+        await open("System");
+        await page.locator(".jb").waitFor(); await seen("jobs");
+        out.jobs = await page.locator(".jb > div").evaluateAll((all) => all.map((one) => [one.querySelector("b").textContent, one.querySelector(".when b")?.textContent ?? "", [...one.querySelectorAll(".dt i")].map((light) => light.className || "ok").join(" ")]));
+        await part("Costs");
+        await page.getByText("$17 to $22 a month.").waitFor(); await seen("costs");
+        await page.goto(`${address}/admin#records`); // where the records were before
+        await page.getByText("1 day is missing.").waitFor(); await seen("records");
+        out.missing = await page.locator(".dy .missing").evaluateAll((all) => all.map((one) => one.title));
+        await part("Jobs"); await page.locator(".jb").waitFor();
+        await page.goBack(); await page.locator(".cal").waitFor();
         return out;
     },
 };

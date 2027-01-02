@@ -58,7 +58,7 @@ const keepLists = () => account?.then(({ changed }) => changed(isFree)).then(aga
 
 // visitors.js counts them, without knowing who they are. A program that only opens pages never taps, types or scrolls, and one that drives
 // a browser says so. Whatever couldn't be sent before the next page opened goes along with that one's
-const counts = site.follow && navigator.cookieEnabled && !navigator.webdriver;
+const counts = site.follow && !/^\/admin(\/|$)/.test(location.pathname) && navigator.cookieEnabled && !navigator.webdriver;
 const UNSAID = "offherd-unsaid";
 let saying = Promise.resolve();
 const unsaid = new Set((() => { try { return JSON.parse(sessionStorage.getItem(UNSAID)) ?? []; } catch { return []; } })());
@@ -171,7 +171,7 @@ function placeOf(link, places) {
     const file = asked ? [page, ...asked.split("&").map((part) => part.split("=").map(word).join("-"))].join("/") : page;
     return `${site.base}/${places.has(file) ? file : link}`;
 }
-const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": "markets?part=Market+Health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
+const VIEWS = { "All Markets": "market", "Earnings Calendar": "markets?view=Calendar", "Economic Reports": "markets?view=Calendar&part=Economic+Reports", "How Our Estimates Did": "markets?view=Calendar&part=How+Our+Estimates+Did", "Dividends and Splits": "markets?view=Calendar&part=Dividends+and+Splits", "Biggest Gainers": "markets?view=Big+Movers&movers=Gainers", "Biggest Losers": "markets?view=Big+Movers&movers=Losers", "Market Health": "markets?part=Market+Health", "Create Your Own": "screener?view=build", "On the Most Lists": "screener?view=match", "Option Strategies": "options?view=strategies", "Company Announcements": "markets?view=Market+Pulse&pulse=announcements", "Insider Trades": "markets?view=Market+Pulse&pulse=insiders" };
 
 // Leads to what was picked in a search
 async function openFound([kind, key, part]) {
@@ -539,17 +539,24 @@ function startCompany() {
         if (!now?.price) return;
         if (!(Date.now() - price?.dataset.written < 2 * EVERY)) price ? price.outerHTML = now.price : $(".co-top").insertAdjacentHTML("beforeend", now.price);
         // A figure that the scan data lacks isn't sent, so what the page took from elsewhere stays
-        all("[data-now]").forEach((figure) => { const newest = now.figures?.[figure.dataset.now]; if (newest) figure.innerHTML = newest; });
+        all("[data-now]").forEach((figure) => {
+            const newest = now.figures?.[figure.dataset.now];
+            if (!newest) return;
+            figure.innerHTML = newest;
+            if (figure.closest(".ov-side, .ov-strip")) figure.textContent = figure.textContent.replace(/^([$₹]) /, "$1").replace(/ ([BMT%x])$/, "$1"); // the first tab writes $4.90T without gray parts
+        });
     };
     if (site.follow) {
         freshen().catch(console.error);
         follow(freshen);
         if ($(".co-news")) newest(`live/news-${shardOf(ticker)}.json`).then((answer) => answer?.json()).then((found) => {
             const list = $(".st-key-block_news .co-news");
-            if (list && found?.[ticker]) {
+            if (list && found?.[ticker]?.includes("co-news")) {
                 const next = document.createElement("template");
                 next.innerHTML = found[ticker];
-                list.replaceWith($(".co-news", next.content));
+                const fresh = $(".co-news", next.content), first = $(".ov-news"); // the first tab has the newest three
+                first?.replaceChildren(...[...fresh.children].slice(0, first.children.length).map((line) => line.cloneNode(true)));
+                list.replaceWith(fresh);
             }
         }).catch(console.error);
     }

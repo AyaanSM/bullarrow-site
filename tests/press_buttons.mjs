@@ -115,7 +115,20 @@ const CHECKS = {
         await story(page);
         await changes(page, page.locator(".st-key-view button").nth(1));
     },
-    "/screener": (page) => changes(page, page.locator(".st-key-sc_scope button").nth(1)),
+    "/screener": async (page) => {
+        await changes(page, page.locator('[data-id="choose_fast-growers"]').first());
+        const tab = async (name, its) => { await page.locator(".st-key-sc_tabs a", { hasText: name }).first().click(); await page.locator(its).first().waitFor(); };
+        await tab("On the Most", ".ml li");
+        await tab("Professional", ".pr-head");
+        const rules = await page.locator(".pr-head").count();
+        await page.locator('[data-id="pro_drop_0"]').first().click();
+        await page.waitForFunction((before) => document.querySelectorAll(".pr-head").length === before - 1, rules);
+        await page.locator('[data-id="pro_low_0"]').first().fill("12.5"); // a limit with a decimal
+        await page.keyboard.press("Enter");
+        await page.waitForURL(/12\.5/);
+        const odd = /undefined|NaN|Traceback|\bnan\b/.exec(await page.locator("#page").innerText());
+        if (odd) throw new Error(`Professional says ${odd[0]}`);
+    },
     "/watchlist": async (page) => {
         await page.locator(".st-key-watch_add input").click();
         await page.keyboard.type("NVDA", { delay: 30 });
@@ -124,6 +137,13 @@ const CHECKS = {
     "/charts": chart,
     "/stock/AAPL": async (page) => {
         await story(page);
+        const tabs = page.locator(".co-nav a");
+        for (const tab of [...(await tabs.all()).slice(1), tabs.first()]) { // each tab shows its own part and no other
+            await tab.click();
+            const shown = await page.evaluate(() => [...document.querySelectorAll('[class*="st-key-group_"]')].filter((part) => part.offsetHeight).map((part) => part.className.match(/group_([\w-]+)/)[1]).filter((name) => name !== "open" && name !== "top").join());
+            if (`#${shown}` !== await tab.getAttribute("href")) throw new Error(`The tab ${await tab.innerText()} shows ${shown}`);
+        }
+        await page.locator('.ov-go[href="#key-numbers"]').filter({ visible: true }).first().click();
         await page.getByRole("button", { name: /Add a Number/ }).first().click();
         await page.locator('.st-key-block_key-numbers [data-testid="stPopoverBody"]').first().waitFor();
         await page.keyboard.press("Escape");
@@ -144,56 +164,6 @@ const CHECKS = {
         await page.locator("[data-answers] :is(.wa, .cr) h3", { hasText: "Apple" }).waitFor();
     },
     "/company-worries": async (page) => {
-        if (!(await page.locator('[data-part="offherd_worries"]').count())) return; // built without the private texts
-        await page.locator(".cw-fears [data-fear]").nth(1).click(); // another fear in the large picture
-        await page.locator('.cw-fears [data-fear="1"][aria-pressed="true"]').waitFor();
-        await page.locator(".cw-heat tbody [data-word]").first().waitFor();
-        const past = page.locator('.cw-spans [data-span="1"]');
-        if (await past.count()) { await past.click(); await page.locator(".cw-two .cw-card[data-word]").nth(3).waitFor(); }
-        await page.locator(".cw-ask input").fill("tariffs");
-        await page.keyboard.press("Enter");
-        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
-        await page.reload({ waitUntil: "load" }); // the address of a search, as somebody would send it
-        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
-        await page.goBack(); // one step back, not out of the page
-        await page.locator('.cw-tabs [data-tab=""][aria-current]').waitFor();
-        await page.locator('.cw-tabs [data-tab="companies"]').click();
-        await page.locator(".cw-large [data-company]").first().click();
-        await page.locator(".cw-tiles b").first().waitFor();
-        await page.locator('.cw-kinds button', { hasText: "Rewritten" }).click();
-        await page.locator(".cw-view ins").first().waitFor();
-        await page.locator(".cw-swap").click();
-        const long = page.locator('.cw-kinds button', { hasText: "Five Years" });
-        if (await long.count()) { await long.click(); await page.locator(".cw-from [data-word]").first().waitFor(); }
-        await page.locator('.cw-kinds button', { hasText: "Industry" }).click();
-        await page.locator(".cw-table .cw-me").waitFor();
-        await page.locator(".cw-path button").click();
-        await page.locator('.cw-ways-two [data-tab="rankings"]').click();
-        await page.locator('.cw-table [data-by="3"]').click();
-        await page.locator(".cw-table tbody tr").nth(5).click();
-        await page.locator(".cw-name").waitFor();
-        await page.locator('.cw-tabs [data-tab="scares"]').click();
-        await page.locator(".cw-cloud svg path[data-line]").first().waitFor({ state: "attached" });
-        await page.locator('.cw-tools [name="year"]').selectOption("2008");
-        if (await page.locator(".cw-year").count() !== 1) throw new Error("a chosen year stands alone");
-        await page.locator('.cw-tools [name="year"]').selectOption("");
-        await page.locator(".cw-year").nth(2).locator("summary").click();
-        await page.locator(".cw-year[open] [data-scare]").last().click();
-        await page.locator(".cw-chart").first().waitFor();
-        await page.locator(".cw-next button").first().click();
-        await page.locator(".cw-path button").click();
-        await page.locator('.cw-whose [data-tab="leaders"]').click();
-        await page.locator(".cw-whose [data-tab=leaders][aria-pressed=true]").waitFor();
-        await page.locator("[data-day]").first().click();
-        await page.locator(".cw-scare tbody tr").first().waitFor();
-        await page.locator(".cw-path button").click();
-        await page.locator("[data-day]").first().waitFor();
-        for (const [asked, tab] of [["view=topics", ""], ["word=AI+tools", ""], ["view=companies", "companies"], ["view=rankings", "companies"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"]]) { // links on other pages
-            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
-            await page.locator(`.cw-tabs [data-tab="${tab}"][aria-current]`).waitFor();
-        }
-    },
-    "/company-worries?new=1": async (page) => { // the new page, until it takes the place of the one above
         if (!(await page.locator('[data-part="offherd_worries"]').count())) return;
         const its = page.locator(".fears"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
         await its.locator(".proof .q.t mark").first().waitFor();
@@ -241,8 +211,12 @@ const CHECKS = {
         await its.locator('[data-value="leaders"]').click();
         await its.locator(".sc tbody tr").first().click();
         await its.locator(".mid .six tbody tr").first().waitFor();
+        for (const [asked, name] of [["view=topics", "fears"], ["word=AI+tools", "fears"], ["view=companies", "companies"], ["company=AAPL", "companies"], ["view=rankings", "table"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"], ["new=1", "fears"]]) { // links on other pages and older ones
+            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
+            await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
+        }
     },
-    "/takeovers?new=1": async (page) => { // the new page, until it takes the place of the one in takeovers_view.py
+    "/takeovers": async (page) => {
         const part = (find) => page.locator(`.deals ${find}`), said = async (find) => part(find).first().innerText();
         await part(".case h2").waitFor();
         if (await page.locator(".to-main").isVisible()) throw new Error("The older page still shows below the new one");
@@ -264,6 +238,78 @@ const CHECKS = {
         await part('[data-value="failed"]').click();
         await part(".it").nth(1).click();
         await part(".md .tag.fail").waitFor();
+        await page.goto(`${page.url().split("?")[0]}?old=1`, { waitUntil: "load" }); // the page before it
+        await page.locator(".to-main").waitFor();
+    },
+    "/options?new=1": async (page) => { // the new page, visitor_tools/trades.js
+        const part = (find) => page.locator(`.optiontool ${find}`), said = (find) => part(find).first().innerText();
+        await part(".an h2").waitFor();
+        await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
+        const first = await said(".an h2");
+        await part('.tm button[aria-pressed="false"]').first().click();
+        if ((await said(".an h2")) === first) throw new Error("Another contract doesn't open on the map");
+        await part(".an .bt").click();
+        await part(".tell").waitFor();
+        const told = await said(".tell");
+        await part("#grid").click({ position: { x: 400, y: 60 } });
+        if ((await said(".tell")) === told) throw new Error("Another price and date change nothing");
+        await page.goBack();
+        await part(".an h2").waitFor();
+        await part('.top [data-tab="stocks"]').click();
+        await part('.top [data-tab="overview"]').click();
+        await page.goBack();
+        await part(".spl").first().waitFor(); // the stocks again
+        for (const [name, its] of [["contracts", ".rw"], ["stocks", "circle[data-contract]"], ["open-and-ended", ".one strong"]]) {
+            await part(`.top [data-tab="${name}"]`).click();
+            await part(its).first().waitFor();
+            const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
+            if (odd) throw new Error(`${name} says ${odd[0]}`);
+        }
+    },
+    "/strategies": async (page) => { // visitor_tools/strategies.js
+        const part = (find) => page.locator(`.strategytool ${find}`), said = (find) => part(find).first().innerText();
+        await part(".ch svg").waitFor();
+        const chosen = '.rc[aria-pressed="true"]', first = await said(chosen);
+        await part('.rc[aria-pressed="false"]').first().click();
+        if ((await said(chosen)) === first) throw new Error("Another strategy doesn't open");
+        const axis = await part(".ch").textContent();
+        await part('[data-span="1Y"]').click();
+        if ((await part(".ch").textContent()) === axis) throw new Error("Another span changes nothing in the chart");
+        for (const [name, its] of [["results", ".g tbody tr"], ["holdings", ".st > *"], ["checks", ".g tbody tr"]]) {
+            await part(`.top [data-tab="${name}"]`).click();
+            await part(its).first().waitFor();
+            const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
+            if (odd) throw new Error(`${name} says ${odd[0]}`);
+        }
+        await page.goBack();
+        await part('.top [data-tab="holdings"][aria-current]').waitFor();
+    },
+    "/realistic-growth": async (page) => { // visitor_tools/realistic.js
+        const part = (find) => page.locator(`.growtool ${find}`), said = (find) => part(find).first().innerText();
+        await part(".say h2").waitFor();
+        const first = await said(".say h2"), odds = await said(".odds b");
+        await part(".sw button").last().click();
+        if ((await said(".odds b")) === odds) throw new Error("Another P/E changes nothing");
+        await part('.pick button[aria-pressed="false"]').first().click();
+        if ((await said(".say h2")) === first) throw new Error("Another company doesn't open on Big Picture");
+        await part(".first > .bt").click();
+        await part(".ctl").waitFor();
+        const growth = await said(".tiles b");
+        await part(".seg button").first().click();
+        if ((await said(".tiles b")) === growth) throw new Error("Another return changes nothing");
+        await page.goBack();
+        await part(".say h2").waitFor();
+        await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
+        for (const [name, its] of [["compare", ".tb tbody tr"], ["mine", ".tb tbody tr"], ["history", ".heat td"]]) {
+            await part(`.top [data-tab="${name}"]`).click();
+            await part(its).first().waitFor();
+            const odd = /undefined|null|NaN|Infinity/.exec(await said(".in1"));
+            if (odd) throw new Error(`${name} says ${odd[0]}`);
+        }
+        await page.goBack();
+        await part(".key").first().waitFor(); // My Stocks, the step before
+        await page.goBack();
+        await part(".chips").first().waitFor();
     },
     "/boss-pay": async (page) => {
         const its = page.locator(".paytool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
@@ -298,38 +344,37 @@ const CHECKS = {
         await its.locator(".bgt tbody tr", { hasText: "Pfizer" }).waitFor(); // followed above
     },
     "/private-loans": async (page) => {
-        await page.locator('[data-chart="wave"] svg path').first().waitFor({ state: "attached" });
-        const tab = (name) => page.locator(".pl-tabs a", { hasText: name }).click();
-        await tab("Industries");
-        await page.locator("a.pl-dumb", { hasText: "Software" }).click();
-        await page.locator("h2", { hasText: /^Software: / }).waitFor();
-        await page.locator(".pl-move summary").first().click();
-        await page.locator(".pl-move[open] td").first().waitFor();
-        await tab("Your Funds");
-        await page.locator('[data-quick="OBDC"]').click();
-        await page.locator('[data-less="OBDC"]').click();
-        await page.locator(".pl-badge").waitFor();
-        await tab("Private Equity");
-        await page.locator('[data-chart="equity"] svg rect').first().waitFor({ state: "attached" });
-        await tab("Startups");
-        await page.locator('[data-chart="startups"] svg rect').first().waitFor({ state: "attached" });
-        await tab("Compare a Loan");
-        await page.locator(".pl-find input").fill("petvet");
-        await page.locator(".pl-hits a", { hasText: "PetVet" }).first().click();
-        await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
-        await page.locator(".pl-chart svg path").first().waitFor({ state: "attached" });
-        await page.locator(".pl td a[href*='fund=']").first().click();
-        await page.locator(".pl [data-kind=lo]").click();
-        await page.locator(".pl .pl-tag.lo").first().waitFor();
-        await page.goto(`${page.url().split("?")[0]}?fund=blackstone-private-credit-fund`, { waitUntil: "load" });
-        await page.locator(".pf-ask input").fill("250000");
-        await page.locator('.pf-ask [data-class="S"]').click();
-        await page.locator(".pf-answer", { hasText: "$9,125 a year" }).waitFor();
-        await page.locator('.pf-tabs [data-tab="loans"]').click();
-        await page.locator(".pl .pl-tag.lo").first().waitFor();
-        await page.goBack();
-        await page.goBack();
-        await page.locator("h1", { hasText: "PetVet Care Centers" }).waitFor();
+        const its = page.locator(".privatetool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
+        await its.locator("#fan .hit[role=button]").first().click();
+        await its.locator("#fan .hit.on").waitFor();
+        const first = await its.locator(".h1").textContent();
+        await its.locator("[data-next]").click();
+        await its.locator(".h1").filter({ hasNotText: first }).waitFor();
+        await its.locator("[data-play]").click();
+        await its.locator(".tl button").first().click();
+        await its.locator(".rw").first().waitFor();
+        await its.locator('[data-pick="apart"]').click();
+        await its.locator('[data-ask="loans"]').fill("petvet");
+        await its.locator(".rw", { hasText: "PetVet" }).first().click();
+        await its.locator(".hd h2", { hasText: "PetVet Care Centers" }).waitFor();
+        await tab("funds");
+        await its.locator('[data-funds="stock"]').click();
+        await its.locator('[data-funds="mine"]').click();
+        await its.locator('[data-follow="OBDC"]').click();
+        await its.locator('[data-ask="funds"]').fill("blackstone private credit");
+        await its.locator(".rw", { hasText: "Blackstone Private Credit Fund" }).first().click();
+        await its.locator('.vw [data-view="money"]').click();
+        await its.locator("#money .pf-ask input").fill("250000");
+        await its.locator('#money .pf-ask [data-class="S"]').click();
+        await its.locator("#money .pf-answer", { hasText: "$9,125 a year" }).waitFor();
+        await tab("equity");
+        await its.locator(".li").first().waitFor();
+        await tab("history");
+        await its.locator("[data-years]").click();
+        for (const [asked, name] of [["tab=moves", "loans"], ["tab=startups", "equity"], ["loan=petvet-care-centers", "loans"], ["fund=arcc", "funds"], ["new=1", "big"]]) { // links that people kept
+            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
+            await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
+        }
     },
     "/share-dilution-risk": async (page) => {
         if (!(await page.locator('[data-part="offherd_dilution"]').count())) return; // built without the private ratings

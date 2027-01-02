@@ -1,63 +1,81 @@
-// What odds.js sends at /admin/takeovers: one file with its styles and its code. ONCE and FONT are filled in by admin.js, which puts it in the site's frame.
+// What odds.js sends at /admin/takeovers: how likely each open takeover is to fail, why, how sure that is, and how a test turned out. One file with its
+// styles and its code. ONCE and FONT are filled in by admin.js, which puts it in the site's frame.
+//
+// What comes from past deals and the reading of today's price are private (odds.js): this file only draws them. The open deals are in the site's file takeovers.json.
 // Names of companies are set as text and never as HTML. No backtick and no dollar sign with a brace can be in here, as the whole page is one text.
 
 export const PAGE = String.raw`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>Takeover Odds: BullArrow</title>
 <style nonce="ONCE">
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(FONT) format("woff2")}
-:root{color-scheme:light;--page:#fff;--ink:#111;--muted:#555;--line:#dedede;--edge:#b3b3b3;--soft:#efefef;--bar:#c4c4c4;--up:#08804f;--down:#cf2b2b;--mid:#b36b00}
-:root[data-look=dark]{color-scheme:dark;--page:#0e0f10;--ink:#eceeee;--muted:#b4b8bb;--line:#34383b;--edge:#5b6166;--soft:#23272a;--bar:#53595e;--up:#3fc48a;--down:#f07b7b;--mid:#e0a03c}
+:root{color-scheme:light;--page:#fff;--ink:#111;--muted:#555;--line:#e2e2e2;--thin:#eee;--edge:#b3b3b3;--soft:#f4f4f4;--up:#08804f;--down:#cf2b2b;--past:#e59a3c;--pastsoft:#fbe3c2;--price:#4a7fd6;--pricesoft:#d3e1fa;--lost:#f3b6b1;--done:#a9d9c0;--offer:#1d4ed8}
+:root[data-look=dark]{color-scheme:dark;--page:#0e0f10;--ink:#eceeee;--muted:#b4b8bb;--line:#34383b;--thin:#24282b;--edge:#5b6166;--soft:#1c2023;--up:#3fc48a;--down:#f07b7b;--past:#e0a03c;--pastsoft:#4d3a1a;--price:#78a4ee;--pricesoft:#22385f;--lost:#6d2f2c;--done:#1f5a41;--offer:#8db4ff}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:400 15px/1.45 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1180px;margin:0 auto;padding:12px 20px 64px}p,h1,h2,dl,dd,dt{margin:0}a{color:inherit;text-underline-offset:3px}button,select,input{font:inherit;color:inherit}button{cursor:pointer}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line)}.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 0;min-height:44px;color:var(--muted);font-weight:600;margin-bottom:-1px}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
-h1{font-size:30px;line-height:1.18;letter-spacing:-.022em;font-weight:700;margin-top:22px;text-wrap:balance;max-width:28em}h2{font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
-.sub{color:var(--muted);margin-top:8px;max-width:70em;text-wrap:pretty}
-.long{margin-top:24px}.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:10px}.cols button{background:none;border:0;border-radius:10px;padding:8px 4px 6px;display:grid;grid-template-rows:132px auto auto auto;text-align:center;min-width:0}.cols button:hover,.cols button[aria-pressed=true]{background:var(--soft)}
-.stack{display:flex;flex-direction:column;justify-content:flex-end;gap:2px}.stack i{display:block;background:var(--bar);width:64%;margin:0 auto}.stack i{border-radius:4px 4px 0 0}.stack .lost{background:var(--down);opacity:.45}.cols button:last-child .lost{opacity:1}.stack b{font-size:17px;margin-bottom:4px}
-.cols .when{border-top:1px solid var(--edge);margin:0 -10px;padding-top:7px;font-weight:600;font-size:14px;white-space:nowrap}.cols .part{font-size:14px;color:var(--muted)}.cols .today{color:var(--ink)}
-.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.pills::-webkit-scrollbar{display:none}.pills button,.more{border:1px solid var(--line);border-radius:20px;padding:5px 14px;min-height:36px;background:none;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap}.pills button[aria-pressed=true]{border-color:var(--ink);background:var(--soft);color:var(--ink)}
-.tools .rest{display:flex;gap:10px;margin-left:auto}.tools input{font-size:14px;background:var(--page);border:1px solid var(--edge);border-radius:10px;padding:6px 12px;min-height:38px;min-width:0;width:260px}
-.note{color:var(--muted);font-size:14px;margin-top:3px}#whys{order:3;width:100%}.said{color:var(--muted);font-size:14px;margin-top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}.said p{display:flex;gap:12px;flex-wrap:wrap}.picks{display:flex;gap:16px}.picks select{background:var(--page);border:0;border-radius:6px;color:var(--ink);font-size:14px;font-weight:500;min-height:36px;padding:0 2px;cursor:pointer}.said button{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;min-height:24px}
-.heads,.row summary{display:grid;gap:0 20px;align-items:center}.past .heads,.past summary{grid-template-columns:minmax(0,1fr) 92px 92px 200px 116px 176px}.now .heads,.now summary{grid-template-columns:minmax(0,1fr) 80px 150px 156px 150px 62px 152px}.odd{display:grid;font-size:14px}.close{font-size:14px}
-.heads{color:var(--muted);font-size:13px;line-height:1.3;padding:14px 26px 8px 0;align-items:end}.heads .n,.n{text-align:right}
-.row{border-top:1px solid var(--line)}.row summary{list-style:none;cursor:pointer;padding:11px 26px 11px 0;position:relative;min-height:44px}.row summary::-webkit-details-marker{display:none}.row summary::after{content:"";position:absolute;right:5px;top:50%;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg)}.row[open] summary::after{transform:translateY(-30%) rotate(225deg)}
-.co{min-width:0;display:flex;gap:10px;align-items:center}.co>span{min-width:0}.name{font-weight:600;display:block}.by{color:var(--muted);font-size:13.5px;display:block}.logo{display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--muted);width:28px;height:28px;border-radius:7px;object-fit:contain;background:var(--soft);flex:none}
-.time{display:grid;gap:5px;font-size:14px}.time i{display:block;height:5px;border-radius:3px;background:var(--bar);min-width:3px}.time .r2,.time .r3{background:var(--down)}.time .r1{background:var(--mid)}.time .cut{mask-image:linear-gradient(90deg,#000 80%,transparent)}.dates{display:none}
-.end{font-weight:600;font-size:14px;display:flex;gap:7px;align-items:center;white-space:nowrap}.end::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--up);flex:none}.end.r1::before{background:var(--mid)}.end.r2::before{background:var(--down)}.end.r2{color:var(--down)}.big{font-weight:600}.bad{color:var(--down);font-weight:600}.weak{color:var(--muted);font-size:13.5px}
-.story{padding:2px 26px 18px 0}.story>p{font-size:16px;margin-bottom:12px;text-wrap:pretty}.story dl{display:grid;grid-template-columns:210px minmax(0,1fr);gap:7px 20px;font-size:14px}.story dt{color:var(--muted)}.both{display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:36px;align-items:start}.both dl{grid-template-columns:190px minmax(0,1fr)}figure{margin:0}figcaption{font-size:14px;font-weight:600}.price{display:block;width:100%;height:auto;font-size:13px;fill:var(--muted)}.price .line{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linejoin:round}.price .offer{stroke:var(--up);stroke-width:1.5;stroke-dasharray:5 4}.price .strong{fill:var(--up);font-weight:600;paint-order:stroke;stroke:var(--page);stroke-width:5px;stroke-linejoin:round}.price .grid{stroke:var(--line)}.price .mark{stroke:var(--edge)}.links{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:14px}
-.more{border-radius:10px;color:var(--ink);margin-top:14px;min-height:40px}.none{color:var(--muted);padding:18px 0;border-top:1px solid var(--line)}
-.how{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}.how summary{cursor:pointer;font-weight:600;padding:8px 0}.how p{color:var(--muted);font-size:14px;max-width:74em;margin-bottom:8px}
-@media(max-width:760px){body{font-size:16px}main{padding:4px 16px 56px}h1{font-size:25px;margin-top:16px}.sub{font-size:15px;margin-top:6px}.long{margin-top:18px}h2{font-size:17px}.cols{gap:2px;margin-top:4px}.cols button{grid-template-rows:96px auto auto auto;padding:6px 0}.cols .when{margin:0 -1px;font-size:13px;padding-top:5px}.cols .part{font-size:12.5px;letter-spacing:-.02em;white-space:nowrap}
-.tools{margin-top:16px;gap:10px}.pills{width:100%}#whys{order:0;gap:6px}#whys button{padding:5px 11px}.now .pills button{padding:5px 11px}.pills button{min-height:44px;padding:5px 13px}.tools .rest{width:100%;margin:0}.tools input{width:100%;min-height:44px;font-size:16px}.picks{gap:6px;min-width:0}.picks select{min-height:44px;font-size:15px;min-width:0;max-width:128px}.many,.word{display:none}
-.heads{display:none}.past summary,.now summary{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:13px 0}.past summary,.now summary{padding-right:20px}.row summary::after{top:23px;right:3px}.day{display:none}.past .n{grid-area:3/2;align-self:start;font-size:14px;color:var(--muted)}.past .n.un{display:none}.time{grid-column:1/-1;gap:6px;color:var(--muted)}.dates{display:inline}.past .time{grid-column:1/-1;grid-row:3}.past .co{grid-area:1/1/3/2}.past summary>span:last-child{grid-area:1/2/3/3;align-self:start;padding-top:2px;text-align:right}.end{justify-content:flex-end}.now .cost{grid-area:3/1;text-align:left;font-size:14px;margin-top:3px}.now .co{grid-area:1/1/3/2}.now .gap{grid-area:1/2;font-size:17px}.now .time{grid-area:2/2;text-align:right;font-size:14px}.now .time i{display:none}.now .next{grid-area:4/1;font-size:14px;color:var(--muted)}.now .next .by{display:inline}.now .close{display:none}.now .odd{grid-area:3/2/5/3;align-self:start;margin-top:3px}.tools+#open{margin-top:12px}.short{display:inline!important}.wide{display:none}
-.story{padding:0 0 16px}.both{display:block}.both>:last-child{margin-top:12px}.story dl{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 14px;font-size:15px}.links{gap:0 22px;margin-top:4px;font-size:15px}.links a{padding:10px 0}.said p{gap:10px;flex-wrap:nowrap;white-space:nowrap}.said .many{display:none}.said{margin-top:4px}.press{display:none}.more{width:100%;min-height:46px}}
-.short{display:none}
+p,h1,h2,h3,dl,dd,dt,ul{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}a{color:inherit;text-underline-offset:3px}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2,h3{letter-spacing:-.02em;text-wrap:balance;line-height:1.18}small{font-size:13px;color:var(--muted)}p{text-wrap:pretty}
+.head{display:flex;align-items:center;gap:14px;padding:0 24px;height:54px;border-bottom:1px solid var(--line)}.head h1{font-size:19px;font-weight:700;white-space:nowrap}.free{background:var(--soft);border-radius:6px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.tabs{display:flex;height:100%;margin-left:12px}.tabs button{padding:0 16px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}.day{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+.mark{width:var(--s,40px);height:var(--s,40px);border-radius:24%;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none;display:grid;place-items:center;font-weight:600;color:var(--muted)}span.mark{background:var(--soft)}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 40px;display:grid;gap:22px}.first{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:22px}.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.card{border:1px solid var(--line);border-radius:20px;padding:22px 24px;min-width:0;background:none}.card h2{font-size:22px;font-weight:700}.sub{margin-top:5px}
+.case{display:flex;flex-direction:column;gap:16px}.pair{display:flex;align-items:center;gap:9px;--s:48px;color:var(--muted);font-size:14px}.case h2{font-size:29px;line-height:1.14;letter-spacing:-.03em}.case p{margin-top:8px}
+.meters{display:grid;gap:15px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;font-weight:600}.top b{font-size:25px;letter-spacing:-.02em;white-space:nowrap}b small{font-weight:400;letter-spacing:0}
+.rail{position:relative;height:14px;border-radius:7px;background:var(--soft);margin:5px 0 4px}.rail i{position:absolute;top:0;bottom:0;border-radius:7px;min-width:8px;background:var(--pastsoft)}.rail u{position:absolute;top:-3px;width:4px;height:20px;border-radius:2px;margin-left:-2px;background:var(--past);box-shadow:0 0 0 2px var(--page)}.byprice i{background:var(--pricesoft)}.byprice u{background:var(--price)}
+.twenty{display:flex;gap:3px;height:14px;margin:5px 0 4px}.twenty em{flex:1;border-radius:3px;background:var(--done)}.twenty .x{background:var(--lost)}
+.facts{display:grid;grid-template-columns:auto 1fr;font-size:14px;border-bottom:1px solid var(--thin)}.facts dt,.facts dd{border-top:1px solid var(--thin);padding:7px 0;line-height:1.35}.facts dt{color:var(--muted);padding-right:14px}.facts dd{text-align:right;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}.two>div{background:var(--soft);border-radius:14px;padding:11px 14px;line-height:1.3}.two small{display:block}.two b{font-size:23px;letter-spacing:-.02em;display:block}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border:1px solid var(--edge);border-radius:11px;font-weight:600;text-decoration:none;white-space:nowrap}.button.main{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.find{border:1px solid var(--edge);border-radius:11px;height:42px;padding:0 13px;width:190px;background:var(--page)}.find::placeholder{color:var(--muted);opacity:1}.over{display:flex;justify-content:space-between;gap:14px;align-items:start;margin-bottom:12px}
+.wait{display:grid;grid-template-columns:106px 150px minmax(0,1fr);gap:14px;align-items:center;border-top:1px solid var(--thin);padding:12px 0}.when b{display:block;line-height:1.25}.share{display:grid;gap:4px}.share>b{font-size:27px;letter-spacing:-.03em;line-height:1}.share .rail{margin:2px 0 0}
+.waits{display:flex;flex-direction:column}.waits .wait{flex:1 0 auto}.dots{display:flex;flex-wrap:wrap;gap:7px;--s:36px}.dot{position:relative;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-radius:9px;padding-right:9px}.dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.dot.dim{opacity:.16}.dot.more::after{content:"";position:absolute;left:27px;top:-4px;width:13px;height:13px;border-radius:50%;border:2px solid var(--page);background:var(--price)}.many .dot:nth-child(n+6):not([aria-pressed=true]){display:none}.all{font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:36px;padding:0 6px}
+.key{display:flex;gap:7px 18px;flex-wrap:wrap;font-size:13px;color:var(--muted);border-top:1px solid var(--thin);padding-top:11px}.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.pairs{display:grid;margin-top:10px;--s:32px}.pairs>*{display:grid;grid-template-columns:32px minmax(0,1fr) 88px 96px;gap:12px;align-items:center;min-height:50px;border-bottom:1px solid var(--thin);width:100%;font-weight:600}.pairs>*:last-child{border:0}.pairs .names{min-height:30px;font-size:13px;font-weight:400;color:var(--muted);line-height:1.2}.pairs small{font-weight:400;display:block}.right{text-align:right}.pill{display:inline-block;border-radius:8px;padding:2px 9px;background:var(--pastsoft);white-space:nowrap}.pill.p{background:var(--pricesoft)}.pill.n{background:none}
+.tested{display:flex;gap:18px;align-items:center;width:100%;padding:17px 24px}.tested b{font-size:18px}.tested u{margin-left:auto;font-weight:600;text-underline-offset:3px;white-space:nowrap}.end{font-size:13px;color:var(--muted);line-height:1.55;max-width:960px}
+.desk{display:grid;grid-template-columns:372px minmax(0,1fr) 330px;height:calc(100vh - var(--bar, 0px) - 54px);min-height:700px}.desk>*{min-width:0;overflow:auto}.left{border-right:1px solid var(--line)}.pick{padding:14px 16px 10px;display:grid;gap:10px;top:0;position:sticky;background:var(--page);z-index:2;border-bottom:1px solid var(--line)}.pick .find{width:100%}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pills button{border:1px solid var(--line);border-radius:9px;min-height:32px;padding:0 10px;font-size:13px;font-weight:500;white-space:nowrap}.pills [aria-pressed=true]{border-color:var(--ink);background:var(--soft);font-weight:600}
+.sorts{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:8px;font-size:12.5px;color:var(--muted);line-height:1.2;align-items:end}.sorts button{text-align:right;min-height:24px}.sorts [aria-pressed=true]{color:var(--ink);font-weight:600}.words{font-size:13px}.words summary{cursor:pointer;color:var(--muted);min-height:24px}.words p{margin-top:4px}
+.it{display:grid;grid-template-columns:34px minmax(0,1fr) 62px 62px;gap:8px;align-items:center;width:100%;padding:7px 16px;min-height:54px;border-bottom:1px solid var(--thin);--s:34px;line-height:1.25}.it>span:nth-child(2){min-width:0}.it b,.it small{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it small{font-weight:400}.it[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 var(--ink)}.it .right{font-weight:600}.it .no{color:var(--muted);font-weight:400;font-size:13px}.bad{color:var(--down)}.cost{display:none!important}.none{padding:20px 16px}
+.mid{padding:20px 28px 26px}.title{display:flex;align-items:center;gap:13px;--s:46px}.title h2{font-size:24px;font-weight:700}.title small{display:block;font-size:14px;margin-top:2px}.answer{font-size:19px;line-height:1.36;font-weight:600;letter-spacing:-.012em;margin:14px 0 18px}.mid .meters{grid-template-columns:1fr 1fr;gap:26px;border:solid var(--line);border-width:1px 0;padding:14px 0}.desk h3{font-size:15px;letter-spacing:-.01em;font-weight:700}
+.why{display:grid;margin:6px 0 20px}.why div{display:grid;grid-template-columns:148px 1fr;gap:14px;border-bottom:1px solid var(--thin);padding:8px 0;font-size:14px}.why div:last-child{border:0}.why dt{color:var(--muted)}.why dd{font-weight:500}.mid h3.gap{margin-top:16px}
+.what{background:var(--soft);border-radius:16px;padding:16px 18px;margin-top:18px}.what p{font-size:14px;margin:3px 0 8px}.what input{width:100%;accent-color:var(--ink);height:28px}.what div{display:flex;justify-content:space-between;align-items:baseline;gap:14px}.what b{white-space:nowrap;font-size:22px;letter-spacing:-.02em}
+.chart{margin-top:18px}.chart svg{display:block;width:100%;height:auto}.chart text{font:12px Inter,sans-serif;fill:var(--muted)}.chart .line{stroke:var(--thin)}.chart .offer{fill:none;stroke:var(--offer);stroke-width:2.5}.chart .old{stroke:var(--edge);stroke-dasharray:3 4}.chart .u{fill:var(--up);stroke:var(--up)}.chart .d{fill:var(--down);stroke:var(--down)}.names2{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:3px 0 6px}.names2 i{display:inline-block;width:16px;border-top:2.5px solid var(--offer);vertical-align:4px;margin-right:6px}.names2 .old i{border-top:2px dashed var(--edge)}
+.proof{border-left:1px solid var(--line);padding:20px 20px 26px}.proof h3{margin:22px 0 5px}.proof h3:first-child{margin-top:0}.proof dl{display:grid;grid-template-columns:1fr auto;font-size:14px}.proof dt,.proof dd{padding:7px 0;border-bottom:1px solid var(--thin)}.proof dt{padding-right:10px}.proof dd{text-align:right;font-weight:600}.proof .sum{border:0;font-weight:700;font-size:15px}.proof p{font-size:14px;line-height:1.5}.proof .button{min-height:38px;margin-top:10px;font-size:14px}.back{display:none}
+.table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}.table th{font-weight:500;color:var(--muted);font-size:13px;line-height:1.25;vertical-align:bottom}.table th,.table td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--thin)}.table th:first-child,.table td:first-child{text-align:left;padding-left:0;font-weight:600}.table td+td,.table th+th{border-left:1px solid var(--thin)}.table td b{font-size:17px}.big{font-size:54px;letter-spacing:-.045em;font-weight:700;line-height:1;margin:8px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.chips>*{background:var(--soft);border-radius:8px;padding:5px 10px;font-size:13px}.chips .h{background:var(--pricesoft)}.card li{margin:7px 0;font-size:14px}.card ul{padding-left:18px;margin-top:8px}.suits{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:14px 0 12px}.suits a{border-radius:10px;padding:8px 9px;font-size:13px;font-weight:600;line-height:1.2;min-height:48px;text-decoration:none;background:var(--done);overflow-wrap:anywhere}.suits a.x{background:var(--lost)}.suits a span{display:block;font-weight:400}
+@media(max-width:1180px){.desk{grid-template-columns:330px minmax(0,1fr);height:auto}.desk>*{overflow:visible}.left{grid-row:1/3}.pick{position:static}.proof{border:0;border-top:1px solid var(--line);padding:20px 28px}.first{grid-template-columns:minmax(0,360px) minmax(0,1fr)}}
+@media(max-width:900px){body{font-size:16px}.head{height:auto;flex-wrap:wrap;padding:11px 16px 0;gap:8px 9px}.head h1{font-size:20px}.free{font-size:12px;padding:4px 7px}.day{display:none}.tabs{width:100%;margin:0;height:46px}.tabs button{flex:1;text-align:center;padding:0 4px;white-space:nowrap}
+.wrap{padding:14px 12px 24px;gap:14px}.first,.duo{grid-template-columns:minmax(0,1fr);gap:14px}.case{order:2}.card{padding:16px;border-radius:18px}.case{gap:11px}.pair{--s:38px}.case h2{font-size:24px}.case p{font-size:15px;line-height:1.4}.meters{gap:10px}.top b{font-size:22px}.two b{font-size:20px}.two>div{padding:9px 12px}.button{min-height:44px}
+.over{display:block}.find{width:100%;margin-top:10px;height:44px;font-size:16px}.pick .find{margin:0}.wait{grid-template-columns:1fr 1fr;gap:8px 14px;padding:11px 0}.wait .dots{grid-column:1/3}.dots{--s:44px;gap:8px}.many .dot:nth-child(n+4):not([aria-pressed=true]){display:none}.dot.more::after{left:35px}.all{min-height:44px}.tested{flex-wrap:wrap;gap:6px;padding:16px}.tested u{margin:0}.pairs>*{grid-template-columns:32px minmax(0,1fr) 46px 80px;gap:8px;min-height:54px}
+.desk{display:block;min-height:0}.left{border:0}.pick{padding:12px}.pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}.pills button{min-height:44px;font-size:14px;padding:0 13px}.sorts button{min-height:44px}.it{padding:9px 12px;min-height:72px}.cost{display:block!important;color:var(--ink)}.desk:not(.open) .mid,.desk:not(.open) .proof,.desk.open .left{display:none}.mid{padding:6px 16px 18px}.proof{padding:16px}.back{display:flex;align-items:center;min-height:44px;font-weight:600}.title h2{font-size:22px}.answer{font-size:17px;margin:11px 0 14px}.mid .meters{grid-template-columns:minmax(0,1fr);gap:12px}.why div{grid-template-columns:112px 1fr;font-size:15px}.proof .button{min-height:44px}.what input{height:44px}
+.table{font-size:13px}.table th,.table td{padding:9px 6px}.table th{font-size:12px}.big{font-size:46px}.suits{grid-template-columns:repeat(2,1fr)}}
 </style><script nonce="ONCE">if (/bullarrow_look=dark/.test(document.cookie)) document.documentElement.dataset.look = "dark";</script></head><body><main>
-<div class="tabs" role="tablist"><button type="button" role="tab" id="tabPast" aria-controls="past">Past Takeovers</button><button type="button" role="tab" id="tabNow" aria-controls="now">Open Today</button></div>
-<h1 id="answer">Takeover Odds</h1><p class="sub" id="about"></p>
-<p id="wait" class="sub" role="status">One moment…</p>
-<div id="past" class="past" role="tabpanel" aria-labelledby="tabPast" hidden>
-<div class="long"><h2 id="longTitle"></h2><p class="note" id="longNote"></p><div class="cols" id="cols" role="group" aria-label="Failed, by how long it had been open"></div></div>
-<div class="tools"><div class="pills" id="ends" role="group" aria-label="How it ended"></div><div class="pills" id="whys" role="group" aria-label="Why it failed" hidden></div><div class="rest"><input id="find" type="search" placeholder="Company or buyer" aria-label="Find a company or a buyer" autocomplete="off"></div></div>
-<div class="said"><p id="said" role="status"></p><div class="picks"><select id="year" aria-label="Year of signing"></select><select id="order" aria-label="Sort by"></select></div></div><div id="list"></div></div>
-<div id="now" class="now" role="tabpanel" aria-labelledby="tabNow" hidden>
-<div class="tools"><div class="pills" id="sorts" role="group" aria-label="Sort by"></div><div class="rest"><input id="findNow" type="search" placeholder="Company or buyer" aria-label="Find an open offer" autocomplete="off"></div></div>
-<div id="open"></div></div>
-<details class="how" id="howBox" hidden><summary>How This Was Counted, and What It Doesn't Prove</summary><div id="how"></div></details>
+<div class="head"><h1>Takeover Odds</h1><span class="free">Admins Only</span><div class="tabs" role="tablist" id="tabs"></div><span class="day" id="day"></span></div>
+<p id="wait" class="wrap" role="status">One moment…</p>
+<div id="picture" class="wrap" role="tabpanel" aria-labelledby="tab0" hidden></div><div id="deals" class="desk" role="tabpanel" aria-labelledby="tab1" hidden></div><div id="record" class="wrap" role="tabpanel" aria-labelledby="tab2" hidden></div>
 </main>
 <script nonce="ONCE" type="module">
 const $ = (id) => document.getElementById(id);
-const el = (tag, about = {}, ...inside) => { const one = Object.assign(document.createElement(tag), about); one.append(...inside.filter((part) => part !== null && part !== undefined)); return one; };
-const MONTH = 30.4, LEAST = 1.1, STEP = 25, ENDS = ["Finished", "Better Offer", "Failed"], BRIEF = ["regulators or a court", "shareholders", "money or a crisis", "another reason"];
-const number = (value) => value.toLocaleString("en-US");
-const dollars = (value) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dayOf = (text, short) => new Date(text + "T12:00:00Z").toLocaleDateString("en-US", short ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const lasted = (days) => { const months = Math.floor(days / MONTH); return days < MONTH ? days + (days === 1 ? " day" : " days") : months + (months === 1 ? " month" : " months"); };
-const signed = (percent) => (percent < 0 ? "−" : "+") + Math.abs(percent).toLocaleString("en-US", { maximumFractionDigits: 0 }) + "%";
-const CLEAR = 0.05; // so much more than the past before a doubt is called clear, as waiting alone costs a little
+/** h("div.card", {…}, …): an element with its classes, its properties and what is inside. Text stays text. */
+const h = (name, about, ...inside) => {
+    const [tag, ...classes] = name.split("."), one = document.createElement(tag), plain = about?.constructor === Object ? about : null;
+    one.className = classes.join(" ");
+    for (const [key, value] of Object.entries(plain ?? {})) if (key === "css") one.style.cssText = value; else if (key in one) one[key] = value; else one.setAttribute(key, value);
+    one.append(...[plain ? null : about, ...inside].flat(2).filter((part) => part !== null && part !== undefined && part !== false));
+    return one;
+};
+const MONTH = 30.4, FEW = 7;
+const number = (value) => value.toLocaleString("en-US"), dollars = (value) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayOf = (text, short) => new Date(text + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(!short && { year: "numeric" }), timeZone: "UTC" });
+const plus = (text, days) => new Date(Date.parse(text + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+const signed = (part) => { const size = Math.round(Math.abs(part) * 100); return (size ? (part > 0 ? "+" : "−") : "") + size + "%"; };
+const of100 = (part) => (Math.round(part * 100) < 1 ? "Near 0" : String(Math.round(part * 100)));
+const large = (value) => (value === null ? "Not known" : value >= 1e9 ? "About $" + (value / 1e9).toFixed(value >= 1e10 ? 0 : 1) + " billion" : "About $" + Math.round(value / 1e6) + " million");
+const sentence = (text) => (text ? text.replace(/[.]?$/, ".") : ""), capital = (text) => (/^[a-z]+[A-Z]|^onsemi/.test(text) ? text : text[0].toUpperCase() + text.slice(1));
+const lasted = (days) => { const months = Math.floor(days / MONTH); return months < 1 ? days + (days === 1 ? " day" : " days") : months + (months === 1 ? " month" : " months"); };
 const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[^a-z0-9& ]/g, "");
+/** Between which shares the true one lies in 95 of 100 cases (Wilson). */
+const range = (failed, all) => { const p = failed / all, z = 1.96, d = 1 + z * z / all, m = p + z * z / (2 * all), s = z * Math.sqrt(p * (1 - p) / all + z * z / (4 * all * all)); return [(m - s) / d, (m + s) / d].map((one) => Math.round(one * 100)); };
 async function ask(path) {
     const answer = await fetch(path).catch(() => null);
     if (answer?.status === 401) { location.reload(); return new Promise(() => {}); }
@@ -65,163 +83,169 @@ async function ask(path) {
     if (!answer?.ok || !found) throw new Error(found?.error ?? "That didn't load. Check your connection and try again.");
     return found;
 }
-
-/** What today's price says about failing, 0 to 1, or the reason why it can't be read. At the price before the offer it would be 1, at the offer 0. */
-function feared(one) {
-    if (one.shares) return "Paid in shares";
-    if (one.before === null) return "Old price unknown";
-    if (one.worth < one.before * LEAST) return "Near the old price";
-    if (one.price > one.worth * 1.005) return "Above the offer";
-    return Math.min(Math.max((one.worth - one.price) / (one.worth - one.before), 0), 1);
-}
-
-const logoOf = (one) => { const pic = el("img", { className: "logo", src: "/logos/" + one.ticker.replace(/[^A-Za-z0-9.-]/g, "_") + ".webp", alt: "", loading: "lazy" }); pic.addEventListener("error", () => pic.replaceWith(el("span", { className: "logo", textContent: one.company[0], ariaHidden: "true" })), { once: true }); return pic; };
-const cell = (name, ...inside) => el("span", { className: name }, ...inside);
-const heads = (names) => el("div", { className: "heads" }, ...names.map(([text, name = ""]) => el("span", { className: name, textContent: text })));
-const facts = (list) => el("dl", {}, ...list.filter(([, what]) => what).flatMap(([name, what]) => [el("dt", { textContent: name }), el("dd", {}, what)]));
-const sec = (path, words) => (path ? el("a", { href: "https://www.sec.gov/Archives/edgar/data/" + path, target: "_blank", rel: "noopener", textContent: words }) : null);
-const pressed = (box, at) => [...box.children].forEach((one, n) => one.setAttribute("aria-pressed", n === at));
-/** The price as a line, [[day, price]], with the offer, [price, word, from which day, [[day, price] of a change]], and what happened on which day. */
-function picture(points, [level, word, since = points[0][0], changes = []], marks, name) {
-    const wide = innerWidth < 761 ? Math.min(innerWidth - 24, 560) : 520, high = 190, top = 26, foot = 24, side = 4, scale = 46, last = points.at(-1);
-    const all = [...points.map((one) => one[1]), ...(level ? [level] : [])], most = Math.max(...all), least = Math.min(...all) - (most - Math.min(...all)) * 0.06;
-    const x = (day) => side + (day - points[0][0]) / (last[0] - points[0][0]) * (wide - side - scale), y = (price) => top + (most - price) / (most - least || 1) * (high - top - foot);
-    const svg = (tag, about, text) => { const one = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(about).forEach(([key, value]) => one.setAttribute(key, value)); if (text) one.textContent = text; return one; };
-    const box = svg("svg", { viewBox: "0 0 " + wide + " " + high, class: "price", role: "img", "aria-label": name });
-    marks.forEach(([day, what]) => { const right = x(day) > wide / 2; box.append(...(day === last[0] ? [] : [svg("line", { x1: x(day), x2: x(day), y1: level ? top : top, y2: high - foot, class: "mark" })]), svg("text", { x: x(day), y: high - 6, "text-anchor": right ? "end" : "start" }, what)); });
-    const step = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((one) => (most - least) / one <= 4) ?? (most - least) / 3;
-    for (let price = Math.ceil(least / step) * step; price <= most; price += step) box.append(svg("line", { x1: side, x2: wide - scale, y1: y(price), y2: y(price), class: "grid" }), svg("text", { x: wide, y: y(price) + 4, "text-anchor": "end" }, "$" + (step < 1 ? price.toFixed(2) : number(price))));
-    const levels = level ? [[since, level], ...changes] : [];
-    levels.forEach(([day, price], at) => box.append(svg("line", { x1: x(day), x2: x(levels[at + 1]?.[0] ?? last[0]), y1: y(price), y2: y(price), class: "offer" })));
-    box.append(svg("path", { d: points.map(([day, price], at) => (at ? "L" : "M") + x(day).toFixed(1) + " " + y(price).toFixed(1)).join(""), class: "line" }));
-    if (level) {
-        const end = levels.at(-1)[1], near = (part) => Math.min(...part.map((one) => Math.abs(y(one[1]) - y(end) + 12))), third = Math.ceil(points.length * 0.35), left = since === points[0][0] && !changes.length && near(points.slice(0, third)) >= near(points.slice(-third));
-        box.append(svg("text", { x: left ? side : wide - scale, y: y(end) - 7, "text-anchor": left ? "start" : "end", class: "strong" }, word + " " + dollars(end)));
-        if (changes.length) box.append(svg("text", { x: x(changes[0][0]) + 6, y: y(level) + 5, class: "strong" }, dollars(level)));
-    }
-    return el("figure", {}, el("figcaption", { textContent: name }), box);
-}
-/** A row that opens. What is inside is only made when it opens. */
-function opening(summary, story) {
-    const row = el("details", { className: "row" }, el("summary", {}, ...summary));
-    row.addEventListener("toggle", () => { if (row.open && row.children.length === 1) row.append(story()); });
-    return row;
-}
-function length(days, longest, kind, more) { const bar = el("i", { className: "r" + kind }); bar.style.width = Math.max(Math.min(days / longest, 1) * 100, 1) + "%"; if (days > longest) bar.classList.add("cut"); return cell("time", el("span", {}, lasted(days), more), bar); }
+const mark = (ticker, name) => {
+    const letter = () => h("span.mark", { ariaHidden: "true" }, name.replace(/^its /, "")[0].toUpperCase());
+    if (!ticker) return letter();
+    const pic = h("img.mark", { src: "/logos/" + ticker.replace(/[^A-Za-z0-9.-]/g, "_") + ".webp", alt: "", loading: "lazy" });
+    pic.addEventListener("error", () => pic.replaceWith(letter()), { once: true });
+    return pic;
+};
 
 try {
-    const [past, now] = await Promise.all([ask("/admin/takeovers/past"), ask("/takeovers.json")]);
-    const all = past.list.map(([company, buyer, kind, start, end, days, cash, shares, above, why, note, filed, winner, paper, report, after]) => ({ company, buyer, kind, start, end, days, cash, shares, above, why, note, filed, winner, paper, report, after, words: plain(company + " " + buyer + " " + (winner ?? "")) }));
-    const of100 = (part) => Math.round(part / past.total * 100), waits = past.waits.map(([month, failed, many]) => ({ month, failed, all: many, of: Math.round(failed / many * 100) })), last = waits.at(-1);
+    const [past, now] = await Promise.all([ask("/admin/takeovers/odds"), ask("/takeovers.json")]);
+    const price = (await import("/admin/takeovers/reading")).default(past, now, { number, dollars, of100 });
+    const NAMES = ["First 3 Months", "3 to 6 Months", "6 to 9 Months", "9 to 12 Months", "Over a Year"], SINCE = ["at the signing", "after 3 months", "after 6 months", "after 9 months", "after a year"];
+    const groups = past.waits.map(([month, failed, all], at) => ({ month, failed, all, of: Math.round(failed / all * 100), range: range(failed, all), name: NAMES[at], since: SINCE[at] }));
+    const suits = { all: past.sued.length, failed: past.sued.filter((one) => one[3]).length };
 
-    // ------------------------------------------------------------ past takeovers
-    const WAITS = waits.map((one) => ({ ...one, from: one.month * MONTH, name: one.month === 0 ? "At Signing" : one.month === 12 ? "1 Year" : one.month + " Months" }));
-    const longest = 800, tall = innerWidth < 761 ? 66 : 100;
-    const chosen = { end: -1, why: -1, length: -1, shown: STEP };
-    $("longTitle").textContent = "After a Year of Waiting, " + last.of + " of 100 Fail";
-    const [low, high] = range(last).map((one) => Math.round(one * 100));
-    $("longNote").textContent = "Of 100 still open then, how many failed. After a year the true share could be " + low + " to " + high;
-    $("cols").append(...WAITS.map((one, at) => {
-        const bar = el("i", { className: "lost" }), button = el("button", { type: "button", ariaLabel: one.name + ": " + one.failed + " of " + number(one.all) + " failed. Show those that took at least this long" }, el("span", { className: "stack" }, el("b", { textContent: one.of }), bar), el("span", { className: "when", textContent: one.name }), el("span", { className: "part", textContent: one.failed + " of " + number(one.all) }), el("span", { className: "part today" }));
-        bar.style.height = one.of / last.of * tall + "px";
-        button.addEventListener("click", () => { chosen.length = chosen.length === at ? -1 : at; draw(true); });
-        return button;
-    }));
+    const deals = now.offers.map((one) => {
+        const at = groups.findLastIndex((group) => one.days >= group.month * MONTH), more = past.more[one.ticker] ?? {}, found = price.read(one), per = (part) => Math.round(part * 100), group = groups[at];
+        return { ...one, ...found, at, group, name: one.company.replace(/^.*\((.+)\)$/, "$1"), note: more.note ?? one.note, court: more.court, sued: /sued/i.test(one.step), mood: found.why ? null : per(found.low) > group.of ? "more" : per(found.high) < group.of ? "calm" : "same", words: plain(one.company + " " + one.ticker + " " + one.buyer) };
+    });
+    const by = new Map(deals.map((one) => [one.ticker, one])), worried = deals.filter((one) => one.mood === "more").sort((a, b) => b.fear - a.fear), calm = deals.filter((one) => one.mood === "calm" && one.at).sort((a, b) => b.at - a.at || b.group.of - b.fear * 100 - a.group.of + a.fear * 100);
+    const lead = worried[0] ?? deals.find((one) => one.sued) ?? deals[0];
 
-    const known = new Map(past.known.map((name, at) => [name, at])), rank = (one) => known.get(one.company) ?? 1e6;
-    const ORDERS = [["Best Known", (a, b) => rank(a) - rank(b) || (a.end < b.end ? 1 : -1)], ["Newest", (a, b) => (a.start < b.start ? 1 : -1)], ["Longest", (a, b) => b.days - a.days], ["Shortest", (a, b) => a.days - b.days], ["Highest Premium", (a, b) => (b.above ?? -1) - (a.above ?? -1)]];
-    $("order").append(...ORDERS.map(([name], at) => el("option", { value: at, textContent: name })));
-    $("year").append(el("option", { value: "", textContent: "All Years" }), ...[...new Set(all.map((one) => one.start.slice(0, 4)))].sort().reverse().map((year) => el("option", { value: year, textContent: year })));
-    const pill = (text, press) => { const one = el("button", { type: "button", textContent: text }); one.addEventListener("click", press); return one; };
-    $("ends").append(...["All", ...ENDS].map((name, at) => pill(name, () => { chosen.end = at - 1; chosen.why = -1; draw(true); })));
-    [...$("ends").children].forEach((one, at) => { if (at) one.append(el("span", { className: "many", textContent: " " + number(all.filter((row) => row.kind === at - 1).length) })); });
-    $("whys").append(...["Any Reason", "Regulators or Court", "Shareholders", "Money", "Other"].map((name, at) => pill(name + (at ? " " + all.filter((one) => one.why === at - 1).length : ""), () => { chosen.why = at - 1; draw(true); })));
-
-    const paid = (one) => (typeof one.shares === "string" ? one.shares : one.shares === null ? (one.cash === null ? null : dollars(one.cash) + " in cash") : (() => {
-        const [many, how] = Array.isArray(one.shares) ? one.shares : [one.shares, "and"], stock = many === 1 ? "one share of the buyer" : many + " shares of the buyer";
-        return one.cash === null ? stock[0].toUpperCase() + stock.slice(1) : how ? dollars(one.cash) + " in cash " + how + " " + stock : "Cash and shares of the buyer";
-    })());
-    function story(one) {
-        const then = one.after && { before: one.after[0], price: one.after[1], market: one.after[3], paid: one.after[4] }; // market and paid with the dividends of that time
-        const about = [facts([
-            ["Signed", dayOf(one.start)], [one.kind === 0 ? "Finished" : one.kind === 1 ? "Dropped for a Better Offer" : "Called Off", dayOf(one.end) + ", after " + number(one.days) + (one.days === 1 ? " day" : " days")],
-            ["Offer for One Share", paid(one)], ["Premium Over the Price Before", one.above === null ? "Not stated plainly in the papers" : signed(one.above)],
-            ["Share Price a Month Later", then ? dollars(then.price) + " (" + dollars(then.before) + " before the offer)" : null],
-            [then?.paid ? "Change With " + dollars(then.paid) + " in Dividends" : "Change", then ? signed(((then.price + then.paid) / then.before - 1) * 100) + ", an S&P 500 fund " + signed(then.market) : null]]),
-            el("div", { className: "links" }, sec(one.paper, "SEC Filing: Offer"), sec(one.report, "SEC Filing: End"))];
-        const from = one.after?.[5]?.[0], at = (day) => Math.round((new Date(day) - new Date(from)) / 864e5);
-        return el("div", { className: "story" }, one.note ? el("p", { textContent: one.note }) : null, ...(from ? [el("div", { className: "both" }, el("div", {}, ...about), picture(one.after[5][1], [one.shares === null ? one.cash : null, "Offer", undefined, one.after[5][2].map(([day, price]) => [at(day), price])], [[at(one.start), "Signed"], [at(one.end), "Called off"]], "What the Share Price Did"))] : about));
-    }
-    const pastRow = (one) => opening([cell("co", el("span", {}, cell("name", one.company), cell("by", "by " + one.buyer))), cell("day", dayOf(one.start, true)), cell("day", dayOf(one.end, true)),
-        length(one.days, longest, one.kind, cell("dates", ", " + dayOf(one.start, true) + " to " + dayOf(one.end, true))), cell("n" + (one.above === null ? " un" : ""), one.above === null ? cell("weak", "–") : signed(one.above), el("span", { className: "short", textContent: " premium" })), el("span", {}, cell("end r" + one.kind, ENDS[one.kind]), one.kind ? cell("by for", one.kind === 1 ? "won by " + one.winner : BRIEF[one.why]) : null)], () => story(one));
-    function draw(anew) {
-        if (anew) chosen.shown = STEP;
-        const asked = plain($("find").value.trim()), year = $("year").value, span = WAITS[chosen.length];
-        const found = all.filter((one) => (chosen.end < 0 || one.kind === chosen.end) && (chosen.why < 0 || one.why === chosen.why) && (!span || one.days >= span.from) && (!year || one.start.startsWith(year)) && one.words.includes(asked)).sort(ORDERS[$("order").value][1]);
-        pressed($("ends"), chosen.end + 1); pressed($("whys"), chosen.why + 1); pressed($("cols"), chosen.length); $("whys").hidden = chosen.end !== 2;
-        const narrowed = found.length < all.length, wipe = el("button", { type: "button", textContent: "Clear" });
-        wipe.addEventListener("click", () => { Object.assign(chosen, { end: -1, why: -1, length: -1 }); $("find").value = ""; $("year").value = ""; draw(true); });
-        $("said").replaceChildren(...[el("span", { textContent: narrowed ? number(found.length) + " of " + number(all.length) + (span?.month ? ", " + span.name.toLowerCase() + " or longer" : "") : number(all.length) + " takeovers" }), narrowed ? null : el("span", { className: "press", textContent: "Press one for its story" }), narrowed ? wipe : null].filter(Boolean));
-        $("list").replaceChildren(heads([["Company"], ["Signed"], ["Ended"], ["How Long It Took"], ["Premium Over the Price Before", "n"], ["How It Ended"]]), ...found.slice(0, chosen.shown).map(pastRow));
-        if (!found.length) $("list").append(el("p", { className: "none", textContent: "No past takeover fits. Try the company's name at that time, or fewer filters." }));
-        if (found.length > chosen.shown) { const more = el("button", { type: "button", className: "more", textContent: "Show " + Math.min(50, found.length - chosen.shown) + " More" }); more.addEventListener("click", () => { chosen.shown += 50; draw(); }); $("list").append(more); }
-    }
-    $("find").addEventListener("input", () => draw(true)); $("year").addEventListener("change", () => draw(true)); $("order").addEventListener("change", () => draw(true));
-    draw(true);
-
-    // ------------------------------------------------------------ offers that are open today
-    /** How many trading days lie in the days before the newest price: the weekdays without about nine holidays a year. */
-    const tradingDays = (days) => { let many = 0; for (let back = 0; back < days; back++) { const day = new Date(Date.parse(now.day) - back * 864e5).getUTCDay(); if (day && day < 6) many++; } return Math.round(many * 252 / 261); };
-    const bandOf = (days) => waits.findLastIndex((one) => days >= one.month * MONTH);
-    const offers = now.offers.map((one) => ({ ...one, band: bandOf(one.days), fear: feared(one) })), old = offers.filter((one) => one.band === waits.length - 1).length;
-    [...$("cols").children].forEach((one, at) => { one.querySelector(".today").textContent = offers.filter((offer) => offer.band === at).length + (innerWidth < 761 ? " today" : " open today"); });
-    const gapOf = (one) => one.worth / one.price - 1, chance = (one) => (typeof one.fear === "number" ? one.fear : -1), clear = (one) => chance(one) - waits[one.band].failed / waits[one.band].all >= CLEAR;
-    const signedOne = (percent) => (percent < 0 ? "−" : "+") + Math.abs(percent).toFixed(1) + "%";
-    const ended = (text) => (text ? text.replace(/[.]?$/, ". ") : "");
-    const openRow = (one) => opening([cell("co", logoOf(one), el("span", {}, cell("name", one.company), cell("by", "by " + one.buyer))), cell("time", lasted(one.days)), cell("next", one.step, cell("by", one.stepDay ? (innerWidth < 761 ? ", " : "") + dayOf(one.stepDay) : null)), cell("close", one.expected ? (one.expected[0].toUpperCase() + one.expected.slice(1)).replace(/^Open\b/, "No date") : cell("weak", "Not said")), cell("n cost", dollars(one.price), cell("wide", " / "), cell("short", ", offer "), dollars(one.worth)),
-        cell("n gap big", signedOne(gapOf(one) * 100)), cell("n odd", el("span", {}, "Past: ", waits[one.band].of + " of 100 failed"), /sued/i.test(one.step) ? cell("bad", "A regulator sued") : chance(one) < 0 ? null : cell(clear(one) ? "bad" : "big", "Market: " + Math.round(one.fear * 100) + " of 100"))],
-        () => {
-            const drawn = el("div"), box = el("div", { className: "story" }, el("p", { textContent: ended(one.step + (one.stepDay ? ", " + dayOf(one.stepDay) : "")) + ended(one.note) }), el("div", { className: "both" }, el("div", {}, facts([["Price Now", dollars(one.price) + ", " + dayOf(now.day)], ["Offer", dollars(one.worth) + (one.shares ? " at that day's prices, paid in shares" : " in cash")],
-                ["Price Before the Offer", one.before === null ? null : dollars(one.before) + ". Today's is " + Math.abs((one.price / one.before - 1) * 100).toFixed(0) + "% " + (one.price < one.before ? "lower" : "higher")], ["Chance by Today's Price", chance(one) < 0 ? "Can't be read, " + ({ "Paid in shares": "as it is paid in shares", "Old price unknown": "as the price before isn't known", "Near the old price": "as the offer is less than 10% above the old price", "Above the offer": "as the price is above the offer" })[one.fear] : null]]), el("div", { className: "links" }, el("a", { href: "/stock/" + one.ticker, textContent: one.company + "'s Page" }))), drawn));
-            // The site's own closes: the day of the last one, a number for the page's use, then a year of prices
-            ask("/closes-of?names=" + encodeURIComponent(one.ticker)).then((found) => { const closes = found[one.ticker]?.prices.slice(2).filter((price) => typeof price === "number"); if (closes?.length > 20) drawn.append(picture(closes.map((price, day) => [day, price]), [one.worth, one.shares ? "Offer today" : "Offer", one.shares ? Math.round(closes.length * 0.86) : undefined], one.days < 330 ? [[closes.length - 1 - tradingDays(one.days), "Signed"], [closes.length - 1, dollars(one.price) + " now"]] : [[closes.length - 1, dollars(one.price) + " now"]], "The Share Price Over a Year")); }).catch(() => {});
-            return box;
-        });
-    const SORTS = [["Widest Gap", (a, b) => gapOf(b) - gapOf(a)], ["Longest Wait", (a, b) => b.days - a.days], ["Most Doubt", (a, b) => chance(b) - chance(a)]];
-    const widest = [...offers].sort(SORTS[0][1])[0];
-    let by = 0;
-    const sort = (at) => {
-        by = at; pressed($("sorts"), at);
-        const asked = plain($("findNow").value.trim()), found = offers.filter((one) => plain(one.ticker + " " + one.company + " " + one.buyer).includes(asked)).sort(SORTS[at][1]);
-        $("open").replaceChildren(heads([["Company"], ["Open For"], ["Next Step"], ["Expected Close"], ["Price / Offer", "n"], ["Gap", "n"], ["Chance of Failing", "n"]]), ...found.map(openRow));
-        if (!found.length) $("open").append(el("p", { className: "none", textContent: "No open offer by that name." }));
+    // ------------------------------------------------------------ parts that stand in more than one place
+    const rail = (kind, from, at, to) => h("div.rail" + kind, h("i", { css: "left:" + from + "%;width:" + Math.max(to - from, 1) + "%" }), h("u", { css: "left:" + Math.max(at, 0.6) + "%" }));
+    const twenty = () => h("div.twenty", { ariaHidden: "true" }, past.sued.map((_, at) => h("em" + (at < suits.failed ? ".x" : ""))));
+    const meter = (name, big, small, bar, below) => h("div", h("div.top", h("span", name), h("b", big, h("small", small))), bar, h("small", below));
+    const meters = (one) => h("div.meters",
+        one.sued ? meter("Past Deals the US Sued Over", suits.failed + " ", "of " + suits.all + " failed", twenty(), "Too few cases for a chance")
+            : meter(one.at ? "Past Deals Open This Long" : "All Past Deals, From the Signing", one.group.of + " ", "of 100 failed", rail("", one.group.range[0], one.group.of, one.group.range[1]), "Likely " + one.group.range.join(" to ") + ". " + one.group.failed + " of " + number(one.group.all) + " failed"),
+        one.why ? meter("Today’s Share Price", "–", "", h("div.rail"), "Can’t be read: " + price.blank[one.why][1])
+            : meter("Today’s Share Price", of100(one.fear) + " ", "of 100, rough", rail(".byprice", one.low * 100, one.fear * 100, one.high * 100), price.below(one)));
+    const headline = (one) => {
+        if (one.sued) return "The US Sued. " + suits.failed + " of " + suits.all + " Such Deals Failed.";
+        const first = "Past Deals: " + one.group.of + " of 100 Failed.";
+        return one.why ? first : first + " Today’s Price Suggests " + (one.mood === "same" ? "About the Same." : one.fear < 0.005 ? "Less Than 1." : "About " + of100(one.fear) + ".");
     };
-    $("sorts").append(...SORTS.map(([name], at) => pill(name, () => sort(at))));
-    $("findNow").addEventListener("input", () => sort(by));
-    sort(0);
+    const ends = (one) => {
+        const known = one.before !== null && one.before < one.price;
+        return h("div.two", h("div", h("small", "If It Finishes"), h("b", signed(one.worth / one.price - 1)), h("small", "to the offer, " + dollars(one.worth))),
+            h("div", h("small", "If It Fails"), h("b", known ? signed(one.before * past.lands.low / one.price - 1) + " to " + signed(one.before * past.lands.high / one.price - 1) : "Unknown"), h("small", known ? "old price " + dollars(one.before) + ". Half of past failures landed this near it" : one.before === null ? "old price not known" : "old price was higher, " + dollars(one.before))));
+    };
+    const expected = (one) => (!one.expected ? "No date given" : capital(one.expected).replace(/^Open\b/, "No date now"));
 
-    // ------------------------------------------------------------ the two tabs
-    const TABS = [["past", $("tabPast"), of100(past.finished) + " of 100 Takeovers Finish. Half Take Under " + Math.ceil(past.middle / MONTH) + " Months", number(past.total) + " from " + past.years.join(" to ") + ": " + past.better + " lost to a better offer, " + past.failed + " failed, " + all.filter((one) => one.why === 0).length + " of them over regulators or courts. Middle premium: " + past.above[0] + "%."],
-        ["now", $("tabNow"), offers.length + " Offers Are Open. " + widest.company + " Has the Widest Gap, " + Math.round(gapOf(widest) * 100) + "%", (old ? "Open for over a year: " + offers.filter((one) => one.band === waits.length - 1).map((one) => one.company).join(", ").replace(/, ([^,]*)$/, " and $1") + ". In the past, " + last.of + " of 100 such offers failed. " : "") + "Prices of " + dayOf(now.day) + "."]];
-    function turn(at, press) {
-        TABS.forEach(([name, tab], n) => { $(name).hidden = n !== at; tab.setAttribute("aria-selected", n === at); tab.tabIndex = n === at ? 0 : -1; });
-        $("answer").textContent = TABS[at][2]; $("about").textContent = TABS[at][3];
-        if (press) { history.replaceState(null, "", at ? "#open" : location.pathname); TABS[at][1].focus(); }
+    // ------------------------------------------------------------ Big Picture
+    const box = h("div.card.case", { ariaLive: "polite" });
+    function pick(one) {
+        box.replaceChildren(h("div.pair", mark(one.ticker, one.name), "could be bought by", mark(one.logo, one.buyer)),
+            h("div", h("h2", headline(one)), h("p", [capital(one.buyer) + " offered to buy " + one.name + " " + lasted(one.days) + " ago.", sentence(one.note), one.mood === "more" ? "The price sits well below the offer: investors see a danger that the waiting time can’t show." : one.mood === "calm" ? "Investors worry less than the waiting time alone suggests." : ""].filter(Boolean).join(" "))),
+            meters(one), h("dl.facts", h("dt", "Expected to finish"), h("dd", expected(one)), h("dt", "Size"), h("dd", large(one.deal))), ends(one), h("button.button.main", { type: "button", onclick: () => go("deal=" + one.ticker) }, "See Why"));
+        for (const dot of $("picture").querySelectorAll(".dot")) dot.setAttribute("aria-pressed", dot.dataset.of === one.ticker);
     }
-    TABS.forEach(([, tab], at) => { tab.addEventListener("click", () => turn(at, true)); tab.addEventListener("keydown", (event) => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") turn(1 - at, true); }); });
-    turn(location.hash === "#open" ? 1 : 0);
+    const brief = (name) => (name.length > 15 ? name.replace(/ (Instruments|Holdings?|Entertainment|Industries|Bancshares|Automotive|Warehouse|Health|Energy|Technologies|Communications|Interactive|Solutions|Group)$/, "") : name);
+    const dot = (one) => h("button.dot" + (one.mood === "more" ? ".more" : ""), { type: "button", title: one.company + ", by " + one.buyer, "data-of": one.ticker, onclick: () => { pick(one); if (innerWidth < 901) box.scrollIntoView({ block: "start", behavior: "smooth" }); } }, mark(one.ticker, one.name), h("span", brief(one.name)));
+    const row = (name, many, big, small, bar, some) => {
+        const dots = h("div.dots", some.map(dot)), line = h("div.wait" + (some.length > FEW ? ".many" : ""), h("div.when", h("b", name), h("small", many + " open now")), h("div.share", h("b", big + " ", h("small", small)), bar), dots);
+        if (some.length > FEW) { const all = h("button.all", { type: "button", onclick: () => { line.classList.remove("many"); all.remove(); } }, "Show All " + some.length); dots.append(all); }
+        return line;
+    };
+    const SHADE = [25, 38, 55, 78, 100], sued = deals.filter((one) => one.sued), size = (one) => one.deal ?? 0;
+    const rows = [...(sued.length ? [row("Sued by the US", sued.length, suits.failed, "of " + suits.all + " failed", twenty(), sued)] : []),
+        ...groups.map((group, at) => { const own = deals.filter((one) => one.at === at && !one.sued).sort((a, b) => (at < 2 ? (b.mood === "more") - (a.mood === "more") : 0) || size(b) - size(a)); return row(group.name, own.length, group.of, "of 100 failed", h("div.rail", h("i", { css: "left:0;width:" + Math.min(group.of * 2, 100) + "%;background:color-mix(in srgb, var(--past) " + SHADE[at] + "%, var(--page))" })), own); }).reverse()];
+    const seek = h("input.find", { type: "search", placeholder: "Find a company", ariaLabel: "Find a company", autocomplete: "off", oninput: () => {
+        const asked = plain(seek.value.trim()), found = deals.filter((one) => one.words.includes(asked));
+        for (const one of $("picture").querySelectorAll(".dot")) one.classList.toggle("dim", Boolean(asked) && !found.some((deal) => deal.ticker === one.dataset.of));
+        if (asked) for (const more of $("picture").querySelectorAll(".all")) more.click();
+        if (asked && found.length === 1) pick(found[0]);
+    } });
+    const versus = (title, about, names, list) => h("div.card", h("h2", title), h("p.sub", about), h("div.pairs", h("div.names", h("span"), h("span"), ...names.map((name) => h("span.right", name))), list.map(([one, below, left, right]) => h("button", { type: "button", onclick: () => go("deal=" + one.ticker) }, mark(one.ticker, one.name), h("span", one.name, h("small", below)), h("span.right", left), h("span.right", right)))));
+    const soon = deals.filter((one) => one.at && one.at < groups.length - 1 && one.stage !== "closing").map((one) => [one, Math.ceil(groups[one.at + 1].month * MONTH) - one.days]).filter(([, left]) => left <= 45).sort((a, b) => b[0].at - a[0].at || a[1] - b[1]).slice(0, 6);
+    const tests = past.test.map(([month, learned, from, failed, all], at) => ({ month, said: Math.round(learned / from * 100), was: Math.round(failed / all * 100), failed, all, range: range(failed, all), since: SINCE[at] })), [nine, year] = tests.slice(-2);
+    $("picture").append(h("section.first", box, h("div.card.waits", h("div.over", h("div", h("h2", deals.length + " Open Deals. Long Waits Fail More Often."), h("p.sub", "Press a company. Of 100 past deals still open this long, so many failed:")), seek), rows, worried.length ? h("div.key", h("span", h("i", { css: "background:var(--price)" }), "The price shows more doubt than past deals")) : null)),
+        h("section.duo", versus("Where Price and Past Disagree", "Chance of failing, of 100. The price can be read for " + deals.filter((one) => !one.why).length + " of " + deals.length + " deals.", ["Past Deals", "Price, Rough"], [...worried.slice(0, 4).map((one) => [one, "Price more worried"]), ...calm.slice(0, 4).map((one) => [one, "Price less worried"])].map(([one, below]) => [one, below, h("span.pill.n", String(one.group.of)), h("span.pill.p", of100(one.fear))])),
+            soon.length ? versus("Soon in a Riskier Group", "Still open on that day, they join a group that failed more often.", ["Today", "From That Day"], soon.map(([one, left]) => [one, dayOf(plus(now.day, left)), h("span.pill.n", String(one.group.of)), h("span.pill", String(groups[one.at + 1].of))])) : null),
+        h("button.card.tested", { type: "button", onclick: () => go("record") }, h("b", "Tested"), h("span", "After 9 months of waiting, we’d have said " + nine.said + " of 100 deals fail. " + nine.was + " did. After a year: " + year.said + " said, " + year.was + " failed."), h("u", "See Track Record")),
+        h("p.end", "Closing prices of " + dayOf(now.day) + ". An estimate, not a promise, and it can be wrong. It counts " + number(past.total) + " signed US deals of " + past.years.join(" to ") + ". Deals dropped before papers went to owners are missing, so the true share that fails is higher. " + past.better + " deals that went to a better bidder count as neither. If a deal fails, nobody knows where the price lands. Share prices are from Yahoo and not licensed. Not investment advice."));
+    pick(lead);
 
-    $("how").append(...[
-        "Counted: " + number(past.total) + " takeovers of companies listed in the US that had a signed agreement and first sent papers to shareholders between " + past.years.join(" and ") + ". Who bought whom, and every failure, was read by hand in the companies' reports to the SEC. An earlier count had 1,879: 148 of them turned out not to be sales of the company, such as a move to another state, and are taken out.",
-        "The offer and how far it stood above the price before come from the company's paper to shareholders, read by a program and corrected by hand. They are left out where the paper doesn't say it plainly: the price before is known for " + number(past.aboveOf[0] + past.aboveOf[1]) + " of " + number(past.total) + ". Later raises or cuts are only named where we found them.",
-        "Why one failed comes from the company's own report of the end, or, where that gives no reason, from announcements and news of that time. Share prices a month later are known for " + all.filter((one) => one.after).length + " of the " + past.failed + ", those whose shares still trade.",
-        "The bars leave out the " + past.better + " that went to a better offer, and today's offers stand under the longest wait they have passed. Of the offers still open after " + waits.slice(1).map((one) => one.month + " months, " + one.failed + " of " + number(one.all)).join("; after ") + " failed later. With so few, the true share after a year could be about " + low + " to " + high + " of 100. Hard cases take longer: the wait itself doesn't make them fail.",
-        "Left out: offers dropped before any paper went to shareholders, so the true share that fails is higher; blank-check companies; and " + past.unwanted + " offers that the company never agreed to.",
-        "The chance by today's price is (offer − price) / (offer − price before the offer), only for offers in cash at least 10% above the old price. It is rough: money tied up for months costs interest, so a small gap is normal. The past doesn't say how one takeover ends, and nothing here says what to buy or sell.",
-    ].map((textContent) => el("p", { textContent })));
-    $("wait").hidden = true; $("howBox").hidden = false;
-} catch (error) { $("past").hidden = $("now").hidden = true; $("wait").hidden = false; $("wait").textContent = error.message; }
+    // ------------------------------------------------------------ Open Deals
+    const FILTERS = [["All", () => true], ["Price More Worried", (one) => one.mood === "more"], ["Price Less Worried", (one) => one.mood === "calm"], ["Open 9 Months or More", (one) => one.at > 2], ["Price Can’t Be Read", (one) => one.why]];
+    const SORTS = [["Past Deals ↓", (a, b) => b.sued - a.sued || b.days - a.days], ["Price ↓", (a, b) => (b.why ? -1 : b.fear) - (a.why ? -1 : a.fear)]];
+    const chosen = { filter: 0, sort: 0, deal: lead }, list = h("div"), mid = h("div.mid"), proof = h("div.proof");
+    const search = h("input.find", { type: "search", placeholder: "Company, buyer or ticker", ariaLabel: "Find a deal", autocomplete: "off", oninput: () => draw() });
+    const filters = h("div.pills", { role: "group", ariaLabel: "Show" }, FILTERS.map(([name, fits], at) => h("button", { type: "button", onclick: () => { chosen.filter = at; draw(); } }, name + " " + deals.filter(fits).length)));
+    const sorts = SORTS.map(([name], at) => h("button", { type: "button", onclick: () => { chosen.sort = at; draw(); } }, name));
+    $("deals").append(h("div.left", h("div.pick", search, filters, h("div.sorts", h("span", "Chance of failing, of 100"), sorts), h("details.words", h("summary", "What the Words Mean"), h("p", price.words.map(([name, what]) => [h("b", name + ": "), what])))), list), mid, proof);
+    function draw() {
+        const asked = plain(search.value.trim()), found = deals.filter((one) => FILTERS[chosen.filter][1](one) && one.words.includes(asked)).sort(SORTS[chosen.sort][1]);
+        [...filters.children].forEach((one, at) => one.setAttribute("aria-pressed", at === chosen.filter)); sorts.forEach((one, at) => one.setAttribute("aria-pressed", at === chosen.sort));
+        list.replaceChildren(...found.map((one) => h("button.it", { type: "button", "aria-current": one === chosen.deal, "data-of": one.ticker, onclick: () => go("deal=" + one.ticker) }, mark(one.ticker, one.name), h("span", h("b", one.name), h("small", lasted(one.days) + ", by " + one.buyer), h("small.cost", dollars(one.price) + ", offer " + dollars(one.worth))),
+            h("span.right" + (one.sued ? ".bad" : ""), one.sued ? "Sued" : String(one.group.of)), h("span.right" + (one.why ? ".no" : ""), one.why ? price.blank[one.why][0] : of100(one.fear)))));
+        if (!found.length) list.append(h("p.none", "No open deal fits. We only list deals whose terms we read in an SEC filing."));
+    }
+    /** How many trading days lie in the days before the newest price: the weekdays without about nine holidays a year. */
+    const trading = (days) => { let many = 0; for (let back = 0; back < days; back++) { const day = new Date(Date.parse(now.day) - back * 864e5).getUTCDay(); if (day && day < 6) many++; } return Math.round(many * 252 / 261); };
+    async function chart(one, place) {
+        const names = [one.ticker, ...(one.ratio !== null && one.pays ? [one.pays] : [])], found = await ask("/closes-of?names=" + encodeURIComponent(names.join(","))).catch(() => null);
+        const closes = (ticker) => found?.[ticker]?.prices.slice(2) ?? [], all = closes(one.ticker), theirs = names[1] ? closes(names[1]) : null;
+        const length = Math.min(all.length, trading(one.days) + 52), from = all.length - length, start = Math.max(all.length - 1 - trading(one.days), from);
+        const points = all.slice(from).map((price, at) => [typeof price === "number" ? price : null, from + at < start ? null : theirs ? (typeof theirs[theirs.length - length + at] === "number" ? (one.cash ?? 0) + one.ratio * theirs[theirs.length - length + at] : null) : one.worth]);
+        const prices = points.map((point) => point[0]).filter((price) => price !== null);
+        if (prices.length < 20 || chosen.deal !== one) return;
+        const wide = innerWidth > 900 ? 640 : 360, high = innerWidth > 900 ? 200 : 170, old = one.before, values = [...prices, ...points.map((point) => point[1]).filter((price) => price !== null), ...(old === null ? [] : [old])], least = Math.min(...values), most = Math.max(...values), room = (most - least) * 0.06 || 1, right = wide - 58, step = Math.max(1, Math.ceil(points.length / 46));
+        const x = (at) => (at + 0.5) / points.length * right, y = (price) => 8 + (most + room - price) / (most - least + 2 * room) * (high - 32);
+        const draw = (tag, about, text) => { const part = document.createElementNS("http://www.w3.org/2000/svg", tag); Object.entries(about).forEach(([key, value]) => part.setAttribute(key, value)); if (text) part.textContent = text; return part; };
+        const svg = draw("svg", { viewBox: "0 0 " + wide + " " + high, role: "img", "aria-label": "Price of " + one.name + " with the offer as a line" });
+        for (const part of [0, 0.5, 1]) { const price = least + (most - least) * part; svg.append(draw("path", { d: "M0 " + y(price) + "H" + right, class: "line" }), draw("text", { x: wide, y: y(price) + 4, "text-anchor": "end" }, most < 20 ? dollars(price) : "$" + Math.round(price))); }
+        for (let at = 0; at < points.length; at += step) {
+            const some = points.slice(Math.max(0, at - 1), at + step).map((point) => point[0]).filter((price) => price !== null);
+            if (!some.length) continue;
+            const first = some[0], last = some.at(-1), center = x(Math.min(at + (step - 1) / 2, points.length - 1)), width = Math.max(right / points.length * step * 0.6, 1.5), top = y(Math.max(first, last));
+            svg.append(draw("path", { d: "M" + center + " " + y(Math.max(...some)) + "V" + y(Math.min(...some)), class: last >= first ? "u" : "d" }), draw("rect", { x: center - width / 2, y: top, width, height: Math.max(y(Math.min(first, last)) - top, 1.2), class: last >= first ? "u" : "d", "stroke-width": 0 }));
+        }
+        const line = points.map((point, at) => (point[1] === null ? null : x(at).toFixed(1) + " " + y(point[1]).toFixed(1))).filter(Boolean);
+        if (line.length) svg.append(draw("path", { d: "M" + line.join("L"), class: "offer" }));
+        if (old !== null) svg.append(draw("path", { d: "M0 " + y(old) + "H" + right, class: "old" }));
+        svg.append(draw("text", { x: right, y: high - 4, "text-anchor": "end" }, dayOf(now.day)), ...(line.length && start > from ? [draw("text", { x: Math.min(x(start - from), right - 190), y: high - 4 }, "Signed " + dayOf(one.signed, true))] : []));
+        place.append(h("h3", "Price and Offer"), h("div.names2", h("span", h("i"), "Offer"), old === null ? null : h("span.old", h("i"), "Before the first news")), svg);
+    }
+    function show(one) {
+        chosen.deal = one;
+        const why = [["Open For", lasted(one.days) + ", since " + dayOf(one.signed)], ["Price and Offer", dollars(one.price) + ", offer " + dollars(one.worth) + (one.shares ? " at that day’s prices" : " in cash")], ["Waiting For", one.step.replace(/^Regulator sued/, "The court").replace(/^Vote/, "Owners’ vote").replace("Both votes", "Votes of both companies") + (one.stepDay ? ", " + dayOf(one.stepDay) : "")], ["What We Know", sentence(one.note) || "Nothing unusual in the papers we read"], ...(one.extra ? [[/^or /i.test(one.extra) ? "Or Instead" : "On Top", capital(sentence(one.extra).replace(/^(or|and) /i, ""))]] : []), ...(one.court ? [["In Court", one.court]] : []), ["Expected to Finish", expected(one)], ["Size", large(one.deal)]];
+        const place = h("div.chart"), parts = [];
+        if (!one.why) {
+            const lands = h("b"), says = h("b"), slide = h("input", { type: "range", min: (one.before * 0.5).toFixed(2), max: (one.worth * 0.97).toFixed(2), step: "0.01", ariaLabel: "Price if the deal fails" }), tell = () => { lands.textContent = dollars(Number(slide.value)); says.textContent = of100(price.at(one, Number(slide.value))) + " of 100"; };
+            slide.value = one.before; slide.addEventListener("input", tell); tell();
+            parts.push(h("div.what", h("h3", "What If It Lands Somewhere Else?"), h("p", "The price reading rests on one guess: where the share lands if the deal fails. Move it."), slide, h("div", h("span", "Lands at ", lands), h("span.right", "Chance of failing ", says))));
+        }
+        mid.replaceChildren(h("button.back", { type: "button", onclick: () => go("deals") }, "‹ All Open Deals"), h("div.title", mark(one.ticker, one.name), h("div", h("h2", one.name), h("small", one.ticker + ", could be bought by " + one.buyer))), h("p.answer", headline(one)), meters(one), h("h3.gap", "Why"), h("dl.why", why.map(([name, what]) => h("div", h("dt", name), h("dd", what)))), ends(one), ...parts, place);
+        chart(one, place);
+        const line = (name, value, sum = "") => [h("dt" + sum, name), h("dd" + sum, value)];
+        proof.replaceChildren(h("h3", "Past Deals Like This"), h("dl", line(one.at ? "Still open " + one.group.since : "All signed deals", number(one.group.all)), line("Failed later", String(one.group.failed)), line("Failed, of 100", String(one.group.of), ".sum")), h("p", "With this many cases, the true figure is likely " + one.group.range.join(" to ") + ". It knows only how long the deal has waited" + (one.sued ? ", not that the US sued. So we show the " + suits.failed + " of " + suits.all + " instead." : ".")),
+            h("h3", "How the Price Is Read"), h("dl", price.sum(one).lines.map((each) => line(...each))), h("p", price.sum(one).about),
+            h("h3", "Check It Yourself"), h("p", "Old price" + (one.before === null ? " not known" : ": " + (one.about ? "about " : "") + dollars(one.before) + (one.beforeDay ? ", " + dayOf(one.beforeDay) : "")) + ". Terms read on " + dayOf(one.read) + "."), h("a.button", { href: one.url, target: "_blank", rel: "noopener" }, "Open the SEC Filing ↗"));
+        mid.scrollTop = proof.scrollTop = 0;
+    }
 
-/** Between which shares the true one lies in 95 of 100 cases (Wilson). */
-function range({ failed, all }) { const p = failed / all, z = 1.96, d = 1 + z * z / all, m = p + z * z / (2 * all), s = z * Math.sqrt(p * (1 - p) / all + z * z / (4 * all * all)); return [(m - s) / d, (m + s) / d]; }
+    // ------------------------------------------------------------ Track Record
+    const kept = past.kept, chips = (names, kind = "") => h("div.chips", names.map((name) => h("span" + kind, name))), table = (heads, lines) => h("table.table", h("tr", heads.map((name) => h("th", name))), lines.map((line) => h("tr", line.map((cell) => h("td", cell)))));
+    $("record").append(h("div.card", h("h2", "Waiting: Learned on " + past.years[0] + " to 2019, Tested on 2020 to " + past.years[1]), h("p.sub", "Of 100 deals still open this long, so many failed. What we’d have said comes only from the earlier deals. The five waiting times were chosen with all years known."),
+        table(["Still Open", "We’d Have Said", "What Happened", "Likely Range", "Failed / Tested"], tests.map((one) => [capital(one.since), h("b", String(one.said)), h("b", String(one.was)), one.range.join(" to "), one.failed + " / " + one.all])),
+        h("p.sub", h("b", "What this proves: "), "waiting tells groups of deals apart. ", h("b", "What it doesn’t: "), "which deal in a group will fail. Most deals open over a year still finished. The page itself uses all ten years together, so it says " + groups.at(-1).of + " after a year. " + past.better + " deals that went to a better bidder are left out of every count.")),
+        h("section.duo", h("div.card", h("h2", "Price: Did It Warn Before Failures?"), h("div.big", past.warned.over.length + " of " + (past.warned.over.length + past.warned.missed.length)), h("p.sub", price.warned), chips(past.warned.over, ".h"), h("b", "Missed"), chips(past.warned.missed)),
+            h("div.card", h("h2", "How Today’s Estimates Turn Out"), h("p.sub", (kept.since ? "Each day’s estimates are saved and never changed: " + number(kept.days) + (kept.days === 1 ? " day" : " days") + " since " + dayOf(kept.since) + "." : "Each day’s estimates will be saved and never changed.") + (kept.ended.length ? " These deals ended since:" : " No saved deal has ended yet.")),
+                kept.ended.length ? table(["Deal", "Past Deals Said", "Price Said", "What Happened"], kept.ended.slice(0, 20).map(([name, how, day, waited, priced]) => [name, waited + " of 100", priced === null ? "–" : priced + " of 100", how + ", " + dayOf(day, true)])) : null,
+                h("ul", h("li", h("b", "Deals dropped early. "), "Those that ended before papers went to owners are missing, so the true share that fails is higher."), h("li", h("b", "Where a price lands. "), "Of " + past.lands.many + " failures we could follow, " + past.lands.below + " ended below the old price a month later and " + past.lands.above + " above it, with dividends counted.")), h("a.button", { href: "/takeovers?new=1&view=past" }, "See Every Past Deal"))),
+        h("div.card", h("h2", "When the US Sued: " + suits.failed + " of " + suits.all + " Failed"), h("p.sub", "Every case we found among our " + number(past.total) + " deals where the US itself sued to stop it, each checked against the announcement: press one to read it. Cases settled on the day of the suit don’t count. Under 30 cases we give no chance, only the count."),
+            h("div.suits", past.sued.map(([name, buyer, when, failed, url]) => h("a" + (failed ? ".x" : ""), { href: url, target: "_blank", rel: "noopener" }, name, h("span", buyer + ", " + when)))), h("div.key", h("span", h("i", { css: "background:var(--lost)" }), "Failed"), h("span", h("i", { css: "background:var(--done)" }), "Finished"))));
+
+    // ------------------------------------------------------------ the three tabs. The address says what is open, so Back works
+    const TABS = [["Big Picture", "picture", ""], ["Open Deals", "deals", "deals"], ["Track Record", "record", "record"]];
+    const tabs = TABS.map(([name, , to], at) => h("button", { type: "button", role: "tab", id: "tab" + at, "aria-controls": TABS[at][1], onclick: () => go(to), onkeydown: (event) => { const way = { ArrowRight: 1, ArrowLeft: 2 }[event.key]; if (way) { const next = (at + way) % 3; go(TABS[next][2]); tabs[next].focus(); } } }, name));
+    $("tabs").append(...tabs);
+    function go(to) { if (location.hash.slice(1) !== to) history.pushState(null, "", to ? "#" + to : location.pathname); turn(); }
+    function turn() {
+        const said = location.hash.slice(1), deal = by.get(said.startsWith("deal=") ? decodeURIComponent(said.slice(5)) : ""), at = deal || said === "deals" ? 1 : said === "record" ? 2 : 0, was = TABS.findIndex(([, name]) => !$(name).hidden);
+        TABS.forEach(([, name], n) => { $(name).hidden = n !== at; tabs[n].setAttribute("aria-selected", n === at); tabs[n].tabIndex = n === at ? 0 : -1; });
+        $("deals").classList.toggle("open", Boolean(deal));
+        if (at === 1) { show(deal ?? chosen.deal); if (list.children.length && was === 1) for (const one of list.children) one.setAttribute("aria-current", one.dataset.of === chosen.deal.ticker); else { draw(); if (deal && innerWidth > 1180) list.querySelector("[aria-current=true]")?.scrollIntoView({ block: "center" }); } }
+        if (at !== was || innerWidth < 901) scrollTo(0, 0);
+    }
+    addEventListener("popstate", turn);
+    $("day").textContent = "Closing prices of " + dayOf(now.day);
+    $("wait").hidden = true;
+    turn();
+} catch (error) { $("wait").hidden = false; $("wait").textContent = error.message; }
 </script></body></html>`;

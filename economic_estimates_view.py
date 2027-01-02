@@ -90,6 +90,18 @@ def _open(days):
     return found
 
 
+def before(name, time):
+    """Our estimate for the report of this name that comes out at this time, as a row, or None. Only one that was saved on an earlier day."""
+    kind = next((kind for kind, shown in {**REPORTS, **{kind: shown for shown, kind in OTHERS.items()}}.items() if shown == name), None)
+    saved, day = data.load("economic_estimates", countries.US), countries.local(time, countries.US)
+    if kind is None or not len(saved):
+        return None
+    rows = saved[saved["report"].eq(kind) & saved["month"].eq(f"{day - pd.DateOffset(months=1):%Y-%m}")]
+    made = pd.to_datetime(rows["made"], format="%Y-%m-%d", errors="coerce")  # "test" is no day
+    rows = rows[made < pd.Timestamp(day.date())]
+    return rows.iloc[-1] if len(rows) else None
+
+
 def ahead(days, events=()):
     """{a report's name on the calendar: our estimate}. events are the calendar's coming reports, days the next days of the main ones."""
     found = {REPORTS[kind]: rows[rows["actual"].isna()].iloc[-1]["estimate"] for kind, rows in _open(days).items()}

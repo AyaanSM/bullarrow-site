@@ -8,6 +8,8 @@ Only the frame is drawn here. private_loans.py has the rules, fetch_private_loan
 visitor_tools/private_loans.js draws all three from it in the browser, so that a press takes no time.
 """
 
+import json
+
 import streamlit as st
 
 import private_fund_check
@@ -17,7 +19,15 @@ import tool_look
 TITLE = "Private Market"
 LEAD = "Loans, buyouts and startups away from the stock market: who gets money, what is weak, and what changed."
 SAVE = None  # fast_site/build.py puts in what saves the file and gives its address. The Streamlit site sends it all with the page
+ALONE = None  # the same for the companies without a second value, which only the new page asks for
+NEXT = None  # saves the code of the new page, see script(), and gives its address
 _part = st.components.v2.component("offherd_private_loans", isolate_styles=False, js="".join((data.DATA_DIR.parent / "visitor_tools" / name).read_text() for name in ("private_market.js", "private_loans.js")) + private_fund_check.CODE)
+
+
+def script():
+    """The page as one tool. private_loans.js starts it, and shows the older page if it doesn't load."""
+    folder = data.DATA_DIR.parent / "visitor_tools"
+    return (folder / "private.js").read_text().replace('"/* private.css */"', json.dumps((folder / "private.css").read_text()))
 
 
 def draw_style(c):
@@ -94,5 +104,7 @@ def draw_page(c):
         return
     draw_style(c)
     private_fund_check.draw_style(c)
+    if NEXT and SAVE:
+        st.html("<style>@media (scripting: enabled) {.block-container:not(.older) .tl-head {display: none;}}</style>")
     with st.container(key="private_loans"):
-        _part(key="private_loans_part", data=({"file": SAVE()} if SAVE else found) | prices(found) | {"market": data.private_market(), "checks": private_fund_check.checks()})
+        _part(key="private_loans_part", data=({"file": SAVE()} if SAVE else found) | prices(found) | {"market": data.private_market(), "checks": private_fund_check.checks()} | ({"next": NEXT(), "companies": ALONE()} if NEXT and SAVE else {}))

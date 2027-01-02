@@ -1,6 +1,8 @@
 """The page Is This Growth Realistic? Only drawing happens here: growth_price.py has the sums, growth_odds.py the counts and docs/growth-odds.md the rules."""
 
 import html
+import json
+from pathlib import Path
 from urllib.parse import quote
 
 import pandas as pd
@@ -24,7 +26,24 @@ START, SECOND = "AAPL", "NVDA"  # the companies of the first visit
 QUICK = ("AAPL", "NVDA", "TSLA", "COST", "AMZN")  # one press away
 FIRST = 3  # companies in view, the others open with a press
 BY_PRICE, BY_HAND = "From the Price", "My Own"
+TOOLS = Path(__file__).resolve().parent / "visitor_tools"
+SAVE, NEXT = None, None  # fast_site/build.py puts in what saves the figures and the code of the new page, and gives their addresses
+_part = st.components.v2.component("offherd_realistic", isolate_styles=False, js=(TOOLS / "realistic_start.js").read_text())
 SOURCE = "Yearly reports to the SEC, starts from 2009 on, results up to 2025"
+
+
+def script():
+    """The page of the finished site as one tool. What is drawn below stays on the Streamlit site."""
+    return (TOOLS / "realistic.js").read_text().replace('"/* realistic.css */"', json.dumps((TOOLS / "realistic.css").read_text()))
+
+
+def draw_finished(table, starts, final_pe, c):
+    """The finished page: what starts the tool, and one company's answer in words for search engines, browsers without scripts and the day the tool doesn't load."""
+    _part(key="realistic", data={"next": NEXT(), "file": SAVE(price.for_tool()), "credit": CREDIT, "example": [lot["ticker"] for lot in portfolio_store.example()[0]]})
+    st.html("<style>@media (scripting: enabled) {.block-container:not(.older) #page > :not(:has([data-part=offherd_realistic])) {visibility: hidden;}}</style>")
+    ask = Ask(START, table.loc[START], starts.loc[START], final_pe, price.YEARS, price.WANTED / 100)
+    st.html(f'<div class="gr gr-answer"><div><h2>{headline(ask)}</h2><p class="gr-lead">{lead(ask)}</p><p class="gr-verdict">{verdict(ask)}</p>{cards_html(ask)}{like_html(ask)}{known_html(ask)}</div>{picture_html(ask, c)}{why_html(ask)}</div>')
+    st.html(f'<p class="tl-note">Source: {SOURCE}. Prices of the last close.</p>')
 
 
 def draw_style(c):
@@ -614,6 +633,8 @@ def draw_page(c):
     stocks = data.scan_table()
     final_pe, starts = price.starts()
     table = stocks.loc[starts.index]
+    if SAVE:
+        return draw_finished(table, starts, final_pe, c)
     views = {"one": ONE, "two": TWO, "own": OWN, "past": PAST}
     with st.container(key="tl_tabs"):
         view = st.segmented_control("View", list(views.values()), default=views.get(st.query_params.get("view"), ONE), required=True, key="gr_view", label_visibility="collapsed")

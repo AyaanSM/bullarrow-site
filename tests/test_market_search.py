@@ -113,8 +113,8 @@ def test_a_chart_says_what_its_number_means():
 
 def test_a_company_with_a_topic_opens_that_part_of_its_page(find):
     labels = top_bar.search_options({**COMPANIES, "TSLA": "Tesla, Inc.", "MSFT": "Microsoft", "TGT": "Target Corporation", "SPCX": "Space Exploration Technologies"})
-    asked = {"Apple debt": ("AAPL", "debt-due"), "Apple's debt": ("AAPL", "debt-due"), "who owns apple?": ("AAPL", "investors"), "is Tesla overvalued": ("TSLA", "the-price"), "apple earnings date": ("AAPL", "estimates"),
-             "tsla pe ratio": ("TSLA", "the-price"), "target earnings": ("TGT", "estimates"), "why is Tesla down": ("TSLA", "the-news")}
+    asked = {"Apple debt": ("AAPL", "debt-due"), "Apple's debt": ("AAPL", "debt-due"), "who owns apple?": ("AAPL", "investors"), "is Tesla overvalued": ("TSLA", "valuation"), "apple earnings date": ("AAPL", "estimates"),
+             "tsla pe ratio": ("TSLA", "valuation"), "target earnings": ("TGT", "estimates"), "why is Tesla down": ("TSLA", "news")}
     for word, one in zip(asked, find(labels, list(asked))):
         assert (one["found"][0][1], one["found"][0][4]["part"]) == asked[word], word
         assert one["found"][1][1] == asked[word][0] and len(one["found"][1]) == 4  # the company itself comes next
@@ -124,7 +124,7 @@ def test_a_company_with_a_topic_opens_that_part_of_its_page(find):
 
 
 def test_every_topic_is_a_part_of_the_stock_page():
-    page = "".join((ROOT / name).read_text() for name in ("company_page.py", "company_sections.py") if (ROOT / name).exists())
+    page = "".join((ROOT / name).read_text() for name in ("company_page.py", "stock_overview.py") if (ROOT / name).exists())
     topics = (ROOT / "search_box" / "search.js").read_text().split("const TOPICS")[1].split("].map")[0]
     for part in re.findall(r'^    \[".*?", "([a-z-]+)"', topics, re.M):
         assert f'"{part}"' in page, part

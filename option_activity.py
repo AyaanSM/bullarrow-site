@@ -6,6 +6,7 @@ same positions changing hands once. The rest of the rules drop trades that are r
 - contracts that end the same day, which people trade in and out of for hours
 - contracts far in the money, which mostly serve to collect dividends, to borrow or to exercise
 - contracts of an index, most of which hedge large funds
+- contracts changed after a takeover, a spin-off or an uneven split, which are for another number of shares
 
 Yahoo doesn't say whether a trade was bought or sold, so nothing here calls one bullish or bearish.
 """
@@ -39,6 +40,25 @@ KEPT, PARTLY, CLOSED = "Mostly Kept Open", "Partly Kept Open", "Mostly Closed"
 # ---------------------------------------------------------------- the rules
 
 
+def changed(symbol):
+    """Whether a contract no longer stands for 100 shares of its stock. The exchanges then put a digit behind the ticker, as in
+    ABC1270115C00065000, so neither its strike nor its price can be compared with the share."""
+    return symbol[:-15][-1:].isdigit()  # the end date, C or P, and the strike are the last 15 characters
+
+
+def without_changed(session):
+    """A saved day without such contracts, and without the shares that only they needed."""
+    place, ticker = COLUMNS.index("symbol"), COLUMNS.index("ticker")
+    rows = [row for row in session["rows"] if not changed(row[place])]
+    if len(rows) == len(session["rows"]):
+        return session
+    gone = {row[ticker] for row in session["rows"]} - {row[ticker] for row in rows}
+    session = session | {"rows": rows, "shares": {name: share for name, share in session["shares"].items() if name not in gone}}
+    if "next" in session:
+        session["next"] = {symbol: later for symbol, later in session["next"].items() if not changed(symbol)}
+    return session
+
+
 def unusual(contracts, shares, day):
     """The unusual ones among contracts, largest first.
 
@@ -52,7 +72,7 @@ def unusual(contracts, shares, day):
     money = table["volume"] * table["price"] * SHARES
     # A missing number of open contracts isn't the same as none, so those rows can't be judged and price.notna() drops indexes
     good = (traded.eq(day) & price.notna() & ~deep & (table["ends"] > day) & (table["volume"] >= MIN_VOLUME)
-            & (table["volume"] > table["open"]) & (money >= MIN_MONEY))
+            & (table["volume"] > table["open"]) & (money >= MIN_MONEY) & ~table["symbol"].map(changed).astype(bool))
     return table[good].assign(money=money[good]).sort_values("money", ascending=False).head(MOST_ROWS).drop(columns="money").reset_index(drop=True)
 
 
@@ -225,11 +245,11 @@ def unpack(raw):
     book = json.loads(gzip.decompress(raw))
     if not {"taken", "sessions"} <= book.keys() or not book["sessions"]:
         raise ValueError("The option file is incomplete")
-    return book
+    return book | {"sessions": [without_changed(day) for day in book["sessions"]]}
 
 
 def unpack_held(raw):
     session = json.loads(gzip.decompress(raw))
     if not {"day", "shares", "rows"} <= session.keys():
         raise ValueError("The held day is incomplete")
-    return session
+    return without_changed(session)

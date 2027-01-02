@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 import statement_tables as tables
-from statements import LATEST, QUARTER, YEAR
+from statements import LATEST, QUARTER, YEAR, four_in_a_row
 
 MONEY, PER_SHARE, PERCENT, TIMES, SHARES = "money", "perShare", "percent", "times", "shares"
 MOST_PEG = 10  # above this, growth was close to zero
@@ -125,6 +125,8 @@ def _known_by(periods, financial):
         frame = tables.pick(periods, kind)
         rows = _by_period(frame, financial)[["revenue", "eps", "freeCash"]].rolling(count).sum()
         rows["dividends"] = (frame["dividends"].fillna(0) / frame["shares"].where(frame["shares"] > 0)).rolling(count).sum()
+        if count == 4:  # four quarters with a gap between them aren't a year
+            rows = rows.where(four_in_a_row(frame["periodEnd"]))
         rows["shares"], rows["end"] = frame["shares"] * 1e6, pd.to_datetime(frame["periodEnd"])
         parts.append(rows.dropna(subset=["eps"]))
     known = pd.concat(parts).sort_values("end", kind="stable").drop_duplicates("end").reset_index(drop=True)
@@ -183,8 +185,9 @@ def trends(periods, closes, sector=""):
     newer = len(latest) and (years.empty or latest["periodEnd"].iloc[-1] > years["periodEnd"].iloc[-1])
     if newer:
         newest = latest.tail(1).reset_index(drop=True)
-        if len(quarters):  # the last balance sheet comes with the last quarter
-            newest[SHEET] = newest[SHEET].combine_first(quarters.tail(1).reset_index(drop=True)[SHEET])
+        same = quarters[quarters["periodEnd"].eq(newest["periodEnd"].iloc[0])]
+        if len(same):  # the balance sheet comes with the quarter that ends these months
+            newest[SHEET] = newest[SHEET].combine_first(same.tail(1).reset_index(drop=True)[SHEET])
         years = pd.concat([years, newest], ignore_index=True)
     out = {}
     for name, frame in (("yearly", years), ("quarterly", quarters)):

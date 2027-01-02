@@ -1,7 +1,7 @@
 // The page of the site's admins, and what it asks for. For anybody else none of these addresses exists.
 //
 //   /admin                      the page (admin_page.js)
-//   /admin/accounts?page=&q=    how many accounts there are, and 50 of them
+//   /admin/accounts?page=&q=&only=   how many accounts there are, and 50 of them. only: new, unconfirmed or blocked
 //   /admin/counts               how many are new, came lately or are blocked, and how many were opened on each day
 //   /admin/account?id=          one of them with its lists
 //   /admin/log                  what admins did
@@ -10,9 +10,9 @@
 //   /admin/data/...             questions to the data service, before programs may ask, see data_admin.js
 //   /admin/check-up             a check-up of funds and portfolios, see check_up.js
 //   /admin/takeovers            takeovers with their odds, see odds.js
-//   /admin/fund-reports         leads to /fund-reports, which everybody can open and where only admins see the grades, see fund_report.js. ?new=1 is its new page
+//   /admin/fund-reports         the older page, the only one with the grades, see fund_report.js. /fund-reports is for everybody and has none
 //   /admin/pages                the pages for admins that stand under Insights in the site's menu, see startAdminPages in site.js
-//   /admin/overview, /posts, /records, /file, and POST /admin/post, /add, /numbers, /network     the other tabs, see desk.js
+//   /admin/overview, /visits, /posts, /jobs, /records, /file, and POST /admin/post, /add, /numbers, /network     the other tabs, see desk.js
 //
 // Admins are the Google accounts whose addresses are in the secret ADMIN_EMAILS. Every request is checked here again, and is in the
 // log (admin_store.js) before it shows an account or changes anything: without the log neither works. Auth0 has the accounts, and its application
@@ -23,7 +23,7 @@ import { PAGE } from "./admin_page.js";
 import { aboutEmails } from "./alerts.js";
 import { checkUp, checkUpPage } from "./check_up.js";
 import { desk } from "./desk.js";
-import { fundReport, fundReportPage, newReportPage, openReport, openReportPage } from "./fund_report.js";
+import { fundReport, fundReportPage, newReportPage, openReport } from "./fund_report.js";
 import { historyFiles } from "./history_files.js";
 import { bothOf, homeOf } from "./join.js";
 import { dataPage } from "./data_admin.js";
@@ -61,17 +61,20 @@ export function searchOf(text) {
     }).join(" AND ");
 }
 
+const daysAgo = (env, days) => new Date(Date.parse(today(env)) - days * 864e5).toISOString().slice(0, 10);
+const ONLY = { new: (env) => `created_at:[${daysAgo(env, 7)} TO *]`, unconfirmed: () => "email_verified:false", blocked: () => "blocked:true" };
+
 async function accounts(env, url) {
-    const at = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("page")) || 0), 0), FIRST / A_PAGE - 1), search = searchOf(url.searchParams.get("q") ?? "");
+    const at = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("page")) || 0), 0), FIRST / A_PAGE - 1), only = url.searchParams.get("only") ?? "", search = [Object.hasOwn(ONLY, only) ? ONLY[only](env) : "", searchOf(url.searchParams.get("q") ?? "")].filter(Boolean).join(" AND ");
     const query = new URLSearchParams({ include_totals: "true", per_page: A_PAGE, page: at, sort: "created_at:-1", fields: FIELDS, include_fields: "true", search_engine: "v3", ...(search && { q: search }) });
     const { total, users } = await asked(env, `users?${query}`);
     return { total, page: at, pages: Math.min(Math.ceil(total / A_PAGE), FIRST / A_PAGE), accounts: users.map((one) => shortOf(env, one)) };
 }
 
 async function counts(env) {
-    const ago = (days) => new Date(Date.parse(today(env)) - days * 864e5).toISOString().slice(0, 10), out = {};
+    const ago = (days) => daysAgo(env, days), out = {};
     // One after the other, as Auth0 takes two a second
-    for (const [name, q] of [["week", `created_at:[${ago(7)} TO *]`], ["month", `last_login:[${ago(30)} TO *]`], ["blocked", "blocked:true"]]) {
+    for (const [name, q] of [["week", ONLY.new(env)], ["month", `last_login:[${ago(30)} TO *]`], ["blocked", "blocked:true"]]) {
         out[name] = (await asked(env, `users?${new URLSearchParams({ include_totals: "true", per_page: 1, fields: "user_id", include_fields: "true", search_engine: "v3", q })}`)).total;
     }
     // Each new account's day, for the chart. Only the times are asked for
@@ -130,7 +133,7 @@ const WHY = {
 };
 
 const ALONE = (once) => `default-src 'none'; script-src 'nonce-${once}'; style-src 'nonce-${once}'; connect-src 'self'; font-src 'self'; img-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
-const FRAMED = (once) => `default-src 'none'; script-src 'self' 'nonce-${once}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; // the site's own code comes from files, and its rows have styles of their own
+const FRAMED = (once) => `default-src 'none'; script-src 'self' 'nonce-${once}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; // the site's own code comes from files, and its rows have styles of their own
 
 /** A page with what a browser needs to trust it. frame is the file with the site's own bar and menu that it stands in, see admin_frame.js. open: for everybody, so search engines may list it. */
 async function pageFor(env, url, page, frame = "", open = false) {
@@ -143,10 +146,10 @@ async function pageFor(env, url, page, frame = "", open = false) {
     } });
 }
 
-const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": null, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
+const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": fundReportPage, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
 
 // Under Insights, after the pages for everybody, each with an icon of its own: make_icons.py puts these in the font. One that isn't among PAGES yet is left out
-const LISTED = [["Company Financial History", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
+const LISTED = [["Company Financials", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
 
 /** The answer to an address of the admins' page. null for every other address, and for everybody who isn't an admin. */
 export async function admin(request, env, context, url) {
@@ -154,8 +157,7 @@ export async function admin(request, env, context, url) {
     const who = await adminOf(request, env), what = url.pathname.slice("/admin/".length), reading = request.method === "GET";
     if (Object.hasOwn(PAGES, url.pathname)) {
         if (!reading) return null;
-        if (who?.fresh && what === "fund-reports") return Response.redirect(new URL(`/fund-reports${url.search}`, url).href, 302); // the page for everybody, where an admin sees the grade too
-        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname](), url.pathname === "/admin" ? "" : "/admin/frame");
+        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname](), what === "fund-reports" ? "/fund-reports" : "/admin/frame");
         const isOut = !/(^|;\s*)offherd_signed_in=1/.test(request.headers.get("cookie") ?? "");
         return who || isOut ? new Response(null, { status: 302, headers: { location: `/sign-in/google?back=${url.pathname}`, "cache-control": "no-store" } }) : null;
     }
@@ -192,13 +194,9 @@ export async function admin(request, env, context, url) {
     }
 }
 
-const AGAIN = '<p class="note"><a href="/admin/fund-reports">Sign in again to see the grades</a></p>'; // for an admin who signed in more than a day ago
-
-/** Fund Reports, for everybody: an admin gets the page with the grades, and visitors the one without. null for every other address. */
+/** Fund Reports, for everybody and without the grades, which are at /admin/fund-reports. null for every other address. */
 export async function openReports(request, env, url, tooMany) {
     if (!/^\/fund-reports(\/|$)/.test(url.pathname) || request.method !== "GET" || !env.BACKUPS) return null;
     if (url.pathname !== "/fund-reports") return (await tooMany(request, env)) ? "slower" : openReport(env, url, url.pathname.slice(1));
-    if (url.searchParams.get("new") === "1") return pageFor(env, url, newReportPage(), "/fund-reports"); // until it takes the place of the page below. Not for search engines
-    const who = await adminOf(request, env);
-    return pageFor(env, url, who?.fresh ? fundReportPage() : who ? openReportPage().replace("<main>", () => `<main>${AGAIN}`) : openReportPage(), "/fund-reports", true);
+    return pageFor(env, url, newReportPage(), "/fund-reports", true); // the way back to the page before: openReportPage() in its place
 }

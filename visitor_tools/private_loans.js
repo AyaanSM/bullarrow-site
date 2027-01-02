@@ -313,6 +313,17 @@ function reach(root) {
 export default function ({ data: sent, parentElement: root }) {
     if (root.dataset.drawn) return;
     root.dataset.drawn = "1";
+    if (!sent.next) { older(sent, root); return; }
+    import(sent.next).then(({ default: run }) => run({ data: sent, parentElement: root, tools: { safe, MONTHS, moneyCheck: fundCheck } })).catch((error) => { // private.js is the page. The older one stands in if it doesn't load
+        console.error(error);
+        root.querySelector(".privatetool")?.remove();
+        root.closest(".block-container")?.classList.add("older");
+        older(sent, root);
+    });
+}
+
+// The page before January 2027
+function older(sent, root) {
     const box = root.appendChild(document.createElement("div"));
     const asked = new URLSearchParams(location.search), one = asked.get("loan") || asked.get("fund"), tab = VIEWS.some(([key]) => key === asked.get("tab")) ? asked.get("tab") : "", market = sent.market;
     const draw = (data) => {

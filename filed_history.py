@@ -11,17 +11,22 @@ import pandas as pd
 
 import company_database as database
 import company_quarters
+import statements
 
 YEAR, QUARTER = "year", "quarter"
 FIGURES = (*database.MAIN, *database.EXTRA)
 LETTERS = {database.TAKEN: "t", database.ADDED_UP: "t", database.WORKED_OUT: "w", company_quarters.FIRST_VERSION: "f", database.STOPPED: "s"}  # how a figure was read. Blank ones have n
 COLUMNS = ["cik", "kind", "end", "yearEnd", "quarter", "firstFiled", "report", "how", *FIGURES, *(f"{name}First" for name in FIGURES)]
+NEWEST = {"liabilities", "liabilitiesFirst"}  # columns that a saved table may still lack, see complete()
 CHANGED = 0.01  # a figure that a later report moved by more than this is shown with its first version beside it, see series()
 ROUNDED = 1000, 0.001  # a smaller change than both, in dollars and as a share, is the same figure in thousands
 BROKEN = 0.10  # sales moved by more than this: the years before are of another set of businesses
 SWINGS = {"operatingIncome", "netIncome", "freeCash", "eps"}  # can be close to nothing for a while
 NEAR = 1.6  # times the shares of the period after
 SPLIT_LEAST = 0.3  # a smaller one is a stock dividend, or the count was corrected
+SAME_LOANS = 0.02  # two ways to add up a company's debt that are closer than this count the same loans
+SAME_SHARES = 0.005  # a later report that moves the number of shares by less than this didn't split them
+CENT = 0.0099, 0.0051, 0.0201  # dollars: what moves earnings per share of the same shares, what rounding takes from each figure, and what moves those that were worked out
 TINY = 0.20  # of its usual size: growth from so little says how bad the start was, not how good the end is
 
 
@@ -60,7 +65,76 @@ def on_todays_shares(table, splits):
         told = pd.notna(table["splitDone"][at])
         part = left[at] if not len(later) and told or away < before else 1 if not told and before < np.log(NEAR) else np.nan
         shares[at], eps[at] = shares[at] * part, eps[at] / part  # blank where the years after it speak against the split
-    return table.assign(shares=shares, eps=eps)
+    return table.assign(shares=shares, eps=eps, epsFirst=table["epsFirst"] / (table["eps"] / eps).where(eps.ne(0) & table["eps"].ne(0), 1) if "epsFirst" in table else np.nan)
+
+
+def first_eps(table):
+    """What each period's own report said of earnings per share, for the shares of the newest report, where a later one corrected it.
+
+    Most changes only come from a split. Those are taken out, and where it isn't clear whether there was one, this stays blank. So it
+    does where the profit stayed the same: small stock dividends, which some banks give every year, change only the shares.
+    table has the periods of every company, each oldest first.
+    """
+    done = table["splitDone"]
+    beside = [done.groupby(table["cik"]).ffill(), done.groupby(table["cik"]).bfill()]  # a last quarter has no number of shares of its own
+    done = done.fillna(beside[0].where((beside[0] / beside[1] - 1).abs() <= SAME_SHARES))
+    same = (done - 1).abs() <= SAME_SHARES
+    times = np.maximum(done, 1 / done)
+    split = (np.log(times) > SPLIT_LEAST) & ((times - (2 * times).round() / 2).abs() <= SAME_SHARES * times)  # 8 or 1.5 for 1
+    done = done.where(~split, ((2 * times).round() / 2) ** np.sign(np.log(done)))
+    first = (table["epsFirst"] / done.where(~same, 1)).where(same | split)
+    least = pd.Series(np.where(split, CENT[1] * (1 + 1 / done), CENT[0]), index=table.index)
+    least = least.mask(table["epsState"].eq(database.WORKED_OUT), np.maximum(least, CENT[2])) if "epsState" in table else least
+    moved = (table["netIncome"] - table["netIncomeFirst"]).abs() > ROUNDED[1] * table["netIncomeFirst"].abs()
+    return first.where(moved & ((table["eps"] - first).abs() >= least))
+
+
+def with_newest_debt(table, periods):
+    """One company's table with the debt of its newest quarter, which the lists of balance sheets behind the yearly debt reach months later.
+
+    periods are its rows from statements.py. Theirs is only taken if it counted the same loans as the table at the last year's end:
+    Caesars' has $12 billion there, without the $13 billion that it owes the owners of its casinos.
+    """
+    rows = periods[periods["debt"].notna()].assign(end=lambda own: pd.to_datetime(own["periodEnd"])) if len(periods) else periods
+    quarters, years = table[table["kind"].eq(QUARTER)].sort_values("end"), table[table["kind"].eq(YEAR)].sort_values("end")
+    if not len(rows) or not len(quarters) or not len(years):
+        return table
+    at, theirs = quarters.index[-1], lambda end: rows[(rows["end"] - end).dt.days.abs() <= 10].tail(1)
+    new, year = theirs(quarters["end"].iloc[-1]), theirs(years["end"].iloc[-1])
+    if pd.notna(table.at[at, "debt"]) or not len(new) or not len(year):
+        return table
+    close = lambda a, b: abs(a - b) <= SAME_LOANS * abs(b)  # also false for a blank
+    if not close(year["debt"].iloc[0] * 1e6, years["debt"].iloc[-1]) or not close(new["assets"].iloc[0] * 1e6, table.at[at, "assets"]):
+        return table
+    table, place = table.copy(), FIGURES.index("debt")
+    table.at[at, "debt"] = new["debt"].iloc[0] * 1e6
+    table.at[at, "how"] = table.at[at, "how"][:place] + "t" + table.at[at, "how"][place + 1:]
+    return table
+
+
+def possible(table):
+    """The table without last quarters' costs below zero that were worked out: the year and its nine months were stated differently.
+
+    A cost below zero that a report states stays. Cheniere Energy had some, from the contracts for its gas.
+    """
+    if not len(table):
+        return table
+    worked_out, table = table["kind"].eq(QUARTER), table.copy()
+    for name in statements.COSTS:
+        wrong = worked_out & table[name].lt(0) & table["how"].str[FIGURES.index(name)].str.lower().isin(["w", "f"])
+        if wrong.any():
+            table.loc[wrong, [name, f"{name}First"]] = np.nan
+            place = FIGURES.index(name)
+            table.loc[wrong, "how"] = [how[:place] + "s" + how[place + 1:] for how in table.loc[wrong, "how"]]
+    return table
+
+
+def complete(table):
+    """A saved table with the lines that came into the code after it was made, as blanks. They fill with the next run that reads every company."""
+    if len(table) and table["how"].str.len().iloc[0] >= len(FIGURES):
+        return table
+    lacking = [name for name in COLUMNS if name not in table]
+    return table.assign(how=table["how"].str.pad(len(FIGURES), "right", "n"), **dict.fromkeys(lacking, np.nan))
 
 
 def pack(years, quarters, companies):
@@ -76,14 +150,15 @@ def pack(years, quarters, companies):
         table = table.assign(kind=kind, quarter=table["quarter"] if "quarter" in table else 0, yearEnd=table["yearEnd"] if "yearEnd" in table else table["end"])
         new, done = {}, table["shares"] / table["sharesFirst"]
         table["splitDone"] = done.where(done.gt(0) & np.isfinite(done))
+        first = first_eps(table.sort_values(["cik", "end"], kind="stable"))
         for name in FIGURES:
             if name not in table:  # quarters have no debt yet
                 table[name], table[f"{name}First"] = np.nan, np.nan
             new[name] = table["report"].notna() & table[name].notna() & table[f"{name}First"].isna() & (name not in database.PER_SHARE)
             moved = (table[name] - table[f"{name}First"]).abs()
             same = moved.lt(1) | moved.lt(ROUNDED[0]) & moved.le(ROUNDED[1] * table[f"{name}First"].abs())
-            # Earnings per share and shares change with every split, which corrects nothing.
-            table[f"{name}First"] = table[f"{name}First"].mask(same | table[name].isna() | (name in database.PER_SHARE))
+            # Shares change with every split, which corrects nothing. For earnings per share see first_eps().
+            table[f"{name}First"] = table[f"{name}First"].mask(same | table[name].isna() | (name in database.PER_SHARE)) if name != "eps" else first
         states = [table[f"{name}State"].map(LETTERS).fillna("n") if f"{name}State" in table else pd.Series("n", index=table.index) for name in names]
         states = [letters.mask(new[name], letters.str.upper()) for name, letters in zip(names, states)]
         table["how"] = states[0].str.cat(states[1:])
@@ -99,6 +174,22 @@ def pack(years, quarters, companies):
             near = both.groupby("kind")["end"].diff().dt.days.lt(45)
             out.append(both[~near].drop(columns="age").assign(ticker=ticker))
     return pd.concat(out, ignore_index=True).sort_values(["ticker", "kind", "end"], ignore_index=True)
+
+
+def lends(rows):
+    """Whether these years are a bank's or an insurer's, which state their business without costs of sales or current assets."""
+    recent = rows.tail(4)
+    return bool(recent["deposits"].notna().any() or recent["netInterestIncome"].notna().any() and recent["currentAssets"].isna().all())
+
+
+def long_rows(table):
+    """A company's years as long_record.py reads them, oldest first. A figure that no later report changed was the same at first, if its own report had it."""
+    rows = table[table["kind"].eq(YEAR)].sort_values("end", ignore_index=True)
+    out = {"ticker": rows["ticker"], "yearEnd": rows["end"], "bank": lends(rows), "debt": rows["debt"]}
+    for name in ("sales", "netIncome"):
+        own = rows["report"].notna() & rows["how"].str[FIGURES.index(name)].str.islower()
+        out |= {name: rows[name], f"{name}First": rows[f"{name}First"].fillna(rows[name].where(own))}
+    return pd.DataFrame(out)
 
 
 def how_read(row, name):

@@ -67,7 +67,7 @@ RELEASES = {
     "The Fed's Inflation Measure Without": ("https://www.bea.gov/data/personal-consumption-expenditures-price-index-excluding-food-and-energy",) * 2,
     "The Fed's Inflation Measure": ("https://www.bea.gov/data/personal-consumption-expenditures-price-index",) * 2, "Economic Growth": ("https://www.bea.gov/data/gdp/gross-domestic-product",) * 2,
     "New Unemployment Claims": ("https://fred.stlouisfed.org/graph/fredgraph.csv?id=ICSA", "https://www.dol.gov/ui/data.pdf"),  # the labor department only has a PDF. The St. Louis Fed passes its figures on
-    "Fed Minutes": (None, FED), "Federal Reserve Interest Rate Decision": (None, FED), "Retail Sales": (None, "https://www.census.gov/retail/sales.html"), "Factory Orders": (None, "https://www.census.gov/manufacturing/m3/adv/current/index.html"),
+    "Fed Minutes": (None, FED), "Federal Reserve Interest Rate Decision": (None, FED), "Retail Sales": ("https://www.census.gov/retail/sales.html",) * 2, "Factory Orders": (None, "https://www.census.gov/manufacturing/m3/adv/current/index.html"),
     "Factory Activity": (None, "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/"), "Services Activity": (None, "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/"),
     "Private Jobs": (None, "https://adpemploymentreport.com/"), "Consumer Confidence": (None, "https://www.conference-board.org/topics/consumer-confidence"), "Consumer Sentiment": (None, "https://www.sca.isr.umich.edu/"),
 }
@@ -368,6 +368,8 @@ def _show_sources(reporter):
         if "2.02" in row[4]:
             _try(row[0], reporter._filing, row)
     _try("Figures", reporter.figures, now, outcomes.KEEP / 86400)
+    for text in dict.fromkeys(text for text, _ in RELEASES.values() if text):
+        print(f"# {text}: {len(_try(text, _get, text) or '')} letters", flush=True)
     for one in reporter.out:
         print(f"* {'' if one['id'] in named else 'older '}{pd.Timestamp(one['time'], unit='s')} {one}")
     rows = [row for row in reporter._newest("8-K", "exclude", int(time.time()) - 5 * 86400, True) if any(code in row[4] for code in ("1.01", "5.02"))]

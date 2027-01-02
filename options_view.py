@@ -6,6 +6,7 @@ Each strategy has a few words, a drawing and a small example. ?view=strategies i
 
 import html
 import json
+from pathlib import Path
 
 import numpy as np
 import streamlit as st
@@ -15,19 +16,51 @@ import countries
 import country_choice
 import look
 import market_board
+import members
 import option_activity_view
 import option_strategies as options
+import option_tool
 import tool_data as data
 import visitor_tools
 
 PARAM, STRATEGIES = "strategy", "strategies"  # what an address calls one of them, and the view of all
 UNUSUAL_TAB, STRATEGIES_TAB = "Unusual Options", "Option Strategies"
 SPAN = (75, 125)  # the share prices a drawing covers
+TOOLS = Path(__file__).resolve().parent / "visitor_tools"
+SAVE, NEXT = None, None  # fast_site/build.py puts in what saves a file of figures and the code of the new page, and gives their addresses
+LESSONS = {"C": "long-call", "P": "long-put"}
+_part = st.components.v2.component("offherd_trades", isolate_styles=False, js=(TOOLS / "trades_start.js").read_text())
 SCALE = {"us": 1, "in": 10}  # the example's share costs $100, or ₹1,000
 
 
 def open_strategy(key=None):
     st.query_params.from_dict({PARAM: key} if key else {"view": STRATEGIES})
+
+
+def script():
+    """The new Unusual Options, visitor_tools/trades.js, which stands at ?new=1 until it takes the place of the older one."""
+    return (TOOLS / "trades.js").read_text().replace('"/* trades.css */"', json.dumps((TOOLS / "trades.css").read_text()))
+
+
+def files():
+    """Every figure of the new page: {name: content}, with "days" holding one for each day, the newest first."""
+    sessions, names, known = option_activity_view._days()[0], option_activity_view._short_name, option_activity_view._known()
+    closes = option_activity_view._closes(sorted({ticker for session in sessions.values() for ticker in session["shares"]}))
+    payouts, results = option_activity_view._payouts(), option_activity_view._results()
+    return {
+        "days": {day: option_tool.day_file(session, names, known, closes, payouts, results) for day, session in sessions.items()},
+        "closes": option_tool.closes_file(sessions.values(), closes), "later": option_tool.later_file(sessions.values(), names, known, closes)}
+
+
+def draw_new():
+    """What starts the new page, on the finished file of the plain address only."""
+    sessions = option_activity_view._days()[0]
+    if not SAVE or not sessions or st.query_params:
+        return
+    found, days = files(), data.load("prices").index
+    _part(key="trades", data={
+        "next": NEXT(), "alone": True, "days": {day: SAVE(content) for day, content in found["days"].items()}, "closes": SAVE(found["closes"]), "later": SAVE(found["later"]),
+        "saved": int((days >= option_tool.FIRST).sum()), "needed": option_tool.NEEDED, "locked": members.has_outsiders(), "strategies": f"/options/view-{STRATEGIES}", "lessons": {kind: f"/options/{PARAM}-{key}" for kind, key in LESSONS.items()}})
 
 
 def _loss_color(c):
@@ -246,6 +279,7 @@ def draw_options(c):
         draw_list(c)
     else:
         option_activity_view.draw_unusual_options()
+        draw_new()
     visitor_tools.draw_options_script()
 
 

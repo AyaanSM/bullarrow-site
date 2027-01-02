@@ -69,10 +69,12 @@ import forensic_view  # noqa: E402
 import fund_report_view  # noqa: E402
 import fund_reports_view  # noqa: E402
 import fundamentals  # noqa: E402
+import growth_view  # noqa: E402
 import landing_view  # noqa: E402
 import logos  # noqa: E402
 import market_files  # noqa: E402
 import look  # noqa: E402
+import macro_engine  # noqa: E402
 import market_today  # noqa: E402
 import markets_view  # noqa: E402
 import members  # noqa: E402
@@ -81,6 +83,7 @@ import stories_view  # noqa: E402
 import story_picture  # noqa: E402
 import story_record  # noqa: E402
 import table_files  # noqa: E402
+import backtest_view  # noqa: E402
 import basket_view  # noqa: E402
 import option_strategies  # noqa: E402
 import options_view  # noqa: E402
@@ -172,9 +175,19 @@ def save_private_loans():
 
 
 private_loans_view.SAVE = save_private_loans
+private_loans_view.ALONE = lambda: named_by_content("private-companies.json", tool_data.PRIVATE_COMPANIES_FILE.read_text())
+private_loans_view.NEXT = lambda: named_by_content("private.js", private_loans_view.script())
 company_signs_view.SAVE = lambda found: named_by_content("industries.json", page_writer.as_json(found))  # for visitor_tools/industries.js
 company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json", page_writer.as_json(found))  # for the new page, which also shows the reports
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
+growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for visitor_tools/realistic.js
+growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
+options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
+options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
+basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer.as_json(found))  # for visitor_tools/strategies.js
+basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
+basket_view.PLACE = lambda link: f"{Site.base}/{writing.place(*pages.split(pages.same(link)))}"
+backtest_view.IN_TOOL = True
 
 
 def save_new_shares():
@@ -377,7 +390,11 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    if path == "options":  # its new page reads these itself. All else has a file, or is an older address
+        waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "strategies":  # and so does the tool there
+        waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -451,8 +468,9 @@ def build_due():
         return save("due.json", "{}")
     estimates = tool_data.load("estimates").set_index("ticker")
     table = coming.due(market_today.stock_table(snapshot), today_view.now(), country, 100, 0)
+    own = tool_data.load("own_quarters", country) if country is countries.US else coming.NONE
     save("due.json", page_writer.as_json({
-        row["ticker"]: [home_stories.short_name(row["company"]), int(row["when"].timestamp()), coming.day_of(row), coming.expected_of(row["ticker"], row["day"], estimates, country)] for row in table.to_dict("records")}))
+        row["ticker"]: [home_stories.short_name(row["company"]), int(row["when"].timestamp()), coming.day_of(row), " ".join(filter(None, (coming.expected_of(row["ticker"], row["day"], estimates, country), coming.our_results(row["ticker"], row["day"], own, country))))] for row in table.to_dict("records")}))
 
 
 def build_own_news():
@@ -518,13 +536,16 @@ def build_move():
 
 
 def build_history():
-    """Company Financial History, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
+    """Company Financials, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
     out = draw("privacy")
-    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financial History</h1>
+    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financials</h1>
 <p class="page-lead" id="history-lead">What companies told the SEC in every year and quarter, as first reported and as corrected since, ready for Excel and for programs.</p></div></div>"""
     body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
-    code = named_by_content("history.js", (HERE / "history.js").read_text().replace("WORKBOOK", named_by_content("workbook.js", (HERE / "workbook.js").read_text())).replace("DATA_PAGE", named_by_content("data_page.js", (HERE / "data_page.js").read_text())).replace("HISTORY_START", named_by_content("history_start.js", (HERE / "history_start.js").read_text())))
-    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financial History | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
+    code = (HERE / "history.js").read_text()
+    for mark, name in {"WORKBOOK": "workbook.js", "DATA_PAGE": "data_page.js", "HISTORY_START": "history_start.js", "COMPANY_ONE": "company_one.js", "COMPANY_STATEMENTS": "company_statements.js"}.items():
+        code = code.replace(f'"{mark}"', f'"{named_by_content(name, (HERE / name).read_text())}"')
+    code = named_by_content("history.js", code)
+    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financials | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
 
 
 def build_admin_frame():
@@ -603,9 +624,9 @@ def build_assets(symbols):
     ASSETS["site"] = named_by_content("site.js", (HERE / "site.js").read_text())
     ASSETS["move"] = named_by_content("move.js", (HERE / "move.js").read_text())
     ASSETS["account"] = named_by_content("account.js", (HERE / "account.js").read_text())
-    script = re.search(r"<script>(.*)</script>", company_page._SCRIPT, re.S)[1].replace("FINANCIALS", json.dumps({**company_page.FINANCIALS, **company_page.COMPLETE}))
+    script = re.search(r"<script>(.*)</script>", company_page.script(), re.S)[1]
     # A page that was left and is opened again keeps its place, so only a link to a section moves it
-    ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-nav a').textContent;\n" + script)
+    ASSETS["company"] = named_by_content("company.js", "if (!location.hash) window.offherdStock = document.querySelector('.co-top h1')?.textContent ?? '';\n" + script)
     ASSETS["invitation"] = named_by_content("invitation.js", (HERE / "invitation.js").read_text())
     names = site_chart.names()
     shared = {
@@ -613,7 +634,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -933,7 +954,9 @@ def build(asked, started):
         build_move()
         offers, closes = tool_data.load("takeovers"), tool_data.load("prices")
         if len(offers) and len(closes):
-            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1])))
+            newest = macro_engine.read_rates().iloc[-1]
+            rates = [(years, newest[name]) for name, (_, years) in macro_engine.MATURITIES.items() if years <= 3 and pd.notna(newest[name])]
+            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1], rates, takeovers.over(offers, closes.index[-1]))))
     if Site.accounts and Site.country is countries.US:
         build_history()
         build_admin_frame()

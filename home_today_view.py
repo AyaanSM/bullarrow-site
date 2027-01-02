@@ -90,7 +90,7 @@ def styles(c):
 .next + .next {{margin-top: 1.5rem;}}
 .next li + li {{border-top: 1px solid {c["line"]};}} .next li a {{display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .05rem 1rem; align-items: baseline; padding: .55rem 0; line-height: 1.35; text-decoration: none;}}
 .next b {{font-weight: 500;}} .next li a:is(:hover, :focus-visible) b {{text-decoration: underline; text-underline-offset: 3px;}} .next :is(li span, small, p) {{color: {c["muted"]}; font-size: var(--small);}} .next li span {{white-space: nowrap;}}
-.next small {{grid-column: 1 / -1;}} .came li small {{color: {c["ink"]};}} .came .card > p {{border-top: 1px solid {c["line"]}; padding: .55rem 0; line-height: 1.4;}} .next .yours {{color: {c["accent"]}; font-weight: 600; font-style: normal;}}
+.next small {{grid-column: 1 / -1;}} .next li small:is(.came *, .ours) {{color: {c["ink"]};}} .came .card > p {{border-top: 1px solid {c["line"]}; padding: .55rem 0; line-height: 1.4;}} .next .yours {{color: {c["accent"]}; font-weight: 600; font-style: normal;}}
 .latest li p {{color: {c["muted"]}; font-size: var(--small); margin-top: .15rem !important;}}
 .latest li > a {{font-weight: 500; text-decoration: none; text-wrap: pretty;}} .latest li > a:is(:hover, :focus-visible) {{text-decoration: underline; text-underline-offset: 3px;}}
 @media (max-width: 1000px) {{ .mk section > a {{padding: .65rem .9rem .55rem; gap: 0 .8rem;}} .mk .pts {{display: none;}} }}
@@ -201,7 +201,8 @@ def _coming_html(line):
     ticker, logo = (f' data-{name}="{escaped(line["ticker"])}"' if line.get("ticker") else "" for name in ("ticker", "logo"))
     return (
         f'<li{ticker}><a data-plain href="{escaped(line["link"])}" {'target="_blank" rel="noopener noreferrer"' if outside else 'target="_self"'}><b{logo}>{escaped(line["what"])}</b><span>{escaped(line["when"])}</span>'
-        f'{f"<small>{escaped(line['said'])}</small>" if line["said"] else ""}</a></li>')
+        f'{f"<small>{escaped(line['said'])}</small>" if line["said"] else ""}'
+        f'{f'<small class="ours">{escaped(line["ours"])}</small>' if line.get("ours") else ""}</a></li>')
 
 
 def next_html(snapshot, now):
@@ -210,10 +211,10 @@ def next_html(snapshot, now):
         return ""
     country, table = market.country_of(snapshot), market.stock_table(snapshot)
     ours = {"Fed Minutes": story_record.link_of(one) for one in story_record.current(country.code) if one["id"].endswith("fed-minutes") and now.timestamp() - one["added"] < 2 * 86400}
-    lines, rest = coming.just_out(news_feed.out(), now, table.set_index("ticker")["marketCap"].to_dict(), stories=ours) if country is countries.US else ([], "")
+    lines, rest = coming.just_out(news_feed.out(), now, table.set_index("ticker")["marketCap"].to_dict(), stories=ours, own=data.load("own_quarters", countries.US)) if country is countries.US else ([], "")
     more = f'<p><a href="{escaped(coming.RESULTS)}" target="_self">{escaped(rest)}</a></p>' if rest else ""
     came = "".join(_coming_html(line | {"when": countries.stamp(line["time"], country)}) for line in lines)
-    ahead = "".join(map(_coming_html, coming.ahead(snapshot, now, data.load("world_events", countries.US), data.load("estimates").set_index("ticker"))))
+    ahead = "".join(map(_coming_html, coming.ahead(snapshot, now, data.load("world_events", countries.US), data.load("estimates").set_index("ticker"), data.load("own_quarters", country) if country is countries.US else coming.NONE)))
     link = f'<a href="{escaped(coming.RESULTS)}" target="_self">Calendar</a>'
     out = f'<section class="next came"><div class="top"><h2>Just Out</h2></div><div class="card"><ul>{came}</ul>{more}</div></section>' if came else ""
     return f'<div class="dates">{out}<section class="next"><div class="top"><h2>Coming Up</h2>{link}</div><ul class="card">{ahead}</ul></section></div>' if ahead or came else ""
