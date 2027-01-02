@@ -23,8 +23,15 @@ PLAIN = ROOT / "data" / "plain_risks.json"
 TITLE = "Company Fears"
 ON_COMPANIES = "AI Tools"  # what the Companies part of Risk Monitor names, as its Market part has what the page opens with
 LEAD = "What companies fear, and how past scares ended."
+NEXT = None  # saves the code of the new page, see script(), and gives its address. Also from fast_site/build.py
 SAVE = None  # fast_site/build.py puts in what saves the files and gives their address. The Streamlit site has none of this
 _part = st.components.v2.component("offherd_worries", isolate_styles=False, js=(ROOT / "visitor_tools" / "worries.js").read_text())
+
+
+def script():
+    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    folder = ROOT / "visitor_tools"
+    return (folder / "fears.js").read_text().replace('"/* fears.css */"', json.dumps((folder / "fears.css").read_text()))
 
 
 def draw_style(c):
@@ -216,7 +223,7 @@ def draw_page(c):
     tool_look.draw_styles(c)
     tool_look.head(TITLE, LEAD, grows="fears")
     with blocks.block("worries"):
-        _part(key="worries", data={"folder": SAVE(), **saved})
+        _part(key="worries", data={"folder": SAVE(), **({"next": NEXT()} if NEXT else {}), **saved})
     with blocks.block("worries_rules"):
         st.html(f'<details class="cw-how"><summary>How This Works</summary><ul><li>We read the part called Risk Factors in the yearly reports (10-K) that {saved["companies"]:,} companies on this site sent to the SEC in 2026, and in the reports of the year before.</li>'
                 "<li>The search finds the word itself. A company that writes about the same thing in other words isn't found. A plural counts as the same word.</li>"

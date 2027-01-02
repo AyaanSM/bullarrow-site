@@ -4,13 +4,14 @@
 const SMALL = new Set("a an the and or of to in on at by for from with without as is are was were be been being it its this that these those we our us you your they their them he she his her which who whom what when where why how if not no nor any all some such other others may might could can cannot will would shall should must do does did has have had having than then there here also into over under up down out about after before between during including include well more most less least each both either neither only own same so too very because due while however therefore thus further among through against upon until per etc".split(" "));
 const DRAWERS = 512, FIRST = 10, MORE = 39, SHOWN = 3, AROUND = 260, ROWS = 5, OWN = globalThis.innerWidth < 640 ? 4 : 6;
 const LABELS = { 1: "Rewritten paragraph", 2: "New paragraph" };
+const SENTENCE = /(?<=[.;!?])(?<!\b(?:U\.S|Inc|Corp|Ltd|Co|No|vs?)\.)\s+(?=[A-Z“"])/; // where one ends and the next begins
 const clean = (text) => text.replace(/^(?:[•●▪■·–-]\s*(?:\|\s*)?|o\s+(?=[A-Z]))/, "");
 const heading = (text = "") => (text.split(/\s+/).length > 2 && text.split(/\s+/).length < 25 && /^[A-Z]/.test(text) && !/[;:,]$/.test(text) ? text : ""); // the short line above a paragraph
 const ALIKE = .3; // share of two sentences' words that both have, for one to count as the other in new words
-const opening = (text) => { const first = text.split(/(?<=[.;!?])\s+(?=[A-Z“"])/)[0]; return first.length <= TITLE ? first : `${first.slice(0, first.lastIndexOf(" ", TITLE)).replace(/[,;:]$/, "")} …`; };
+const opening = (text) => { const first = text.split(SENTENCE)[0]; return first.length <= TITLE ? first : `${first.slice(0, first.lastIndexOf(" ", TITLE)).replace(/[,;:]$/, "")} …`; };
 // What a paragraph without a heading is about: its first whole sentence that speaks of harm, or its first words
 const GIST = 220, bareText = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-const gist = (text) => text.split(/(?<=[.;!?])\s+(?=[A-Z“"])/).find((one) => /^[A-Z]/.test(one) && /[.!?]$/.test(one) && one.length <= GIST && RISKY.test(one) && !/^(?:These|This|Such|Those|It|They|If (?:this|any of these|we are unable to do so))\b/.test(one)) ?? opening(text);
+const gist = (text) => text.split(SENTENCE).find((one) => /^[A-Z]/.test(one) && /[.!?]$/.test(one) && one.length <= GIST && RISKY.test(one) && !/^(?:These|This|Such|Those|It|They|If (?:this|any of these|we are unable to do so))\b/.test(one)) ?? opening(text);
 const sentence = (text, [from, to]) => { // the one that has the word, or the piece around it
     const [start, end] = around(text, [from, to]), whole = text.slice(start, end).trim();
     if (whole.length <= GIST) return whole;
@@ -97,6 +98,21 @@ function quote([text], found, label) {
     return `<blockquote${label ? ' class="cw-new"' : ""}>${label ? `<small>${label}</small>` : ""}${out}${safe(text.slice(at, end))}${end < text.length ? " …" : ""}</blockquote>`;
 }
 
+// The sentence of the year before that comes nearest to one of this year, as the same worry can have stood there in other words. Nothing when none does
+function nearest(texts, text, [from, to]) {
+    const [start, end] = around(text, [from, to]), bag = (part) => new Set(wordsOf(part).filter((word) => !SMALL.has(word))), own = bag(text.slice(start, end));
+    let best = "", most = ALIKE;
+    for (const old of texts.old) for (const sentence of old.split(/(?<=[.;!?])\s+(?=[A-Z“"•])/)) {
+        const its = bag(sentence);
+        if (its.size < 6) continue;
+        let both = 0;
+        for (const word of its) both += own.has(word);
+        const share = both / (its.size + own.size - both);
+        if (share > most) { most = share; best = clean(sentence); }
+    }
+    return best.length > LONG ? `${best.slice(0, best.lastIndexOf(" ", LONG))} …` : best;
+}
+
 // The stocks in the visitor's portfolio and watchlist, which are only in this browser
 function ownStocks() {
     const kept = (name) => { try { return JSON.parse(localStorage.getItem(`offherd:${name}`)); } catch { return null; } };
@@ -142,7 +158,7 @@ function redline(before, after) {
 // The longest piece that was put in, and how much of the paragraph is new, in percent
 function newest(line) {
     const bits = [...line.matchAll(/<ins>(.*?)<\/ins>/gs)].map((match) => match[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")), size = (text) => text.split(/\s+/).filter(Boolean).length;
-    const whole = (text) => { const at = text.search(/[.;] [A-Z]/) + 1; return at && size(text.slice(at)) > 5 ? text.slice(at).trim() : text; }, longest = bits.map(whole).reduce((one, other) => (size(other) + 6 * /^[A-Z]/.test(other) > size(one) + 6 * /^[A-Z]/.test(one) ? other : one), ""), words = longest.split(" "), all = line.replace(/<del>.*?<\/del>/gs, "").replace(/<[^>]*>/g, "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").split(/(?<=[.;!?])\s+(?=[A-Z“"])/);
+    const whole = (text) => { const at = text.search(/[.;] [A-Z]/) + 1; return at && size(text.slice(at)) > 5 ? text.slice(at).trim() : text; }, longest = bits.map(whole).reduce((one, other) => (size(other) + 6 * /^[A-Z]/.test(other) > size(one) + 6 * /^[A-Z]/.test(one) ? other : one), ""), words = longest.split(" "), all = line.replace(/<del>.*?<\/del>/gs, "").replace(/<[^>]*>/g, "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").split(SENTENCE);
     const told = bits.toSorted((one, other) => size(other) - size(one)).filter((bit) => size(bit) > 3).map((bit) => all.find((one) => one.length <= GIST && /^[A-Z].*[.!?]$/.test(one) && !/\b(?:them|their|these|such|this|it)\b/i.test(one) && one.includes(whole(bit)))).find(Boolean); // the sentence with the longest new piece
     return [null, told ? told : size(longest) > 3 ? (words.length > 18 ? `${words.slice(0, 18).join(" ")} …` : longest) : "", bits.reduce((sum, text) => sum + size(text), 0) / Math.max(size(line.replace(/<del>.*?<\/del>/gs, "").replace(/<[^>]*>/g, "")), 1) * 100];
 }
@@ -196,8 +212,12 @@ const INDUSTRY_WORDS = { "Information Technology": "Tech", "Communication Servic
 const IN_FILE = 100, PAGE = globalThis.innerWidth < 640 ? 10 : 25, FEW_REPORTS = 30; // companies in a file and in a step of the table, and reports of a month for a share that says something
 const SIZES = [["Any Size", 0, Infinity], ["Over $100B", 1e11, Infinity], ["$10B to $100B", 1e10, 1e11], ["$2B to $10B", 2e9, 1e10], ["Under $2B", 1, 2e9]];
 
+// What fears.js, the new page at ?new=1, reads words with
+const TOOLS = { load, find, hits, around, redline, newest, gist, heading, wordsOf, places, safe, shortName, fileOf, clean, ownStocks, sinceVisit, download, lastYear: nearest, whole, day, SMALL };
+
 export default function ({ data, parentElement: root }) {
-    if (root.querySelector(".cw")) return;
+    if (root.querySelector(".cw, .fears")) return;
+    if (data.next && new URLSearchParams(location.search).has("new")) { import(data.next).then(({ default: run }) => run({ data, parentElement: root, tools: TOOLS })).catch(console.error); return; }
     const { folder, lead: [lead], spread, faded } = data, box = document.createElement("div"), site = folder.split("/worries/")[0], [before, year] = data.years;
     const number = (value) => value.toLocaleString("en-US");
     const logo = (ticker) => `<img class="logo" src="${site}/logos/${fileOf(ticker)}.webp" alt="" loading="lazy">`;
@@ -384,20 +404,7 @@ export default function ({ data, parentElement: root }) {
             .sort(([one], [other]) => other[1] - one[1] || RISKY.test(other[0]) - RISKY.test(one[0]));
     };
 
-    // The sentence of the year before that comes nearest to one of this year, as the same worry can have stood there in other words
-    function lastYear(texts, text, [from, to]) {
-        const [start, end] = around(text, [from, to]), bag = (part) => new Set(wordsOf(part).filter((word) => !SMALL.has(word))), own = bag(text.slice(start, end));
-        let best = "", most = ALIKE;
-        for (const old of texts.old) for (const sentence of old.split(/(?<=[.;!?])\s+(?=[A-Z“"•])/)) {
-            const its = bag(sentence);
-            if (its.size < 6) continue;
-            let both = 0;
-            for (const word of its) both += own.has(word);
-            const share = both / (its.size + own.size - both);
-            if (share > most) { most = share; best = clean(sentence); }
-        }
-        return `<p class="cw-last"><b>A year before:</b> ${best ? `“${safe(best.length > LONG ? `${best.slice(0, best.lastIndexOf(" ", LONG))} …` : best)}”` : "no sentence like it."}</p>`;
-    }
+    const lastYear = (texts, text, place) => { const best = nearest(texts, text, place); return `<p class="cw-last"><b>A year before:</b> ${best ? `“${safe(best)}”` : "no sentence like it."}</p>`; };
 
     // What it says, in one line beside its name
     async function hint(details, words, companies, isOld, plainly) {

@@ -157,6 +157,7 @@ def save_worries():
 
 
 company_worries_view.SAVE = save_worries
+company_worries_view.NEXT = lambda: named_by_content("fears.js", company_worries_view.script())
 
 
 @functools.cache
