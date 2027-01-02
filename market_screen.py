@@ -480,7 +480,7 @@ def draw(colors, prices, table, day):
         st.html(row_html(prices, country))
         if snapshot:
             out = stood_out_html(snapshot, moving, country)
-            st.html(f'<div class="ov ov-two"><div class="ov-card">{company_map.market_html(table, data.load("stocks"), country, day, today.now(), chart_tool.UP[False], chart_tool.DOWN[False], longer(known))}</div>{f"""<div class="ov-card ov-out">{out}</div>""" if out else ""}</div>')
+            st.html(f'<div class="ov ov-two"><div class="ov-card">{company_map.market_html(table, data.load("stocks"), country, day, today.now(), chart_tool.UP[False], chart_tool.DOWN[False], longer(known), (prices[index]["price"], change) if index in prices else None, not state["open"])}</div>{f"""<div class="ov-card ov-out">{out}</div>""" if out else ""}</div>')
         stories = data.index_stories() if country is countries.US else {}  # a tall chart, so the dates and the other indexes fill the place beside it
         ahead = next_html(snapshot, market.stock_table(snapshot), country, bool(stories)) if snapshot else ""
         with st.container(key="ov_middle"):
