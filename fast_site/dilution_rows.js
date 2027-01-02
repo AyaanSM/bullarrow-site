@@ -27,7 +27,8 @@ export function ratings(C, D) {
     const dt = (d, y) => new Date(d + "T12:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(y ? { year: "numeric" } : {}) }),
         when = (d) => dt(d, days(d, MADE) > 360),
         mon = (m) => (m == null ? "Makes cash" : m <= 0 ? "Est. depleted" : m < 0.95 ? "Under 1" : m >= 100 ? "100+" : m >= 10 ? Math.round(m) : m.toFixed(1));
-    const FRESH = 45, // days that a sale or a plan counts as new
+    const ENOUGH = 30, // no percentage from fewer companies
+        FRESH = 45, // days that a sale or a plan counts as new
         LEVELS = ["Low", "Some", "High", "Very High"];
     const LV = (p) => D.limits.filter((x) => p >= x).length;
     C.forEach((c) => {
@@ -341,6 +342,11 @@ export function ratings(C, D) {
     return {
         has: (t) => Object.hasOwn(by, t),
         about: () => ({ of: C.length, newest: NEWEST, inds: INDS, first: (C.find((c) => c.l === 3) || C[0]).t }),
+        /** For Big Picture: of every industry with enough companies, how many are rated Very High, and its largest one. Nothing else of a company. */
+        industries: () => INDS.filter((i) => i !== "All Others").map((i) => {
+            const all = C.filter((c) => c.i === i), very = all.filter((c) => c.l === 3);
+            return [i, very.length, all.length, very.reduce((top, c) => (!top || (c.v || 0) > (top.v || 0) ? c : top), null)?.t ?? null];
+        }).filter((x) => x[2] >= ENOUGH).sort((x, y) => y[1] / y[2] - x[1] / x[2] || (x[0] < y[0] ? -1 : 1)),
         /** The companies of a list, by ticker. */
         known: (a, member) => tickers(a, 500).map((t) => Object.assign(light(by[t], member), { needs: needs(by[t], member).slice(0, 3) })),
         /** One page of the list, and how many companies each choice of a filter would leave. */
