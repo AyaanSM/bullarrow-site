@@ -78,7 +78,8 @@ PARTS = {
 }
 # A "total" below this share of depreciation alone is itself only a part: Intel named a part of its amortization so from 2015 to
 # 2019, $200 million beside $9,204 million of depreciation. Further apart than the second number, one of the two is in the wrong units.
-LEAST_OF_A_PART, UNITS_APART = 0.8, 100
+# Depreciation above the third number, as a share of sales, is more often the total of all past years. Then neither is trusted.
+LEAST_OF_A_PART, UNITS_APART, MOST_OF_SALES = 0.8, 100, 0.5
 CASH = ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
         "CashAndDueFromBanks", "Cash")
 # Amounts on one day.
@@ -354,6 +355,10 @@ def _flows(known, end, measure):
         if np.isnan(row[name]):
             parts = [measure(known.get(tag, []), end) for tag in tags]
             row[name] = np.nansum(parts) if np.isfinite(parts[0]) else np.nan
+    sales = _first(known, history.REVENUE, end, measure)
+    sales = sum(measure(known.get(tag, []), end) for tag in history.BANK_REVENUE) if np.isnan(sales) else sales
+    if row["depreciation"] != (stated := _first(known, FLOWS["depreciation"], end, measure)) and np.isfinite(stated) and not row["depreciation"] <= MOST_OF_SALES * sales:
+        row["depreciation"] = np.nan
     if np.isnan(row["pretax"]):
         # The tag for all owners' profit is the right partner for tax, so it is tried first here.
         profit = _first(known, ("ProfitLoss", "NetIncomeLoss"), end, measure)

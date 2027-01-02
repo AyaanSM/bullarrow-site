@@ -537,7 +537,9 @@ def test_a_part_of_the_amortization_is_not_shown_as_the_total():
         return statements.one_year(known, end)["depreciation"]
 
     alone, part = year("Depreciation", 2025, 9204e6), year("DepreciationAndAmortization", 2025, 200e6)
-    assert found(alone, part, year("AmortizationOfIntangibleAssets", 2025, 1622e6)) == 10826e6
-    assert found(alone, year("DepreciationDepletionAndAmortization", 2025, 457e6), year("DepreciationAndAmortization", 2025, 9900e6)) == 9900e6  # McDonald's
+    sales = year("Revenues", 2025, 71965e6)
+    assert found(sales, alone, part, year("AmortizationOfIntangibleAssets", 2025, 1622e6)) == 10826e6
+    assert found(sales, alone, year("DepreciationDepletionAndAmortization", 2025, 457e6), year("DepreciationAndAmortization", 2025, 9900e6)) == 9900e6  # McDonald's
     assert found(alone, year("DepreciationAndAmortization", 2025, 9000e6)) == 9000e6  # only a little less: without a sold business
     assert found(year("Depreciation", 2025, 9204e12), part) == 200e6  # filed in the wrong units
+    assert np.isnan(found(year("Revenues", 2025, 10e9), alone, part))  # most of the sales: all past years together, so neither is trusted
