@@ -6,8 +6,10 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import company_history as history
 import company_page
 import filings_engine
+import point_in_time as pit
 import statement_tables as tables
 import statements
 
@@ -345,6 +347,101 @@ def test_a_total_below_its_own_part_or_missing_now_is_a_filing_mistake():
     contracts = {y: 700e6 for y in range(2022, 2026)}
     assert _yearly_sales(contracts, {2024: 1000e6, 2025: 600e6}) == [700] * 4
     assert _yearly_sales(contracts, {2023: 1000e6, 2024: 1000e6}) == [700] * 4
+
+
+def _sums(costs, profit):
+    return [year(tag, y, v) for tag, line in (("CostsAndExpenses", costs), ("OperatingIncomeLoss", profit)) for y, v in line.items()]
+
+
+YEARS = range(2022, 2026)
+
+
+def _sales_beside(contracts, stated, costs, quoted=np.nan):
+    """The newest year's sales, with an operating profit of 100."""
+    rows = [year(tag, y, v) for y in YEARS for tag, v in ((CONTRACTS, contracts), ("Revenues", stated), ("NetIncomeLoss", 100e6))]
+    return latest(filed(*rows, *_sums({y: costs for y in YEARS}, {y: 100e6 for y in YEARS})), np.nan, np.nan, quoted)["revenue"]
+
+
+def test_the_total_is_the_one_that_costs_and_profit_add_up_to():
+    assert _sales_beside(900e6, 1000e6, 900e6) == 1000
+    assert _sales_beside(900e6, 1000e6, 800e6) == 900  # Hasbro's total counts sales between its own parts
+    assert _sales_beside(900e6, 1000e6, 900e6, quoted=900e6) == 1000  # Yahoo leaves the taxes out of Centene's premiums
+    assert _sales_beside(900e6, 1000e6, 300e6, quoted=900e6) == 900  # nothing adds up, so the other source decides
+
+
+def test_one_year_with_a_proof_of_its_own_is_corrected():
+    known = pit.known_on(filed(*(year(CONTRACTS, y, 900e6) for y in YEARS), year("Revenues", 2023, 1000e6), *_sums({2023: 900e6}, {2023: 100e6})), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in YEARS]).tolist() == [900e6, 1000e6, 900e6, 900e6]
+
+
+def test_the_stated_total_also_comes_first_where_an_older_line_has_the_most_years():
+    rows = [year("SalesRevenueNet", y, 880e6) for y in range(2009, 2018)] + [year(CONTRACTS, y, 900e6) for y in range(2018, 2026)] + [year("Revenues", y, 950e6) for y in YEARS]
+    known = pit.known_on(filed(*rows), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in range(2009, 2026)]).tolist() == [880e6] * 9 + [900e6] * 4 + [950e6] * 4
+
+
+def test_rent_beside_the_sales_is_added_where_the_total_is_missing():
+    rows = [year(tag, y, v) for y in YEARS for tag, v in ((CONTRACTS, 900e6), ("OperatingLeaseLeaseIncome", 200e6))] + [year("Revenues", y, 1100e6) for y in (2024, 2025)]
+    known = pit.known_on(filed(*rows), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in YEARS]).tolist() == [1100e6] * 4
+
+
+def test_a_line_that_is_known_to_be_no_total_is_not_read():
+    facts = {"cik": 1060391, "facts": {"us-gaap": {tag: {"units": {"USD": [{"start": "2025-01-01", "end": "2025-12-31", "filed": "2026-02-18", "val": value, "form": "10-K"}]}} for tag, value in (("Revenues", 19027e6), (CONTRACTS, 16591e6))}}}
+    assert set(pit.tidy_facts(facts)["tag"]) == {CONTRACTS}
+    assert set(pit.tidy_facts(facts | {"cik": 1})["tag"]) == {CONTRACTS, "Revenues"}
+
+
+def test_a_stated_year_is_never_replaced_by_a_mislabeled_quarter():
+    """Carpenter's report for 2023 gives 1,836 million for the last quarter, which was 758, beside the right year of 2,550."""
+    nine, last, whole = (pit.Fact(*days, 400, val) for days, val in (((0, 273), 1792.1e6), ((274, 365), 1836.3e6), ((0, 365), 2550.3e6)))
+    fixed = {CONTRACTS: statements.fix_fourth_quarters({CONTRACTS: [nine, last, whole]})[CONTRACTS]}
+    assert fixed[CONTRACTS] == [nine, whole]
+    assert statements.quarter(fixed[CONTRACTS], 365) == pytest.approx(758.2e6)
+
+
+def test_a_restated_year_is_not_mixed_with_months_that_were_not_restated():
+    """Crown Castle sold a business: 2023 was restated as a year only, and the fourth quarter had sales below zero."""
+    def line(start, end, filed_on, val):
+        return ("Revenues", start, end, filed_on, val)
+    facts = filed(
+        line("2023-01-01", "2023-09-30", "2023-11-01", 5300e6), line("2023-01-01", "2023-12-31", "2024-02-20", 7000e6),
+        line("2023-01-01", "2023-12-31", "2026-02-20", 4700e6), line("2024-01-01", "2024-09-30", "2024-11-01", 3000e6),
+    )
+    known = pit.known_on(facts, "2027-01-01")
+    end = pit.day("2023-12-31")
+    assert statements.quarter(known["Revenues"], end) == -600e6
+    assert statements.quarter(statements.first_versions(facts, known, end)["Revenues"], end) == 1700e6
+    both = filed(*facts.itertuples(index=False, name=None), line("2023-01-01", "2023-09-30", "2024-11-01", 3500e6))
+    known = pit.known_on(both, "2027-01-01")
+    assert statements.quarter(statements.first_versions(both, known, end)["Revenues"], end) == 1200e6
+    stated = filed(*facts.itertuples(index=False, name=None), line("2023-10-01", "2023-12-31", "2026-02-20", 1150e6))  # as in Callaway's report for 2025
+    known = pit.known_on(stated, "2027-01-01")
+    assert statements.quarter(statements.first_versions(stated, known, end)["Revenues"], end) == 1150e6
+
+
+def test_a_fourth_quarter_takes_the_version_that_fits_the_quarters_beside_it():
+    assert statements.fitting(1752, 5112, [5704, 5258, 5519]) == 5112  # Occidental 2025: the year was without the chemicals, the nine months with them
+    assert statements.fitting(1674, -573, [1710, 1690, 1667]) == 1674  # Crown Castle 2023: the year was restated later
+    assert statements.fitting(9758, 9000, [8925, 9322, 9900]) == 9758  # both fit: as first reported
+    assert statements.fitting(-50, -50, [300, 310, 290]) == -50  # nothing was restated, so an insurer's loss stays
+    assert np.isnan(statements.fitting(-50, 2000, [300, 310, 290]))
+
+
+def test_a_sum_below_zero_does_not_fill_a_year_without_sales():
+    rows = [year("SalesRevenueNet", y, 900e6) for y in (2013, 2015, 2016, 2017)] + [year("Revenues", 2014, -116e6)]
+    known = pit.known_on(filed(*rows), "2027-01-01")
+    assert np.isnan(history.revenue_series(known, [pit.day(f"{y}-12-31") for y in range(2013, 2018)])[1])
+
+
+def test_the_latest_twelve_months_come_from_the_same_line_as_the_years():
+    """Chevron's years held its other income, and the twelve months after them didn't, because the price provider leaves it out."""
+    rows = [year(tag, y, v) for y in YEARS for tag, v in ((CONTRACTS, 900e6), ("Revenues", 950e6))]
+    rows += [(tag, start, end, on, v) for tag, size in ((CONTRACTS, 1), ("Revenues", 1.05)) for start, end, on, v in (
+        ("2025-01-01", "2025-09-30", "2025-11-01", 675e6 * size), ("2026-01-01", "2026-09-30", "2026-11-01", 750e6 * size))]
+    rows += [("NetIncomeLoss", start, end, on, 10e6) for _, start, end, on, _ in rows[:]]
+    table = statements.build(filed(*rows), "2027-01-01", quoted_revenue=975e6)
+    assert table.set_index("kind").loc["ttm", "revenue"] == pytest.approx(950 + 787.5 - 708.75)
 
 
 def test_earnings_per_share_of_a_new_listing_are_profit_divided_by_shares():

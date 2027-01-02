@@ -717,8 +717,15 @@ def yearly_figures():
 
 
 def long_record(ticker):
-    """One company's sales, profit and debt since 2009 or so, oldest first. Empty without a file or for a company that isn't in it."""
+    """One company's sales, profit and debt since 2009 or so, oldest first. Empty without a file or for a company that isn't in it.
+
+    They come from the table that is renewed every night. The file of its own is older, and only for a copy of the site without that table.
+    """
     country = countries.of(ticker)
+    if country is countries.US and ticker in filed_tickers():
+        import filed_history as rules  # here, as this module has a function of that name
+
+        return rules.long_rows(filed_history(ticker))
     path = LONG_RECORD_FILE
     if country is not countries.US or not path.exists():
         return pd.DataFrame(columns=["ticker", "yearEnd", "bank", "sales", "salesFirst", "netIncome", "netIncomeFirst", "debt"])
@@ -736,7 +743,7 @@ def _filed_whole(modified):
     import filed_history  # here, as this module has a function of that name
     import pyarrow.parquet as pq  # which a visitor's browser doesn't have
 
-    return set(filed_history.COLUMNS) <= set(pq.read_schema(FILED_FILE).names)
+    return set(filed_history.COLUMNS) - filed_history.NEWEST <= set(pq.read_schema(FILED_FILE).names)
 
 
 @st.cache_data(show_spinner=False)

@@ -110,12 +110,13 @@ BALANCES = {
                  "AccountsPayableCurrentAndNoncurrent"),
     "deposits": ("Deposits",),
     "minority": ("MinorityInterest",),
+    "liabilities": ("Liabilities",),
 }
 # Paid-in capital is one line at some companies and two at others.
 PAID_IN = ("CommonStocksIncludingAdditionalPaidInCapital",)
 PAID_IN_PARTS = (("CommonStockValue",), ("AdditionalPaidInCapital", "AdditionalPaidInCapitalCommonStock"))
 TAGS = (
-    history.TAGS | {*PARTS["depreciation"], *PARTS["selling"], *PAID_IN, *PAID_IN_PARTS[0], *PAID_IN_PARTS[1]}
+    history.TAGS | history.SUM_TAGS | {*PARTS["depreciation"], *PARTS["selling"], *PAID_IN, *PAID_IN_PARTS[0], *PAID_IN_PARTS[1]}
     | set(pit.EPS + pit.EPS_CONTINUING)
     | set(pit.DEBT_TAGS + pit.DEBT_SIGNS + pit.INTEREST + pit.BORROWING + pit.DILUTED_SHARES)
 ).union(*FLOWS.values(), *BALANCES.values()) - {"pooled"}
@@ -157,11 +158,13 @@ def fix_fourth_quarters(known):
 
     It shows when a quarter equals the year exactly, or when a quarter's sales are above the nine months before. Unless the
     two add up to a year that is stated as well: Tesla sold more in the last quarter of 2012 than in the three before.
+    A year that is stated is never replaced: if the two don't add up to it, the quarter is left out, as for Carpenter in 2023.
     """
     fixed = {}
     for tag, facts in known.items():
         periods = [f for f in facts if f.start is not None]
         annual = {(f.end, f.val) for f in periods if 350 <= f.end - f.start <= 380 and f.val}
+        stated = {end for end, _ in annual}
         nine = {f.end: f for f in periods if 255 <= f.end - f.start <= 290}
         kept = []
         for fact in facts:
@@ -170,6 +173,8 @@ def fix_fourth_quarters(known):
                 if before and (fact.end, fact.val) in annual:
                     continue
                 if before and tag in history.REVENUE and fact.val > before.val > 0 and not any(end == fact.end and abs(val - before.val - fact.val) <= .01 * val for end, val in annual):
+                    if fact.end in stated:
+                        continue
                     fact = fact._replace(start=before.start)
             kept.append(fact)
         fixed[tag] = kept
@@ -195,6 +200,54 @@ def before_changes(facts, year_end, date):
         inside = lambda f: f.start is not None and year.start - pit.TOLERANCE <= f.start and f.end < year.end  # noqa: E731
         known[tag] = [then.get((f.start, f.end), f) if inside(f) else f for f in rows]
     return known
+
+
+def first_versions(facts, known, year_end):
+    """known with an older year as its own annual report gave it, where only the year or only its first nine months were restated.
+
+    Crown Castle sold a business and restated 2023 as a year, but not the nine months. Their difference was a fourth quarter with
+    sales below zero.
+    """
+    year = pd.Timestamp.fromordinal(year_end)
+    near = facts[facts["start"].notna() & facts["end"].between(year - pd.Timedelta(days=pit.YEAR), year + pd.Timedelta(days=pit.TOLERANCE))]
+    versions, out = {}, dict(known)
+
+    def parts(rows):
+        whole = next((f for f in rows if f.start is not None and 350 <= f.end - f.start <= 380 and abs(f.end - year_end) <= pit.TOLERANCE), None)
+        nine = whole and next((f for f in rows if f.start is not None and abs(f.start - whole.start) <= pit.TOLERANCE and 75 <= whole.end - f.end <= 105), None)
+        return whole, nine
+
+    def changed(tag, now, then):
+        most = MOVED if tag in (*pit.CAPEX, *pit.OPERATING_CASH) else RESTATED
+        return abs(now.val - then.val) > most * max(abs(then.val), 1)
+
+    is_year = (near["end"] - near["start"]).dt.days.between(350, 380) & ((near["end"] - year).abs().dt.days <= pit.TOLERANCE)
+    for tag, filed in near[is_year].groupby("tag")["filed"].min().items():
+        now = parts(known.get(tag, []))
+        alone = any(f.start is not None and 75 <= f.end - f.start <= 105 and abs(f.end - year_end) <= pit.TOLERANCE for f in known.get(tag, []))
+        if not all(now) or alone:  # a fourth quarter that a report states needs no working out
+            continue
+        if filed not in versions:
+            versions[filed] = pit.known_on(near, filed + pd.Timedelta(days=1))
+        then = parts(versions[filed].get(tag, []))
+        if all(then) and changed(tag, now[0], then[0]) != changed(tag, now[1], then[1]):
+            day = now[0].start - pit.TOLERANCE
+            inside = lambda f: f.start is not None and day <= f.start and f.end <= year_end + pit.TOLERANCE  # noqa: E731
+            out[tag] = sorted([f for f in known[tag] if not inside(f)] + [f for f in versions[filed][tag] if inside(f)], key=lambda f: f.end)
+    return out
+
+
+def fitting(first, latest, beside):
+    """A fourth quarter's sales, worked out as first reported, or from the latest figures where only those fit the quarters beside it.
+
+    Occidental's report for 2025 left out the chemicals it was selling from the year, but not yet from the nine months before.
+    """
+    usual = np.mean([value for value in beside if value > 0] or [np.nan])
+
+    def fits(value):
+        return usual / 2 <= value <= usual * 2
+
+    return latest if fits(latest) and not fits(first) else first if np.isnan(first) or first >= 0 or first == latest else np.nan
 
 
 def comparable(known, unchanged, year_end):
@@ -529,16 +582,22 @@ def build(facts, today, quoted_eps=np.nan, quoted_shares=np.nan, quoted_revenue=
         # The quoted figure covers the newest twelve months. Those then have to be the sum of the last four quarters.
         if kind == QUARTER:
             sales = history.revenue_series(known, ends, read, newest_sales, 4)
-            if years[-1] in ends:
-                fourth = ends.index(years[-1])
-                sales[fourth] = history.revenue_series(unchanged, ends, read, newest_sales, 4)[fourth]
+            fourths = {end: unchanged if end == years[-1] else ready(first_versions(facts, known, end)) for end in ends if end in years}
+            for end, lines in fourths.items():
+                at, mixed = ends.index(end), sales[ends.index(end)]
+                sales[at] = fitting(history.revenue_series(lines, ends, read, newest_sales, 4)[at], mixed, sales[max(at - 3, 0):at])
         else:
             asked = years + ends if kind == LATEST else ends
             sales = history.revenue_series(source, asked, read, quoted_revenue if kind == LATEST or not latest else None)
+            if kind == LATEST and history._differ(sales[-2], year_sales[-1]):
+                # The latest twelve months come from the same line as the years: Chevron's other income is in both or in neither.
+                same = history.revenue_series(source, asked, read)
+                sales = same if np.isfinite(same[-1]) and not history._differ(same[-2], year_sales[-1]) else sales
             sales, newest_sales = sales[-len(ends):], sales[-1]
+            year_sales = sales if kind == YEAR else year_sales
         for end, revenue in zip(ends, sales):
             row = {"kind": kind, "periodEnd": end, "revenue": revenue}
-            source = same_business if kind == LATEST else unchanged if kind == QUARTER and end == years[-1] else known
+            source = same_business if kind == LATEST else fourths.get(end, known) if kind == QUARTER else known
             row |= _flows(source, end, measure)
             if kind == YEAR or end in latest and kind == QUARTER:
                 row |= _balances(known, end)

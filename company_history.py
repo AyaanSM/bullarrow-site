@@ -29,6 +29,14 @@ BANK_REVENUE = ("InterestIncomeExpenseNet", "NoninterestIncome")
 # Rent, premiums and interest are parts of revenue, so a "total" below one of them isn't the total.
 PIECES = ("OperatingLeaseLeaseIncome", "PremiumsEarnedNet", "InterestIncomeExpenseNet")
 REVENUE = pit.REVENUE + ("RegulatedAndUnregulatedOperatingRevenue", "RegulatedOperatingRevenue")
+# Two lines that add up to total sales on the income statement itself, so they show which of two totals is on it.
+PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+SUMS = (
+    ("CostsAndExpenses", "OperatingIncomeLoss"), ("CostsAndExpenses", PRETAX), ("BenefitsLossesAndExpenses", PRETAX), ("OperatingExpenses", "OperatingIncomeLoss"),
+    ("CostOfRevenue", "GrossProfit"), ("CostOfGoodsAndServicesSold", "GrossProfit"), ("CostOfGoodsSold", "GrossProfit"),
+)
+SUM_TAGS = {tag for pair in SUMS for tag in pair}
+EXACT = 0.002  # how far such a sum may be from the total
 # The tags that show when a fiscal year ends, besides revenue itself.
 TAGS = set(REVENUE + BANK_REVENUE + PIECES + pit.NET_INCOME + pit.OPERATING_INCOME + pit.OPERATING_CASH + pit.CAPEX)
 
@@ -91,7 +99,25 @@ def _is_whole(stated, contracts):
     both = np.isfinite(stated) & np.isfinite(contracts) & (contracts > 0)
     if not np.isfinite(stated[-1]) or both.sum() < 2:
         return False
+    both = np.flatnonzero(both)[-RECENT:]  # older ones can be of a company that it merged with
     return bool((stated[both] >= contracts[both] * (1 - SAME_TOTAL)).all() and (stated[both] > contracts[both] * (1 + SAME_TOTAL)).any())
+
+
+def _proven(known, ends, measure, read):
+    """{line: the periods in which the income statement's own lines add up to it}, looking only at periods with two different totals."""
+    values = np.array(list(read.values()))
+    low, high = np.fmin.reduce(values), np.fmax.reduce(values)
+    apart = high > low * (1 + SAME_TOTAL)
+    fits = {tag: np.zeros(len(ends), dtype=bool) for tag in read}
+    for pair in SUMS if apart.any() else ():
+        one, two = (np.array([measure(known.get(tag, []), end) if use else np.nan for end, use in zip(ends, apart)], dtype=float) for tag in pair)
+        for tag, total in read.items():
+            fits[tag] |= np.abs(one + two - total) <= EXACT * np.abs(total)
+    return fits
+
+
+def _differ(one, other):
+    return np.abs(one - other) > SAME_TOTAL * np.fmax(np.abs(one), np.abs(other))
 
 
 def revenue_series(known, ends, measure=yearly, expected=None, last=1):
@@ -114,10 +140,18 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
 
     def too_small(values, other, share):
         """More than one year far below another figure. A single year is more likely a filing mistake."""
-        return (values < share * other).sum() >= 2
+        return ((values < share * other) & (other > 0)).sum() >= 2  # not where both are below zero, which once dropped BGC's whole total
 
     series = {tag: by_period(tag) for tag in REVENUE}
     read = dict(series)
+    # Molson Coors and Hasbro also tag sales before excise taxes or between their own parts as a total. The costs and the profit
+    # beside them show which of two totals the statement is made of.
+    proven = _proven(known, ends, measure, read)
+    others = [(values, proven[tag]) for tag, values in read.items() if tag != REVENUE[0]]
+    for_it = sum((proven[REVENUE[0]] & np.logical_or.reduce([_differ(read[REVENUE[0]], values) for values, _ in others])).tolist())
+    against = sum(np.logical_or.reduce([fits & _differ(read[REVENUE[0]], values) for values, fits in others]).tolist())
+    if against > for_it:
+        series[REVENUE[0]] = np.full(len(ends), np.nan)
     stated, pieces = series[REVENUE[0]], [by_period(tag) for tag in PIECES]
     for tag, values in series.items():
         # A tag far below the stated total, or below one of its own pieces, covers one line of business.
@@ -127,18 +161,28 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
             series[tag] = np.full(len(ends), np.nan)
     # At equal coverage the order of REVENUE decides, which puts the stated total first.
     ordered = sorted(series.values(), key=lambda values: -np.isfinite(values).sum())
-    if ordered[0] is series[CONTRACTS] and _is_whole(series[REVENUE[0]], series[CONTRACTS]):
-        # Years without a stated total had nothing to add: the sales from contracts were all sales then.
-        whole = np.where(np.isfinite(series[REVENUE[0]]), series[REVENUE[0]], series[CONTRACTS])
-        ordered = [whole] + [values for values in ordered if values is not series[REVENUE[0]]]
-    if not _agrees(ordered[0][-last:], expected):
+    if ordered[0] is not series[REVENUE[0]] and _is_whole(series[REVENUE[0]], series[CONTRACTS]):
+        # Years without a stated total had nothing to add: the sales from contracts were all sales then. Only rent beside them
+        # is added, where it makes up the difference in the other years. The total takes the
+        # place of the contracts also where an older line has the most years.
+        rent, with_rent = pieces[0], series[CONTRACTS] + pieces[0]
+        beside = np.flatnonzero(np.isfinite(stated) & np.isfinite(with_rent))[-3:]
+        explained = len(beside) > 1 and not _differ(stated, with_rent)[beside].any()
+        whole = np.where(np.isfinite(stated), stated, np.where(explained & np.isfinite(rent), with_rent, series[CONTRACTS]))
+        ordered = [whole if values is series[CONTRACTS] else values for values in ordered if values is not series[REVENUE[0]]]
+    # The other source can leave out a part as well, such as the taxes in Centene's premiums. It doesn't count against the statement's own sums.
+    if not _agrees(ordered[0][-last:], expected) and not for_it > against:
         ordered = [values for values in read.values() if _agrees(values[-last:], expected)][:1] + ordered
     total = ordered[0].copy()
     for other in ordered[1:]:
         ratio = other / np.where(total > 0, total, np.nan)
         ratio = ratio[np.isfinite(ratio)]
         if (np.abs(ratio - 1) <= AGREES).all():
-            total = np.where(np.isfinite(total), total, other)
+            total = np.where(np.isfinite(total) | (other < 0) & (measure is yearly), total, other)  # a year below zero is a part (Mohawk 2014)
+    # A year with a proof of its own is right whatever the others are, unless two different totals have one.
+    right = np.array([np.where(fits, read[tag], np.nan) for tag, fits in proven.items()])
+    low, high = np.fmin.reduce(right), np.fmax.reduce(right)
+    total = np.where(~_differ(low, high) & (_differ(low, total) | np.isnan(total)) & (high > 0), high, total)
     for i in range(1, len(total)):
         if total[i] == 0 and total[i - 1] > REAL_BUSINESS:
             total[i] = np.nan
