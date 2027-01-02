@@ -165,6 +165,15 @@ def _use_last_close(stocks, closes, apart=STALE_PRICE):
     return old
 
 
+def without_odd_earnings(stocks):
+    """No profit for one share, and no P/E, where the company as a whole lost money in the same twelve months.
+
+    Profit per share can't be added up over a year in which a company came to the stock market (SpaceX, 2026) or its preferred shares became common ones.
+    """
+    odd = stocks["profitMargins"].lt(0) & stocks["trailingEps"].gt(0)
+    return stocks.assign(**{name: stocks[name].mask(odd) for name in ("trailingEps", "trailingPE", "pegRatio")})
+
+
 def mend_year_range(stocks, closes, tickers):
     """The highest and lowest price of the year, where Yahoo's own is from before a share merger or split. tickers are the stocks that had one.
     closes are the year's, in today's shares. Only what lies far outside them is replaced, as prices within a day go a little further."""
@@ -188,6 +197,8 @@ def at_last_close(stocks, closes):
     whole = out["enterpriseValue"] + (out["marketCap"] - before).fillna(0)
     out["evToEbitda"] *= (whole / out["enterpriseValue"]).where(out["enterpriseValue"] > 0, 1)
     out["enterpriseValue"] = whole
+    if "profitMargins" in out:
+        out = without_odd_earnings(out)
     return out.reset_index()[list(stocks)]
 
 
@@ -246,6 +257,7 @@ def correct(stocks, periods, estimates, monthly, monthly_quoted, closes, market,
         use("trailingEps", reports["eps"], current & fit & ~changed)
         stocks.loc[changed, ["trailingEps", "trailingPE", "profitMargins", "priceToSales", "evToEbitda", "ebitda", "totalRevenue"]] = np.nan
         done["sold or bought a business"] = int(changed.sum())
+    stocks = without_odd_earnings(stocks)
     earned = stocks["trailingEps"]
     use("trailingPE", price / earned.where(earned > 0), earned.gt(0))
     stocks.loc[earned.le(0), "trailingPE"] = np.nan
