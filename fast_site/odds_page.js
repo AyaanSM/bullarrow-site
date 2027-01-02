@@ -1,8 +1,7 @@
 // What odds.js sends at /admin/takeovers: how likely each open takeover is to fail, why, how sure that is, and how a test turned out. One file with its
 // styles and its code. ONCE and FONT are filled in by admin.js, which puts it in the site's frame.
 //
-// Two chances stand side by side and are never mixed: how many past deals failed that were open as long, and what today's price says.
-// What comes from past deals is private (odds.js). The open deals are in the site's file takeovers.json.
+// What comes from past deals and the reading of today's price are private (odds.js): this file only draws them. The open deals are in the site's file takeovers.json.
 // Names of companies are set as text and never as HTML. No backtick and no dollar sign with a brace can be in here, as the whole page is one text.
 
 export const PAGE = String.raw`<!DOCTYPE html>
@@ -65,7 +64,7 @@ const h = (name, about, ...inside) => {
     one.append(...[plain ? null : about, ...inside].flat(2).filter((part) => part !== null && part !== undefined && part !== false));
     return one;
 };
-const MONTH = 30.4, LEAST = 1.1, FEW = 7;
+const MONTH = 30.4, FEW = 7;
 const number = (value) => value.toLocaleString("en-US"), dollars = (value) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayOf = (text, short) => new Date(text + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(!short && { year: "numeric" }), timeZone: "UTC" });
 const plus = (text, days) => new Date(Date.parse(text + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
@@ -91,41 +90,16 @@ const mark = (ticker, name) => {
     pic.addEventListener("error", () => pic.replaceWith(letter()), { once: true });
     return pic;
 };
-// Why today's price can't tell a chance: in the list, beside the bar, and why that is so
-const BLANK = {
-    shares: ["Shares", "the buyer pays at least partly in shares", "Both share prices move together, so the gap to the old price says little."],
-    unknown: ["No old price", "old price not known", "Nobody can say which price the news of the sale hadn't moved yet."],
-    near: ["Too near", "offer too near the old price", "A few cents would change the result too much."],
-    above: ["Above offer", "price is above the offer", "Some investors may expect a better offer or an extra payment."],
-    date: ["No date", "no closing date given", "Without a date, the pay for waiting can't be taken off."],
-};
 
 try {
     const [past, now] = await Promise.all([ask("/admin/takeovers/odds"), ask("/takeovers.json")]);
+    const price = (await import("/admin/takeovers/reading")).default(past, now, { number, dollars, of100 });
     const NAMES = ["First 3 Months", "3 to 6 Months", "6 to 9 Months", "9 to 12 Months", "Over a Year"], SINCE = ["at the signing", "after 3 months", "after 6 months", "after 9 months", "after a year"];
     const groups = past.waits.map(([month, failed, all], at) => ({ month, failed, all, of: Math.round(failed / all * 100), range: range(failed, all), name: NAMES[at], since: SINCE[at] }));
     const suits = { all: past.sued.length, failed: past.sued.filter((one) => one[3]).length };
 
-    // ------------------------------------------------------------ what the price says
-    /** What the Treasury paid that day for so many years, in percent a year. */
-    function rate(years) {
-        const all = now.rates, next = all.findIndex(([long]) => long >= years);
-        if (next === 0) return all[0][1];
-        if (next < 0) return all.at(-1)[1];
-        const [[from, low], [to, high]] = [all[next - 1], all[next]];
-        return low + (high - low) * (years - from) / (to - from);
-    }
-    const waiting = (price, years) => price * rate(years) / 100 * years;
-    /** The chance if the share fell back to lands: what the gap leaves after the pay for waiting, as a part of what would be lost. */
-    const chance = (one, lands, wait) => (lands >= one.price ? 1 : Math.min(Math.max((one.worth - one.price - wait) / (one.worth - lands), 0), 1));
-    function read(one) {
-        const why = one.shares ? "shares" : one.before === null ? "unknown" : one.worth < one.before * LEAST ? "near" : one.price > one.worth * 1.005 ? "above" : !one.closing || !now.rates.length ? "date" : null;
-        if (why) return { why };
-        const [soon, late] = one.closing.map((day) => Math.max((Date.parse(day) - Date.parse(now.day)) / 864e5, 1) / 365), years = (soon + late) / 2, wait = waiting(one.price, years);
-        return { why, years, wait, rate: rate(years), fear: chance(one, one.before, wait), low: chance(one, one.before * past.lands.low, waiting(one.price, late)), high: chance(one, one.before * past.lands.high, waiting(one.price, soon)) };
-    }
     const deals = now.offers.map((one) => {
-        const at = groups.findLastIndex((group) => one.days >= group.month * MONTH), more = past.more[one.ticker] ?? {}, found = read(one), per = (part) => Math.round(part * 100), group = groups[at];
+        const at = groups.findLastIndex((group) => one.days >= group.month * MONTH), more = past.more[one.ticker] ?? {}, found = price.read(one), per = (part) => Math.round(part * 100), group = groups[at];
         return { ...one, ...found, at, group, name: one.company.replace(/^.*\((.+)\)$/, "$1"), note: more.note ?? one.note, court: more.court, sued: /sued/i.test(one.step), mood: found.why ? null : per(found.low) > group.of ? "more" : per(found.high) < group.of ? "calm" : "same", words: plain(one.company + " " + one.ticker + " " + one.buyer) };
     });
     const by = new Map(deals.map((one) => [one.ticker, one])), worried = deals.filter((one) => one.mood === "more").sort((a, b) => b.fear - a.fear), calm = deals.filter((one) => one.mood === "calm" && one.at).sort((a, b) => b.at - a.at || b.group.of - b.fear * 100 - a.group.of + a.fear * 100);
@@ -138,8 +112,8 @@ try {
     const meters = (one) => h("div.meters",
         one.sued ? meter("Past Deals the US Sued Over", suits.failed + " ", "of " + suits.all + " failed", twenty(), "Too few cases for a chance")
             : meter(one.at ? "Past Deals Open This Long" : "All Past Deals, From the Signing", one.group.of + " ", "of 100 failed", rail("", one.group.range[0], one.group.of, one.group.range[1]), "Likely " + one.group.range.join(" to ") + ". " + one.group.failed + " of " + number(one.group.all) + " failed"),
-        one.why ? meter("Today’s Share Price", "–", "", h("div.rail"), "Can’t be read: " + BLANK[one.why][1])
-            : meter("Today’s Share Price", of100(one.fear) + " ", "of 100, rough", rail(".byprice", one.low * 100, one.fear * 100, one.high * 100), one.high < 0.005 ? "Price sits at the offer, after pay for waiting" : "Further below the offer means more doubt. Could be " + Math.round(one.low * 100) + " to " + Math.round(one.high * 100)));
+        one.why ? meter("Today’s Share Price", "–", "", h("div.rail"), "Can’t be read: " + price.blank[one.why][1])
+            : meter("Today’s Share Price", of100(one.fear) + " ", "of 100, rough", rail(".byprice", one.low * 100, one.fear * 100, one.high * 100), price.below(one)));
     const headline = (one) => {
         if (one.sued) return "The US Sued. " + suits.failed + " of " + suits.all + " Such Deals Failed.";
         const first = "Past Deals: " + one.group.of + " of 100 Failed.";
@@ -193,12 +167,12 @@ try {
     const search = h("input.find", { type: "search", placeholder: "Company, buyer or ticker", ariaLabel: "Find a deal", autocomplete: "off", oninput: () => draw() });
     const filters = h("div.pills", { role: "group", ariaLabel: "Show" }, FILTERS.map(([name, fits], at) => h("button", { type: "button", onclick: () => { chosen.filter = at; draw(); } }, name + " " + deals.filter(fits).length)));
     const sorts = SORTS.map(([name], at) => h("button", { type: "button", onclick: () => { chosen.sort = at; draw(); } }, name));
-    $("deals").append(h("div.left", h("div.pick", search, filters, h("div.sorts", h("span", "Chance of failing, of 100"), sorts), h("details.words", h("summary", "What the Words Mean"), h("p", h("b", "Shares: "), "the buyer pays at least partly in shares. ", h("b", "Too near: "), "the offer is under 10% above the old price. ", h("b", "Above offer: "), "the price is higher than the offer. ", h("b", "No date: "), "no closing date given. In each case the price can’t tell a chance."))), list), mid, proof);
+    $("deals").append(h("div.left", h("div.pick", search, filters, h("div.sorts", h("span", "Chance of failing, of 100"), sorts), h("details.words", h("summary", "What the Words Mean"), h("p", price.words.map(([name, what]) => [h("b", name + ": "), what])))), list), mid, proof);
     function draw() {
         const asked = plain(search.value.trim()), found = deals.filter((one) => FILTERS[chosen.filter][1](one) && one.words.includes(asked)).sort(SORTS[chosen.sort][1]);
         [...filters.children].forEach((one, at) => one.setAttribute("aria-pressed", at === chosen.filter)); sorts.forEach((one, at) => one.setAttribute("aria-pressed", at === chosen.sort));
         list.replaceChildren(...found.map((one) => h("button.it", { type: "button", "aria-current": one === chosen.deal, "data-of": one.ticker, onclick: () => go("deal=" + one.ticker) }, mark(one.ticker, one.name), h("span", h("b", one.name), h("small", lasted(one.days) + ", by " + one.buyer), h("small.cost", dollars(one.price) + ", offer " + dollars(one.worth))),
-            h("span.right" + (one.sued ? ".bad" : ""), one.sued ? "Sued" : String(one.group.of)), h("span.right" + (one.why ? ".no" : ""), one.why ? BLANK[one.why][0] : of100(one.fear)))));
+            h("span.right" + (one.sued ? ".bad" : ""), one.sued ? "Sued" : String(one.group.of)), h("span.right" + (one.why ? ".no" : ""), one.why ? price.blank[one.why][0] : of100(one.fear)))));
         if (!found.length) list.append(h("p.none", "No open deal fits. We only list deals whose terms we read in an SEC filing."));
     }
     /** How many trading days lie in the days before the newest price: the weekdays without about nine holidays a year. */
@@ -232,17 +206,15 @@ try {
         const why = [["Open For", lasted(one.days) + ", since " + dayOf(one.signed)], ["Price and Offer", dollars(one.price) + ", offer " + dollars(one.worth) + (one.shares ? " at that day’s prices" : " in cash")], ["Waiting For", one.step.replace(/^Regulator sued/, "The court").replace(/^Vote/, "Owners’ vote").replace("Both votes", "Votes of both companies") + (one.stepDay ? ", " + dayOf(one.stepDay) : "")], ["What We Know", sentence(one.note) || "Nothing unusual in the papers we read"], ...(one.extra ? [[/^or /i.test(one.extra) ? "Or Instead" : "On Top", capital(sentence(one.extra).replace(/^(or|and) /i, ""))]] : []), ...(one.court ? [["In Court", one.court]] : []), ["Expected to Finish", expected(one)], ["Size", large(one.deal)]];
         const place = h("div.chart"), parts = [];
         if (!one.why) {
-            const lands = h("b"), says = h("b"), slide = h("input", { type: "range", min: (one.before * 0.5).toFixed(2), max: (one.worth * 0.97).toFixed(2), step: "0.01", ariaLabel: "Price if the deal fails" }), tell = () => { lands.textContent = dollars(Number(slide.value)); says.textContent = of100(chance(one, Number(slide.value), one.wait)) + " of 100"; };
+            const lands = h("b"), says = h("b"), slide = h("input", { type: "range", min: (one.before * 0.5).toFixed(2), max: (one.worth * 0.97).toFixed(2), step: "0.01", ariaLabel: "Price if the deal fails" }), tell = () => { lands.textContent = dollars(Number(slide.value)); says.textContent = of100(price.at(one, Number(slide.value))) + " of 100"; };
             slide.value = one.before; slide.addEventListener("input", tell); tell();
             parts.push(h("div.what", h("h3", "What If It Lands Somewhere Else?"), h("p", "The price reading rests on one guess: where the share lands if the deal fails. Move it."), slide, h("div", h("span", "Lands at ", lands), h("span.right", "Chance of failing ", says))));
         }
         mid.replaceChildren(h("button.back", { type: "button", onclick: () => go("deals") }, "‹ All Open Deals"), h("div.title", mark(one.ticker, one.name), h("div", h("h2", one.name), h("small", one.ticker + ", could be bought by " + one.buyer))), h("p.answer", headline(one)), meters(one), h("h3.gap", "Why"), h("dl.why", why.map(([name, what]) => h("div", h("dt", name), h("dd", what)))), ends(one), ...parts, place);
         chart(one, place);
-        const line = (name, value, sum = "") => [h("dt" + sum, name), h("dd" + sum, value)], months = Math.round((one.years ?? 0) * 12);
+        const line = (name, value, sum = "") => [h("dt" + sum, name), h("dd" + sum, value)];
         proof.replaceChildren(h("h3", "Past Deals Like This"), h("dl", line(one.at ? "Still open " + one.group.since : "All signed deals", number(one.group.all)), line("Failed later", String(one.group.failed)), line("Failed, of 100", String(one.group.of), ".sum")), h("p", "With this many cases, the true figure is likely " + one.group.range.join(" to ") + ". It knows only how long the deal has waited" + (one.sued ? ", not that the US sued. So we show the " + suits.failed + " of " + suits.all + " instead." : ".")),
-            h("h3", "How the Price Is Read"), ...(one.why ? [h("p", "Can’t be read: " + BLANK[one.why][1] + ". " + BLANK[one.why][2] + " We leave it blank.")]
-                : [h("dl", line("Offer", dollars(one.worth)), line("Price now", "− " + dollars(one.price)), line("Pay for waiting, " + (months < 1 ? "under a month" : "about " + months + (months === 1 ? " month" : " months")) + " at " + one.rate.toFixed(2) + "% a year", "− " + dollars(one.wait)), line("Left for the risk", dollars(Math.max(one.worth - one.price - one.wait, 0))), line("Divided by offer less old price", dollars(one.worth - one.before)), line("Chance of failing", of100(one.fear) + " of 100", ".sum")),
-                    h("p", "The range is a middle guess, not a limit. It uses " + past.lands.many + " past failures: half landed between " + Math.round((1 - past.lands.low) * 100) + "% below and " + Math.round((past.lands.high - 1) * 100) + "% above the old price. It also uses the earliest and latest closing date the company gives.")]),
+            h("h3", "How the Price Is Read"), h("dl", price.sum(one).lines.map((each) => line(...each))), h("p", price.sum(one).about),
             h("h3", "Check It Yourself"), h("p", "Old price" + (one.before === null ? " not known" : ": " + (one.about ? "about " : "") + dollars(one.before) + (one.beforeDay ? ", " + dayOf(one.beforeDay) : "")) + ". Terms read on " + dayOf(one.read) + "."), h("a.button", { href: one.url, target: "_blank", rel: "noopener" }, "Open the SEC Filing ↗"));
         mid.scrollTop = proof.scrollTop = 0;
     }
@@ -252,7 +224,7 @@ try {
     $("record").append(h("div.card", h("h2", "Waiting: Learned on " + past.years[0] + " to 2019, Tested on 2020 to " + past.years[1]), h("p.sub", "Of 100 deals still open this long, so many failed. What we’d have said comes only from the earlier deals. The five waiting times were chosen with all years known."),
         table(["Still Open", "We’d Have Said", "What Happened", "Likely Range", "Failed / Tested"], tests.map((one) => [capital(one.since), h("b", String(one.said)), h("b", String(one.was)), one.range.join(" to "), one.failed + " / " + one.all])),
         h("p.sub", h("b", "What this proves: "), "waiting tells groups of deals apart. ", h("b", "What it doesn’t: "), "which deal in a group will fail. Most deals open over a year still finished. The page itself uses all ten years together, so it says " + groups.at(-1).of + " after a year. " + past.better + " deals that went to a better bidder are left out of every count.")),
-        h("section.duo", h("div.card", h("h2", "Price: Did It Warn Before Failures?"), h("div.big", past.warned.over.length + " of " + (past.warned.over.length + past.warned.missed.length)), h("p.sub", "failed cash deals where the price showed a chance above 50 of 100 a month before the end. This isn’t a hit rate, as false alarms can’t be counted: our price source drops a company once it is bought. Pay for waiting wasn’t taken off here."), chips(past.warned.over, ".h"), h("b", "Missed"), chips(past.warned.missed)),
+        h("section.duo", h("div.card", h("h2", "Price: Did It Warn Before Failures?"), h("div.big", past.warned.over.length + " of " + (past.warned.over.length + past.warned.missed.length)), h("p.sub", price.warned), chips(past.warned.over, ".h"), h("b", "Missed"), chips(past.warned.missed)),
             h("div.card", h("h2", "How Today’s Estimates Turn Out"), h("p.sub", (kept.since ? "Each day’s estimates are saved and never changed: " + number(kept.days) + (kept.days === 1 ? " day" : " days") + " since " + dayOf(kept.since) + "." : "Each day’s estimates will be saved and never changed.") + (kept.ended.length ? " These deals ended since:" : " No saved deal has ended yet.")),
                 kept.ended.length ? table(["Deal", "Past Deals Said", "Price Said", "What Happened"], kept.ended.slice(0, 20).map(([name, how, day, waited, priced]) => [name, waited + " of 100", priced === null ? "–" : priced + " of 100", how + ", " + dayOf(day, true)])) : null,
                 h("ul", h("li", h("b", "Deals dropped early. "), "Those that ended before papers went to owners are missing, so the true share that fails is higher."), h("li", h("b", "Where a price lands. "), "Of " + past.lands.many + " failures we could follow, " + past.lands.below + " ended below the old price a month later and " + past.lands.above + " above it, with dividends counted.")), h("a.button", { href: "/takeovers?new=1&view=past" }, "See Every Past Deal"))),

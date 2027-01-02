@@ -111,9 +111,9 @@ def closing(expected, day, vote=None):
 
 def for_admins(offers, day, rates=None, ended=None):
     """The open offers for the page Takeover Odds (fast_site/odds_page.js), the oldest first. Its file is open to all, so it holds only what
-    Companies Being Bought shows too: the odds are worked out in the page.
+    Companies Being Bought shows too. Nothing about odds is in it.
 
-    rates are the Treasury's rates of that day as [(years, percent)], for what waiting is worth. ended are the offers that were over lately."""
+    rates are the Treasury's rates of that day as [(years, percent)]. ended are the offers that were over lately."""
     def said(value):
         return "" if pd.isna(value) else str(value)
 

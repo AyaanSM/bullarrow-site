@@ -34,7 +34,7 @@ async function device(who, options = {}) {
 const COMPANY = { cik: 77, name: "Test Company", tickers: ["TST"], was: ["Old Name"], money: "USD", ended: "", joined: [], changes: [["Revenue", 0, 5e9, 3e9, "2024-02-20", "77/0000000077-24-000001"]],
     n: { ends: ["2022-12-31", "2023-12-31"], heads: ["Dec 2022", "Dec 2023"], last: 0, filed: ["2023-02-20", "2024-02-20"], reports: [null, null], s: { income: [["Profit", [{ l: "Revenue", f: "sales", v: [3e9, 4e9], o: { 0: 5e9 } }]]] } } };
 const PATHS = ["/admin/accounts", "/admin/counts", "/admin/log", `/admin/account?id=${encodeURIComponent(boss.sub)}`];
-PATHS.push("/admin/check-up/about", "/admin/check-up/of?names=VOO", "/admin/takeovers", "/admin/takeovers/odds", "/admin/overview", "/admin/posts", "/admin/records", "/admin/file?slug=first&n=0");
+PATHS.push("/admin/check-up/about", "/admin/check-up/of?names=VOO", "/admin/takeovers", "/admin/takeovers/odds", "/admin/takeovers/reading", "/admin/overview", "/admin/posts", "/admin/records", "/admin/file?slug=first&n=0");
 const everything = async (one) => [await one.status("/admin/post", { slug: "first", do: "approve" }), await one.status("/admin"), await one.status("/admin/check-up"), ...await Promise.all(PATHS.map((path) => one.status(path))), await one.status("/admin/account", { id: boss.sub, do: "sign-out" })];
 const book = { lots: [{ ticker: "NKE", shares: 10, cost: 71.5, date: "2025-03-14" }, { ticker: "KO", shares: 25, cost: null, date: null }, { ticker: "AAPL", shares: 4, cost: 189.2, date: "2024-06-03", in: 1 }], sales: [{ ticker: "DIS", shares: 20, cost: 112.09, date: "2025-02-06", soldFor: 101.66, soldOn: "2026-03-09" }], names: ["My Portfolio", "Retirement"] };
 const save = (one, list, value, rev = 0) => one.status("/account/lists", { name: list, rev, text: JSON.stringify(value) });
@@ -198,13 +198,12 @@ const cases = {
         const admin = await device(boss), { page } = admin, wrong = [], out = {}, signedOut = await (await device(boss)).call("/admin/takeovers");
         out.signedOut = [signedOut.status(), signedOut.headers().location];
         await admin.signIn("/admin/takeovers");
-        out.noFile = await admin.status("/admin/takeovers/odds");
+        out.noFile = [await admin.status("/admin/takeovers/odds"), await admin.status("/admin/takeovers/reading")];
         const past = { made: "2026-12-31", years: [2015, 2024], total: 202, better: 2, waits: [[0, 10, 200], [3, 9, 100], [6, 8, 50], [9, 6, 30], [12, 5, 10]], test: [[0, 5, 100, 5, 100], [3, 4, 50, 5, 50], [6, 4, 25, 4, 25], [9, 3, 15, 3, 15], [12, 3, 5, 2, 5]], sued: [["Gone", "Somebody", 2022, 1, "https://www.justice.gov/x"], ["Done <b>Co</b>", "Buyer", 2020, 0, "https://www.ftc.gov/y"]],
             more: { KO: { court: "Trial in June." } }, lands: { low: 0.8, high: 1.1, many: 30, below: 17, above: 13 }, warned: { over: ["Gone"], missed: ["Other"] }, kept: { since: "2026-12-31", days: 3, ended: [["Was Open", "Finished", "2027-01-06", 5, 12]] } };
         const put = async (key, data) => (await fetch(`${address}/backup/${key}`, { method: "PUT", headers: { authorization: "Bearer copy-key", "x-sha256": createHash("sha256").update(data).digest("hex") }, body: data })).ok && key;
-        const part = await put("records/files/odds-0", JSON.stringify(past));
-        await put("records/lists/2027-01-08T134000Z.json", JSON.stringify({ saved: "", problems: [], files: [{ name: "scores/takeovers/odds.json", sha256: "", parts: [part] }] }));
-        // A year from now at 5%: waiting for a share of $14 is worth 70 cents, so (20 - 14 - 0.7) / (20 - 10) is 53 of 100
+        const part = await put("records/files/odds-0", JSON.stringify(past)), code = await put("records/files/odds-1", readFileSync(new URL("../takeover_reading.js", import.meta.url)));
+        await put("records/lists/2027-01-08T134000Z.json", JSON.stringify({ saved: "", problems: [], files: [{ name: "scores/takeovers/odds.json", sha256: "", parts: [part] }, { name: "scores/takeovers/reading.js", sha256: "", parts: [code] }] }));
         const offer = { ticker: "AAPL", company: "Cash Co", buyer: "Buyer", logo: "", signed: "2026-12-18", days: 20, price: 14, worth: 20, before: 10, beforeDay: "2026-12-01", about: true, shares: false, cash: 20, ratio: null, pays: "", extra: "", deal: 2e9, step: "Vote", stepDay: "2027-02-03", stage: "vote", note: "Why so far", expected: "Around January 7, 2028", closing: ["2028-01-07", "2028-01-07"], url: "https://www.sec.gov/Archives/x.htm", read: "2026-12-31" };
         const offers = [{ ...offer, ticker: "OLD", company: "Old <b>Co</b>", days: 400, shares: true }, { ...offer, ticker: "KO", company: "Long Name (Sued Co)", days: 300, step: "Regulator sued", shares: true }, { ...offer, ticker: "NEAR", company: "Near", days: 100, price: 19.9 }, offer, { ...offer, ticker: "LOW", company: "Small", before: 19 }, { ...offer, ticker: "TOP", company: "Over", price: 21 }, { ...offer, ticker: "DAY", company: "No Day", closing: null, expected: "" }, { ...offer, ticker: "NO", company: "No Old", before: null }];
         await page.route("**/takeovers.json", (route) => route.fulfill({ json: { day: "2027-01-07", rates: [[0.5, 4], [1, 5]], offers, over: [] } }));
@@ -228,6 +227,7 @@ const cases = {
         await page.goBack();
         out.back = await text(".title h2");
         await page.reload();
+        await page.locator(".title h2").waitFor();
         out.stays = await text(".title h2");
         await page.getByRole("tab", { name: "Track Record" }).click();
         out.record = [await text("#record .card:first-child tr:last-child td"), await text("#record .duo .table td"), await text(".suits a")];
