@@ -101,6 +101,7 @@ export function ratings(C, D) {
     });
     const rank = C.map((c) => c.p).sort((a, b) => a - b),
         INDS = [...new Set(C.map((c) => c.i))].sort();
+    const inIndustry = (c, name) => (name[0] === "!" ? c.i !== name.slice(1) : c.i === name);
     let S = {}, OFF = {}, mine = []; // what is asked for now. Nothing waits in between, so two answers can't mix
     const END = (c) => {
         const s = c.la?.[0];
@@ -164,7 +165,7 @@ export function ratings(C, D) {
     const fits = (c, g = S.q || S.mine ? null : S.g) =>
         (g == null || c.l === g) &&
         (!S.mine || mine.includes(c.t)) &&
-        (!S.ind || (S.ind[0] === "!" ? c.i !== S.ind.slice(1) : c.i === S.ind)) &&
+        (!S.ind || inIndustry(c, S.ind)) &&
         (!S.cash || (S.cash === "own" ? c.m != null && !open(c) && between(c.m, S.m0, S.m1) : S.cash === "99" ? c.m == null : S.cash === "g" ? c.gap > 0 : S.cash === "x" ? open(c) : c.m != null && c.m < +S.cash && !open(c))) &&
         (S.plan === "" || (S.plan === "0" ? !c.pl && !c.lf && !c.f[3] : S.plan === "o" ? c.os > 0 : c.pl && days(c.pl, MADE) <= +S.plan)) &&
         (!S.val || (c.v != null && S.val === "own" ? between(c.v / 1e6, S.v0, S.v1) : c.v != null && { a: c.v < 5e7, b: c.v >= 5e7 && c.v < 2.5e8, c: c.v >= 2.5e8 && c.v < 1e9, d: c.v >= 1e9, e: c.v >= 5e7 && c.v < 1e9, f: c.v >= 5e7 }[S.val])) &&
@@ -279,6 +280,7 @@ export function ratings(C, D) {
                 (!on("span") || days(x.d, MADE) <= +OFF.span) &&
                 (!on("size") || !OFF.size || (x.m || 0) >= +OFF.size) &&
                 (!on("lvl") || OFF.lvl === "" || x.c.l === +OFF.lvl) &&
+                (!on("ind") || !OFF.ind || inIndustry(x.c, OFF.ind)) &&
                 (!OFF.mine || mine.includes(x.c.t)) &&
                 (!only || x.c === only) &&
                 (!q || x.c.t.toLowerCase().startsWith(q) || (" " + x.c.n.toLowerCase()).includes(" " + q)),
@@ -307,7 +309,7 @@ export function ratings(C, D) {
         const one = { t: c.t, n: c.n, i: c.i, l: c.l, p: nearly(c.p), pr0: nearly(c.pr0), moved: c.moved, v: few(c.v, 3), m: c.m == null ? null : Math.round(c.m * 10) / 10, open: c.open, stale: c.stale, dp: c.dp, why: c.why, reason: c.reason, mg: c.mg ? 1 : null, si: c.si.length ? [[c.si[0][0]]] : [], sl: c.sl.length ? [[c.sl[0][0]]] : [] };
         if (c.m > 0 && c.m < 0.95) one.m = 0.5;
         if (c.says >= 6 && c.m < 6 && /20\d\d/.test(c.la[0])) Object.assign(one, { says: c.says, la: [c.la[0].match(/20\d\d/)[0]] });
-        return member ? Object.assign(one, { p: c.p, pr0: c.pr0, u: c.u, k: c.k, g: c.g, g2: c.g2, ra: c.ra, rx: c.rx, rq: c.rq, fs: c.fs, at: c.at && [c.at[0]], end: c.end, fv: c.fv, pl: c.pl, pv: c.pv, ad: c.ad, filed: c.filed.map((x) => [x[0]]) }) : one;
+        return member ? Object.assign(one, { cik: c.cik, p: c.p, pr0: c.pr0, u: c.u, k: c.k, g: c.g, g2: c.g2, ra: c.ra, rx: c.rx, rq: c.rq, fs: c.fs, at: c.at && [c.at[0]], end: c.end, fv: c.fv, pl: c.pl, pv: c.pv, ad: c.ad, filed: c.filed.map((x) => [x[0]]) }) : one;
     };
     const tidy = (asked) => ({ g: [0, 1, 2, 3].includes(asked.g) ? asked.g : null, auto: !!asked.auto, mine: !!asked.mine, s: Object.hasOwn(KEY, asked.s) ? asked.s : "v", d: asked.d === 1 ? 1 : -1, ...Object.fromEntries(["ind", "cash", "plan", "val", "more", "m0", "m1", "v0", "v1", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 400)])) });
     const tickers = (a, most) => (Array.isArray(a) ? a : []).slice(0, most).filter((t) => typeof t === "string" && Object.hasOwn(by, t));
@@ -341,7 +343,7 @@ export function ratings(C, D) {
         }),
         /** One page of the sales and plans, and what they add up to. */
         offerings(asked, n) {
-            OFF = { ...Object.fromEntries(["kind", "span", "size", "lvl", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 100)])), mine: !!asked.mine, warr: !!asked.warr };
+            OFF = { ...Object.fromEntries(["kind", "ind", "span", "size", "lvl", "q"].map((k) => [k, String(asked[k] ?? "").slice(0, 100)])), mine: !!asked.mine, warr: !!asked.warr };
             mine = tickers(asked.list, 500);
             const KEYS = { d: (x) => x.d, n: (x) => x.c.n, k: (x) => SORTS[x.k], st: (x) => x.st, m: (x) => x.m, lf: (x) => x.left, sh: (x) => x.sh, pr: (x) => x.pr, pt: (x) => x.part, w: (x) => x.w?.[0], si: (x) => x.since, r: (x) => x.c.p, f: (x) => x.d };
             const a = found(), sold = a.filter((x) => !x.plan && !x.odd && x.m), key = Object.hasOwn(KEYS, asked.s) ? KEYS[asked.s] : KEYS.d;
@@ -356,6 +358,7 @@ export function ratings(C, D) {
             }
             const choices = {
                 kind: [["", "sold", "open", "gone", ...Object.keys(SORTS)], (x, v) => !v || (v === "sold" ? SOLD.includes(x.k) : v === "open" ? x.plan && !x.off && !x.again : v === "gone" ? x.off : x.k === v)],
+                ind: [["", "!Medicines", ...INDS], (x, v) => !v || inIndustry(x.c, v)],
                 span: [["30", "90", "180", "365"], (x, v) => days(x.d, MADE) <= +v],
                 size: [["", "10000000", "50000000", "100000000", "500000000"], (x, v) => (x.m || 0) >= +v],
                 lvl: [["", "3", "2", "1", "0"], (x, v) => v === "" || x.c.l === +v],
@@ -364,7 +367,7 @@ export function ratings(C, D) {
                 const rest = found(k);
                 counts[k] = Object.fromEntries(values.map((v) => [v, rest.filter((x) => test(x, v)).length]));
             }
-            return { total: a.length, rows: a.slice(0, n).map((x) => ({ ...x, c: undefined, t: x.c.t, cik: x.c.cik })), companies: [...new Set(a.slice(0, n).map((x) => x.c))].map((c) => light(c, true)),
+            return { total: a.length, rows: a.slice(0, n).map((x) => ({ ...x, c: undefined, t: x.c.t })), companies: [...new Set(a.slice(0, n).map((x) => x.c))].map((c) => light(c, true)),
                 sums: { sold: sold.length, money: sold.reduce((s, x) => s + x.m, 0), companies: new Set(a.map((x) => x.c.t)).size, warr: sold.filter((x) => x.w).length, months }, counts };
         },
     };

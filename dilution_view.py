@@ -159,6 +159,21 @@ def _worth(worth, price, shares):
     return None if counted > 4 else worth
 
 
+def _left(filed, planned, end, drip, market):
+    """Dollars left of a plan to sell at the market. drip is what the newest report says was sold: [shares, dollars, months to its end]. Sales from before the plan was filed belong to an older one, as at Scholar Rock. 0 when nothing is left or it can't be told."""
+    if not planned:
+        return 0
+    if _apart(filed, end) <= 31 * drip[2]:  # filed while those sales went on: the quarters tell which came later
+        later = [quarter for quarter in market or [] if quarter[0] >= filed]
+        if not later or len(later) * 92 < _apart(filed, end) - 92:
+            return 0
+        sold = sum(quarter[2] or 0 for quarter in later)
+    else:
+        sold = drip[1]
+    left = max(0, round(planned - sold))
+    return 0 if left < .01 * sold else left  # all sold, up to what rounding leaves
+
+
 def _potential(rights, more, end):
     """{kind: shares} that can still come, in the shares of the report, when the report's own list says more than the one sum of its data. Else None."""
     if not rights:
@@ -171,6 +186,7 @@ def _potential(rights, more, end):
         kinds = {**lines, **kinds}
     if lines.get("warrants", 0) > 1.02 * kinds.get("warrants", 0):  # some reports leave them out of their own sum
         kinds["warrants"] = lines["warrants"]
+    kinds = {kind: shares for kind, shares in kinds.items() if kind in ("warrants", "options", "awards") or shares != kinds.get("warrants")}  # the warrants of a sale of preferred stock, told twice: CervoMed
     return kinds if sum(kinds.values()) > (more or 0) * 1.02 else None
 
 
@@ -260,10 +276,9 @@ def company(ticker, one, stock, closes, split, name, model, made):
     ago = next((chance for day, chance, _ in reversed(past) if day != made and _apart(day, made) <= BEFORE), None)
     whole = used + deals["equipment"] if used > 0 else None
     bit_by_bit = max((amount or 0 for day, form, amount, path, _ in sales if day > one["end"] and form[0] == "4" and "bit by bit" in (said.get(path) or [""])[0]), default=0)
-    if not bit_by_bit and not deals["room"] and deals["drip"]:  # the plan from before the report less what the report says was sold
-        bit_by_bit = max(0, round(next((amount for day, form, amount, path, _ in sales if amount and form[0] == "4" and "bit by bit" in (said.get(path) or [""])[0]), 0) - deals["drip"][1]))
-        if bit_by_bit < .01 * deals["drip"][1]:  # all sold, up to what rounding leaves
-            bit_by_bit = 0
+    if not bit_by_bit and not deals["room"] and deals["drip"]:  # the plan from before the report less what was sold since it was filed
+        filed, planned = next(((day, amount) for day, form, amount, path, _ in sales if amount and form[0] == "4" and "bit by bit" in (said.get(path) or [""])[0]), (None, 0))
+        bit_by_bit = _left(filed, planned, one["end"], deals["drip"], deals.get("market"))
     counted = sorted((row[0], row[2] * math.prod(float(ratio) for when, ratio in split if when > row[0])) for row in pro["counts"])
     base = lambda day: next((round(count) for when, count in reversed(counted) if when <= day), None)  # the shares there were before a sale, in the shares of today
     line = {
