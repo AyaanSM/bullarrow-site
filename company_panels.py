@@ -477,7 +477,7 @@ def draw_own_estimates(own):
         f"<p class=\"co-note\"><b>Analysts have been closer more often than we have:</b> {record['analystsCloser']} times in 100 against {record['oursCloser']}, on {record['results']:,} quarterly profits of 2025 and 2026. "
         f"They typically missed by {record['analysts']:.0%}, and we missed by {record['ours']:.0%}.</p>"
         f'<p class="co-note">Ours come only from SEC reports, the last one filed on {own.filed:%b} {own.filed.day}, {own.filed.year}, without the company\'s guidance or the news. {late}{reason}</p>'
-        f'<p class="co-note">In our test on 2020 to 2026, the range held the real figure {often} times in 100. An estimate, not advice.</p>')
+        f'<p class="co-note">In our test on 2020 to 2026, the range held the real figure {often} times in 100. An estimate, not advice. <a href="markets?view=Calendar&part=How+Our+Estimates+Did" target="_self">How Our Estimates Did</a></p>')
     blocks.words([
         ("Ours", "BullArrow's own estimate. A fixed method looks at how thousands of companies with similar figures went on, and gives the middle outcome"),
         ("Our Range", "Where we expect the real figure to end up about 8 times in 10"),

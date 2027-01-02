@@ -100,6 +100,7 @@ SOURCES = {
     "foreign_flows": DATA_DIR / "foreign_flows.csv",
     "world_events": DATA_DIR / "world_events.csv",
     "report_days": DATA_DIR / "report_days.csv",
+    "estimate_results": DATA_DIR / "estimate_results.csv",
     "economic_estimates": DATA_DIR / "economic_estimates.csv",
     "lists": DATA_DIR / "list_history.csv.gz",
     "fall_odds": DATA_DIR / "fall_odds.csv",
