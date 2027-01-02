@@ -102,6 +102,7 @@ def style(c):
 :root {{
   --page-title: 1.75rem;    /* 28px, bold: one per page */
   --number: 1.75rem;        /* the same: the one main number of a block, such as a price */
+  --first-number: 3.6rem;   /* 58px, bold: only the number of the first finding on Home */
   --opening: 2.25rem;       /* 36px, bold: only the line at the top of Home */
   --story: 1.5rem;          /* 24px, bold: only on Home, for the stories */
   --block-title: 1.125rem;  /* 18px, semi-bold (600): titles of blocks, and numbers that stand alone */

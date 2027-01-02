@@ -360,13 +360,38 @@ async function showOwnChanges() {
         return;
     }
     const [changes, prices, { worth }] = await Promise.all([load(`${site.base}/changes.json`), lots.length ? pricesNow(lots.map((lot) => lot.ticker)) : null, import(site.homePortfolio)]);
+    const own = $(".own", block), button = $(".st-key-portfolio_open a", block), names = ownStocks();
+    button.href = `${site.base}/${lots.length ? "portfolio" : "watchlist"}`;
+    const told = own && await askOwn(names).catch(() => null);
+    if (told) {
+        const due = await load(`${site.base}/due.json`).catch(() => ({})), checked = told.more ? names.filter((name) => told.stocks[name]) : names;
+        const list = checked.map((name) => ({ t: name, n: due[name]?.[0] ?? changes[name]?.[0] ?? name, s: told.stocks[name]?.s ?? "", e: told.stocks[name]?.e ?? [], off: !told.stocks[name] }));
+        if (list.length) {
+            own.dataset.own = JSON.stringify({ rows: list, mine: true, more: told.more, ...(prices ? worth(lots, prices, country) : {}) });
+            $("p", button).textContent = "See All Changes";
+            return;
+        }
+    }
+    if (own) { // the server has no answer now, so the plain list takes its place
+        $(".eg", block)?.remove();
+        own.replaceWith(Object.assign(document.createElement("div"), { className: "changes" }));
+    }
     const rows = [...new Set([...lots.map((lot) => lot.ticker), ...watched])].flatMap((ticker) => (changes[ticker]?.[1] ?? []).map(([day, text]) => [day, ticker, changes[ticker][0], stockLink(ticker), text]));
     rows.sort((one, other) => (one[0] < other[0]) - (one[0] > other[0]));
     $(".changes", block).dataset.changes = JSON.stringify({ rows, ...(prices ? worth(lots, prices, country) : {}) });
-    const button = $(".st-key-portfolio_open a", block);
     $("p", button).textContent = "My Stocks";
     button.dataset.testid = "stBaseButton-tertiary";
-    button.href = `${site.base}/${lots.length ? "portfolio" : "watchlist"}`;
+}
+
+// What changed at these companies, asked once an hour at most. My Stocks asks the same way (visitor_tools/my_stocks.js)
+async function askOwn(names) {
+    const key = [names.join(), new Date().toISOString().slice(0, 13)].join(" "), kept = "offherd:home-changes";
+    try { const old = JSON.parse(sessionStorage.getItem(kept)); if (old?.key === key) return old.found; } catch { /* ask */ }
+    const answer = await fetch("/ownchanges/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names }) });
+    if (!answer.ok) throw new Error(answer.status);
+    const found = await answer.json();
+    try { sessionStorage.setItem(kept, JSON.stringify({ key, found })); } catch { /* asked again next time */ }
+    return found;
 }
 
 // "Does This Apply to Your Stocks?" under a finding, on Home and on Stories. landing_view.applies_html writes the form, and what the
@@ -480,9 +505,10 @@ async function freshenToday() {
 // The news reporter looks every minute, day and night, and its list comes by itself. home_today_view.news_html writes the same rows
 const FEED = 60_000; // ms between looks
 async function freshenNews() {
-    const list = $(".st-key-home_news .latest ul"), found = list && await newest("live/feed.json").then((answer) => answer?.json());
+    const list = $(".st-key-home_news .latest ul"), found = (list || $(".st-key-home_stories .next")) && await newest("live/feed.json").then((answer) => answer?.json());
     if (!found?.items?.length) return;
     if (found.out) justOut = found.out, showOwnNext().catch(console.error);
+    if (!list) return; // only what just came out is shown
     // The headline of each subject that matters most, and others only where those are too few, as home_today_view.few picks them
     const routine = (item) => item.kind === "filing" && item.weight < 3;
     const ranked = [...found.items].sort((one, other) => routine(one) - routine(other) || other.weight - one.weight || other.time - one.time);
