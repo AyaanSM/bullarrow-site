@@ -228,8 +228,15 @@ def first_versions(facts, known, year_end):
         most = MOVED if tag in (*pit.CAPEX, *pit.OPERATING_CASH) else RESTATED
         return abs(now.val - then.val) > most * max(abs(then.val), 1)
 
+    def of_then(tag, start, filed):
+        """The line with the year that began on the day as it was known when the report came out."""
+        def inside(fact):
+            return fact.start is not None and start - pit.TOLERANCE <= fact.start and fact.end <= year_end + pit.TOLERANCE
+
+        return sorted([f for f in known[tag] if not inside(f)] + [f for f in versions[filed].get(tag, []) if inside(f)], key=lambda f: f.end)
+
     is_year = (near["end"] - near["start"]).dt.days.between(350, 380) & ((near["end"] - year).abs().dt.days <= pit.TOLERANCE)
-    mended = set()
+    mended = {}
     for tag, filed in near[is_year].groupby("tag")["filed"].min().items():
         now = parts(known.get(tag, []))
         alone = any(f.start is not None and 75 <= f.end - f.start <= 105 and abs(f.end - year_end) <= pit.TOLERANCE for f in known.get(tag, []))
@@ -239,12 +246,11 @@ def first_versions(facts, known, year_end):
             versions[filed] = pit.known_on(near, filed + pd.Timedelta(days=1))
         then = parts(versions[filed].get(tag, []))
         if all(then) and changed(tag, now[0], then[0]) != changed(tag, now[1], then[1]):
-            day = now[0].start - pit.TOLERANCE
-            inside = lambda f: f.start is not None and day <= f.start and f.end <= year_end + pit.TOLERANCE  # noqa: E731
-            out[tag] = sorted([f for f in known[tag] if not inside(f)] + [f for f in versions[filed][tag] if inside(f)], key=lambda f: f.end)
-            mended.add(tag)
-    if len(mended & set(history.BANK_REVENUE)) == 1:  # Goldman Sachs moved income from one to the other, so only both together make a total
-        out |= {tag: known[tag] for tag in history.BANK_REVENUE if tag in known}
+            out[tag] = of_then(tag, now[0].start, filed)
+            mended[tag] = now[0].start, filed
+    parts_of_total = [mended[tag] for tag in history.BANK_REVENUE if tag in mended]
+    if len(parts_of_total) == 1:  # Goldman Sachs moved income from one to the other, so only two of the same day make a total
+        out |= {tag: of_then(tag, *parts_of_total[0]) for tag in history.BANK_REVENUE if tag in known}
     return out
 
 
