@@ -180,7 +180,7 @@ def _draw_rules(table, open_list, tests, problem):
     state["pro_from"] = open_list or OWN
     st.selectbox("Start From", [*lists, OWN], key="pro_from", format_func=lambda key: lists.get(key, key), on_change=_start)
     with st.container(key="pro_rules_body"):
-        st.html(f'<details class="pr-rest"><summary>{f"Change {len(tests)} Rules" if tests else "Add a Rule"}</summary></details>')  # a phone keeps them closed, so that the stocks are close
+        st.html(f'<details class="pr-rest"{"" if open_list else " open"}><summary>{f"Change {len(tests)} Rules" if tests else "Add a Rule"}</summary></details>')  # a phone keeps those of a ready-made list closed, so that the stocks are close, and leaves them open for who changes them
         for at, test in enumerate(tests):
             _draw_rule(table, at, test, len(tests) > 1)
         st.html(f'<p class="pr-label">Add a Rule from {len(known)} Measures</p>')
