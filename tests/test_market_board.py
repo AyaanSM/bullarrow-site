@@ -149,7 +149,7 @@ def test_old_addresses_lead_to_a_view_that_exists():
     import markets_view as view
 
     for name, (now, part) in [*view.OLD_VIEWS.items(), *((part, now) for part, now in view.OLD_PARTS.items() if now)]:
-        assert now in view.VIEWS and (part is None or part in view.VIEWS[now].parts or part == "Indian Stocks"), name
+        assert now in view.VIEWS and (part is None or part in view.VIEWS[now].parts or part in ("Indian Stocks", "Market Health")), name  # the USA has the second on Risk Monitor
     names = [part for shown in view.VIEWS.values() for part in shown.parts]
     assert len(names) == len(set(names))
 

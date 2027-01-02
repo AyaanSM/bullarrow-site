@@ -35,7 +35,7 @@ TROUBLE = {MARKET: "a fall of 20% or more", ECONOMY: "a recession"}
 
 
 def address(part):
-    return PAGE if part == MARKET else f"{PAGE}?part={part}"
+    return f"{PAGE}?part={part}"
 
 
 def asked():

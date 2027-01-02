@@ -166,7 +166,7 @@ FIRST, PRICES, MOVERS, CALENDAR = market_screen.VIEW, prices_view.VIEW, movers_v
 STOCKS = "US Stocks"  # a part of Prices
 VIEWS = {
     FIRST: View("public", {market_screen.VIEW: market_screen.draw_us}),
-    PRICES: View(prices_view.ICON, prices_view.parts(STOCKS, draw_health_view)),
+    PRICES: View(prices_view.ICON, prices_view.parts(STOCKS)),
     MOVERS: View("swap_vert", {MOVERS: movers_view.draw_movers, movers_view.NEWS: movers_view.draw_news, pulse.VIEW: pulse.draw_pulse}, quiet=True),
     what_moves_view.VIEW: View(what_moves_view.ICON, {what_moves_view.VIEW: what_moves_view.draw}),
     CALENDAR: View("calendar_month", {
@@ -236,7 +236,7 @@ def follow_old_link():
     data.renew_address("view", "part", "movers")
     asked, part, show = (wording.title(st.query_params.get(name, "")) for name in ("view", "part", "show"))
     if now := moved(asked, part, show) if asked or part else None:
-        go_to(*now)
+        go_to(now[0], now[1] if now[1] in VIEWS[now[0]].parts else None)
     elif not asked and "movers" in st.query_params and "view" not in st.session_state:
         go_to(MOVERS)
 

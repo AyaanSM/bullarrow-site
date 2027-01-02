@@ -36,6 +36,7 @@ import what_moves_view
 
 VIEW = "Overview"
 HEALTH = "Market Health"
+HEALTH_PAGE = "/what-happens-next?part=market&show=health"
 TALL = 100  # the height of the small drawings on Home, which are stretched to their box
 EDGE = 5  # what stays free above and below their line
 LITTLE = .005  # an index that moves less than this moved a little

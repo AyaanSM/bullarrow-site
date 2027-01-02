@@ -171,9 +171,9 @@ def draw_raw(colors):
     sections.draw_section("raw", colors)
 
 
-def parts(stocks, health):
+def parts(stocks, health=None):
     """{the name of a part: what draws it}. stocks is what the country's own stocks are called."""
     return {
         MAIN: draw_main, stocks: draw_stocks, SECTORS: draw_sectors, INDUSTRIES: draw_industries, WORLD: draw_world, ECONOMIES: macro.draw_economies,
-        RATES: draw_rates, CURRENCIES: draw_currencies, RAW: draw_raw, HEALTH: health,
+        RATES: draw_rates, CURRENCIES: draw_currencies, RAW: draw_raw, **({HEALTH: health} if health else {}),
     }

@@ -10,6 +10,7 @@ import countries
 import country_choice
 import search_box
 import pulse_view
+import indian_market_view
 import markets_view
 import movers_view
 import top_bar
@@ -91,7 +92,8 @@ def test_pages_that_left_the_menu_are_linked_to():
     code = "".join(path.read_text() for path in (*ROOT.glob("*_view.py"), ROOT / "top_bar.py"))
     for item in top_bar.ELSEWHERE:
         if item.page == "Market" and pulse_view.PARAM not in item.params:
-            view = markets_view.VIEWS[item.params.get("view", markets_view.FIRST)]
+            views = indian_market_view.VIEWS if item.name == "Market Health" else markets_view.VIEWS  # in the USA that is on Risk Monitor
+            view = views[item.params.get("view", markets_view.FIRST)]
             assert item.params.get("part", next(iter(view.parts))) in view.parts and item.params.get("movers", "Gainers") in movers_view.LISTS
         elif item.page == "Market":  # a row of Market Pulse
             assert (item.params["view"], item.params["part"]) == (markets_view.MOVERS, pulse_view.VIEW) and item.params[pulse_view.PARAM] in pulse_view.pulse.ROWS
