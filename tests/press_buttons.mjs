@@ -219,7 +219,7 @@ const CHECKS = {
         await part(".it").nth(1).click();
         await part(".md .tag.fail").waitFor();
     },
-    "/realistic-growth?new=1": async (page) => { // the new page, visitor_tools/realistic.js
+    "/realistic-growth": async (page) => { // visitor_tools/realistic.js
         const part = (find) => page.locator(`.growtool ${find}`), said = (find) => part(find).first().innerText();
         await part(".say h2").waitFor();
         const first = await said(".say h2"), odds = await said(".odds b");
@@ -234,12 +234,17 @@ const CHECKS = {
         if ((await said(".tiles b")) === growth) throw new Error("Another return changes nothing");
         await page.goBack();
         await part(".say h2").waitFor();
+        await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
         for (const [name, its] of [["compare", ".tb tbody tr"], ["mine", ".tb tbody tr"], ["history", ".heat td"]]) {
             await part(`.top [data-tab="${name}"]`).click();
             await part(its).first().waitFor();
             const odd = /undefined|null|NaN|Infinity/.exec(await said(".in1"));
             if (odd) throw new Error(`${name} says ${odd[0]}`);
         }
+        await page.goBack();
+        await part(".key").first().waitFor(); // My Stocks, the step before
+        await page.goBack();
+        await part(".chips").first().waitFor();
     },
     "/boss-pay": async (page) => {
         const its = page.locator(".paytool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();

@@ -33,14 +33,17 @@ SOURCE = "Yearly reports to the SEC, starts from 2009 on, results up to 2025"
 
 
 def script():
-    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    """The page of the finished site as one tool. What is drawn below stays on the Streamlit site."""
     return (TOOLS / "realistic.js").read_text().replace('"/* realistic.css */"', json.dumps((TOOLS / "realistic.css").read_text()))
 
 
-def draw_new():
-    """What starts the new page, on the finished file of the plain address only."""
-    if SAVE and not st.query_params:
-        _part(key="realistic", data={"next": NEXT(), "file": SAVE(price.for_tool()), "credit": CREDIT, "example": [lot["ticker"] for lot in portfolio_store.example()[0]]})
+def draw_finished(table, starts, final_pe, c):
+    """The finished page: what starts the tool, and one company's answer in words for search engines, browsers without scripts and the day the tool doesn't load."""
+    _part(key="realistic", data={"next": NEXT(), "file": SAVE(price.for_tool()), "credit": CREDIT, "example": [lot["ticker"] for lot in portfolio_store.example()[0]]})
+    st.html("<style>@media (scripting: enabled) {.block-container:not(.older) #page > :not(:has([data-part=offherd_realistic])) {visibility: hidden;}}</style>")
+    ask = Ask(START, table.loc[START], starts.loc[START], final_pe, price.YEARS, price.WANTED / 100)
+    st.html(f'<div class="gr gr-answer"><div><h2>{headline(ask)}</h2><p class="gr-lead">{lead(ask)}</p><p class="gr-verdict">{verdict(ask)}</p>{cards_html(ask)}{like_html(ask)}{known_html(ask)}</div>{picture_html(ask, c)}{why_html(ask)}</div>')
+    st.html(f'<p class="tl-note">Source: {SOURCE}. Prices of the last close.</p>')
 
 
 def draw_style(c):
@@ -624,13 +627,14 @@ def draw_past(stocks):
 
 
 def draw_page(c):
-    draw_new()
     tool_look.draw_styles(c)
     draw_style(c)
     tool_look.head(TITLE, LEAD, grows="growth")
     stocks = data.scan_table()
     final_pe, starts = price.starts()
     table = stocks.loc[starts.index]
+    if SAVE:
+        return draw_finished(table, starts, final_pe, c)
     views = {"one": ONE, "two": TWO, "own": OWN, "past": PAST}
     with st.container(key="tl_tabs"):
         view = st.segmented_control("View", list(views.values()), default=views.get(st.query_params.get("view"), ONE), required=True, key="gr_view", label_visibility="collapsed")
