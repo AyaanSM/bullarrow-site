@@ -254,6 +254,24 @@ const CHECKS = {
             if (odd) throw new Error(`${name} says ${odd[0]}`);
         }
     },
+    "/strategies": async (page) => { // visitor_tools/strategies.js
+        const part = (find) => page.locator(`.strategytool ${find}`), said = (find) => part(find).first().innerText();
+        await part(".ch svg").waitFor();
+        const chosen = '.rc[aria-pressed="true"]', first = await said(chosen);
+        await part('.rc[aria-pressed="false"]').first().click();
+        if ((await said(chosen)) === first) throw new Error("Another strategy doesn't open");
+        const axis = await part(".ch").textContent();
+        await part('[data-span="1Y"]').click();
+        if ((await part(".ch").textContent()) === axis) throw new Error("Another span changes nothing in the chart");
+        for (const [name, its] of [["results", ".g tbody tr"], ["holdings", ".st > *"], ["checks", ".g tbody tr"]]) {
+            await part(`.top [data-tab="${name}"]`).click();
+            await part(its).first().waitFor();
+            const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
+            if (odd) throw new Error(`${name} says ${odd[0]}`);
+        }
+        await page.goBack();
+        await part('.top [data-tab="holdings"][aria-current]').waitFor();
+    },
     "/realistic-growth": async (page) => { // visitor_tools/realistic.js
         const part = (find) => page.locator(`.growtool ${find}`), said = (find) => part(find).first().innerText();
         await part(".say h2").waitFor();

@@ -100,8 +100,8 @@ for (const [name, size] of [["computer", { width: 1280, height: 900 }], ["phone"
 }
 
 // The Account page takes the cookie away
-await ann.page.goto(`${address}/account`, { waitUntil: "load" });
-await ann.page.getByText("Kept Only in This Browser").click();
+await ann.page.goto(`${address}/account?view=security`, { waitUntil: "load" });
+await ann.page.getByText("Only in This Browser").click();
 await ann.page.locator('[data-id="browser_remove"]').click();
 await ann.page.getByRole("button", { name: "Yes, Remove It" }).click();
 out.removed = (await ann.context.cookies(`${address}/visit`)).filter(({ name }) => name === "bullarrow_visits").length;

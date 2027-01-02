@@ -755,8 +755,6 @@ def test_a_page_that_the_browser_draws_says_that_it_is_loading(site):
 
 def test_professional_on_the_screener_follows_its_rules():
     _visit("""
-import re
-fit = lambda visit: int(re.search(r">([\\d,]+) (?:Fit|Fits|Stock)", visit.page.html().partition("st-key-pro_found")[2] or visit.page.html())[1].replace(",", ""))
 visit = visits.open("screener", {"view": "pro"})
 before = visit.page.html()
 assert "Just Missed" in before and "Rules as Text" in before
@@ -768,6 +766,13 @@ none = visits.open("screener", {"view": "pro", "q": "Revenue Growth > 99999"})
 broken = visits.open("screener", {"view": "pro", "q": "Revenue Growth >"})
 assert "Traceback" not in none.page.html() + broken.page.html()
 """)
+
+
+def test_strategies_keeps_the_members_lists_apart(site):
+    text = (site / "strategies.html").read_text(encoding="utf-8")
+    assert 'data-part="offherd_strategies"' in text and "Return a Year, Trades and Checks" in text and "data-strategy-lists" in text.partition("st-key-signed_in_part_lists")[2]
+    found = json.loads(next((site / "assets").glob("strategies.*.json")).read_text(encoding="utf-8"))
+    assert all(len(found["each"][name]["hold"]) < found["each"][name]["count"] for name in found["own"])
 
 
 def test_old_addresses_of_the_screener_still_lead_somewhere():

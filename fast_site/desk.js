@@ -1,4 +1,4 @@
-// The admins' tabs Overview, Marketing and Records (admin.js checks who asks), and the links in posts on social networks.
+// The admins' tabs Overview, Visitors, Marketing and System (admin.js checks who asks), and the links in posts on social networks.
 //
 //   /go/instagram               every post on that network as a picture, for the one link that a profile there can have
 //   /go/instagram/NAME          on to what the post is about. The page there tells visitors.js which post brought somebody
@@ -6,16 +6,17 @@
 //
 // The repository is public, so nothing about a post is in it. The owner's records and films are copied to the private storage every
 // day, with a list of every file (backups.js). This reads that list: which days of each record are there, and marketing/library/posts.json,
-// which says what each post is. What an admin decides about a post is in desk_store.js.
+// which says what each post is. What an admin decides about a post is in desk_store.js. admin/settings.json there says what the site costs and which jobs to watch.
 
 import { newest } from "./newest.js";
 
-const LISTS = "records/lists/", LIBRARY = "marketing/library/posts.json", ADDED = "marketing/added/";
+const LISTS = "records/lists/", LIBRARY = "marketing/library/posts.json", SETTINGS = "admin/settings.json", ADDED = "marketing/added/";
 const TYPES = { mp4: "video/mp4", mov: "video/quicktime", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", txt: "text/plain; charset=utf-8" };
 const MOST = 90 * 1024 * 1024; // bytes in one file. Cloudflare takes up to 100 MB in a request
 const DAY = 864e5, HOUR = 36e5; // ms
 export const COUNTS_SINCE = "2027-01-04"; // when opened pages and posts begin to count, as the Privacy page says. visitors.js has the same day
 
+const quiet = (promise) => promise.catch((error) => { console.error(`Admin: ${error.message}`); return null; });
 const storeOf = (env) => env.DESK.get(env.DESK.idFromName("all"));
 const nowOf = (env) => (env.NOW ? Number(env.NOW) : Date.now());
 const say = (what, status = 200) => new Response(JSON.stringify(what), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -26,19 +27,26 @@ const plus = (day, days) => new Date(Date.parse(day) + days * DAY).toISOString()
 
 // ---------------------------------------------------------------- the private storage
 
+let newestList = {}; // a list never changes, and every picture of a post needs it
+
 /** The newest list of copies: {at, problems, files: {name: its parts}}, or null. */
 export async function copies(env) {
     if (!env.BACKUPS) return null;
     const found = await env.BACKUPS.list({ prefix: LISTS, startAfter: `${LISTS}${new Date(nowOf(env) - 40 * DAY).toISOString().slice(0, 10)}` }), last = found.objects.at(-1)?.key;
     if (!last) return null;
+    if (newestList.last === last) return newestList.found;
     const list = await (await env.BACKUPS.get(last)).json(), [, day, hour, minute, second] = last.match(/(\d{4}-\d\d-\d\d)T(\d\d)(\d\d)(\d\d)Z\.json$/) ?? [];
-    return { at: Date.parse(`${day}T${hour}:${minute}:${second}Z`), problems: list.problems ?? [], files: new Map(list.files.map((one) => [one.name, one.parts])) };
+    newestList = { last, found: { at: Date.parse(`${day}T${hour}:${minute}:${second}Z`), problems: list.problems ?? [], files: new Map(list.files.map((one) => [one.name, one.parts])) } };
+    return newestList.found;
 }
 
 export async function text(env, parts) {
     const all = await Promise.all((parts ?? []).map(async (part) => (await env.BACKUPS.get(part))?.text() ?? ""));
     return all.join("");
 }
+
+/** {jobs: [{repo, file, name, how, hours}], costs: {day, without, items}}, or null. */
+const settings = async (env, list) => JSON.parse(await text(env, list?.files.get(SETTINGS)) || "null");
 
 // ---------------------------------------------------------------- the posts
 
@@ -115,6 +123,52 @@ async function records(env, list) {
     };
 }
 
+// ---------------------------------------------------------------- the jobs
+
+const LOOK_EVERY = 2 * 60_000; // ms. GitHub allows 5,000 questions an hour, and the clock needs some too
+const DONE = ["success", "failure", "timed_out", "startup_failure"]; // one that was stopped or left out says nothing about the job
+let looked = { at: 0, found: null };
+
+/** How one job went: {name, how, state, running, at, link, runs: [whether each of the last ones worked, the oldest first]}. state is "fine", "failed", "late" (it should have run since) or "unknown". */
+export function jobOf({ name, how, hours }, runs, now) {
+    const done = (runs ?? []).filter((run) => DONE.includes(run.conclusion)), [last] = done, at = last ? Date.parse(last.updated_at) : null;
+    return { name, how, at, running: (runs ?? []).some((run) => run.status !== "completed"), link: last?.html_url ?? null, runs: done.slice(0, 6).map((run) => run.conclusion === "success").reverse(),
+        state: !last ? "unknown" : last.conclusion !== "success" ? "failed" : hours && now - at > hours * HOUR ? "late" : "fine" };
+}
+
+async function jobs(env) {
+    const asked = (await settings(env, await copies(env)))?.jobs, now = nowOf(env);
+    if (!env.CLOCK_KEY || !asked) return null;
+    if (Math.abs(now - looked.at) < LOOK_EVERY) return looked.found;
+    const found = await Promise.all(asked.filter((one) => /^[\w.-]+\/[\w.-]+$/.test(one.repo) && /^[\w-]+\.yml$/.test(one.file)).map(async (one) => {
+        const answer = await fetch(`https://api.github.com/repos/${one.repo}/actions/workflows/${one.file}/runs?branch=main&per_page=12`, { headers: { authorization: `Bearer ${env.CLOCK_KEY}`, accept: "application/vnd.github+json", "user-agent": "bullarrow-clock" }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+        return jobOf(one, answer?.ok ? (await answer.json()).workflow_runs : null, now);
+    }));
+    if (found.every((one) => one.state !== "unknown")) looked = { at: now, found };
+    return found;
+}
+
+// ---------------------------------------------------------------- the visitors
+
+const MOST_READ = 8;
+
+/** The headline of a story from its page, as visitors.js counts it: "read.us.2026-12-30-fed-minutes". null if the page is gone. */
+async function headlineOf(env, context, what) {
+    const [, code, name] = what.match(/^read\.(us|in)\.([\w-]+)$/) ?? [], path = `stories/story-${name}`;
+    if (!name) return null;
+    const answer = await env.ASSETS.fetch(`https://site/${code === "us" ? "" : "in/"}${path}`), bundle = answer.status === 200 ? null : await newest(env, context, code), place = bundle?.files[`${path}.html`];
+    const page = answer.status === 200 ? answer : place && new Response(new Blob([new Uint8Array(bundle.data, bundle.start + place[0], place[1])]).stream().pipeThrough(new DecompressionStream("gzip")));
+    const title = page && (await page.text()).match(/<title>([^<]*)<\/title>/)?.[1].replace(/ \| BullArrow$/, "");
+    return title?.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_, one) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[one] ?? "'") || null;
+}
+
+/** Every day's totals, and for the last so many days the pages and stories that were opened most. Today isn't in those. */
+async function visits(env, context, url) {
+    const now = nowOf(env), day = dayOf(now), back = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("days")) || 7), 1), 3650), from = plus(day, -back).replaceAll("-", ""), to = day.replaceAll("-", "");
+    const store = env.VISITORS.get(env.VISITORS.idFromName("all")), [days, opened, read] = await Promise.all([store.all(), store.most("at.%", from, to, MOST_READ), store.most("read.%", from, to, MOST_READ)]);
+    return { now, days, opened, read: await Promise.all(read.map(async ([what, number]) => [what, number, await quiet(headlineOf(env, context, what))])), since: COUNTS_SINCE };
+}
+
 // ---------------------------------------------------------------- the overview
 
 /** When the site should have been published last: weekdays at 22:45 UTC, with four hours to finish. */
@@ -136,22 +190,19 @@ async function sizeOf(store) {
     return store ? all : null;
 }
 
-const quiet = (promise) => promise.catch((error) => { console.error(`Overview: ${error.message}`); return null; });
-
 async function overview(env, context) {
-    const now = nowOf(env), today = dayOf(now).replaceAll("-", ""), visitors = env.VISITORS.get(env.VISITORS.idFromName("all")), from = plus(dayOf(now), -7).replaceAll("-", "");
+    const now = nowOf(env), visitors = env.VISITORS.get(env.VISITORS.idFromName("all"));
     const about = env.BUILD ? JSON.parse(env.BUILD) : null; // cloudflare.yml writes it: {at, made, missing: [tickers]}
-    const [list, days, opened, us, india, storage, live, emails] = await Promise.all([
-        quiet(copies(env)), quiet(visitors.all()), quiet(visitors.most("at.%", from, today, 10)), quiet(newest(env, context, "us")), quiet(newest(env, context, "in")),
+    const [list, days, us, india, storage, live, emails] = await Promise.all([
+        quiet(copies(env)), quiet(visitors.all()), quiet(newest(env, context, "us")), quiet(newest(env, context, "in")),
         quiet(Promise.all([env.FILES, env.BACKUPS].filter(Boolean).map(sizeOf)).then((sizes) => sizes.reduce((one, other) => one + other, 0))),
         quiet(env.ASSETS.fetch("https://site/live.json").then((answer) => answer.json())), quiet(env.ALERTS.get(env.ALERTS.idFromName("all")).sent()),
     ]);
-    const desk = await quiet(posts(env, list)), kept = list && recordsOf([...list.files.keys()], list.at), waiting = (desk?.posts ?? []).filter((post) => post.state === "waiting").length;
-    const due = (desk?.posts ?? []).filter((post) => post.state === "approved" && post.when && post.when.slice(0, 10) <= dayOf(now)).map((post) => post.title);
+    const kept = list && recordsOf([...list.files.keys()], list.at);
     return {
-        now, days, opened, build: { at: about?.at ?? (live ? live.built * 1000 : null), missing: about?.missing ?? null, made: about?.made ?? null, late: live ? (about?.at ?? live.built * 1000) < shouldBe(now) : null },
-        prices: { us: us?.taken ?? null, in: india?.taken ?? null }, storage, emails, waiting, due, since: COUNTS_SINCE,
-        records: kept && { at: list.at, late: now - list.at > 30 * HOUR, missing: kept.records.filter((one) => one.days.slice(-4).includes("missing")).map((one) => one.name), problems: list.problems.length },
+        now, days, build: { at: about?.at ?? (live ? live.built * 1000 : null), missing: about?.missing ?? null, made: about?.made ?? null, late: live ? (about?.at ?? live.built * 1000) < shouldBe(now) : null },
+        prices: { us: us?.taken ?? null, in: india?.taken ?? null }, storage, emails, costs: (await quiet(settings(env, list)))?.costs ?? null,
+        records: kept && { at: list.at, late: now - list.at > 30 * HOUR, missing: kept.records.filter((one) => one.days.slice(-4).includes("missing")).map((one) => one.name), problems: list.problems.length, files: list.files.size, first: [kept.days[0], kept.records.map((one) => one.first).filter(Boolean).sort()[0] ?? ""].sort().at(-1) },
     };
 }
 
@@ -232,6 +283,8 @@ export async function desk(request, env, context, url, what) {
     if (!env.DESK) return null;
     if (request.method === "GET") {
         if (what === "overview") return say(await overview(env, context));
+        if (what === "jobs") return say({ jobs: await jobs(env) });
+        if (what === "visits") return say(await visits(env, context, url));
         if (what === "records") return say({ records: await records(env, await copies(env)) });
         if (what === "posts") {
             const [found, came] = await Promise.all([copies(env).then((list) => posts(env, list)), env.VISITORS.get(env.VISITORS.idFromName("all")).posts()]);

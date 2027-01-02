@@ -9,6 +9,7 @@ math, and strategy_update.py what changed last and when the strategies trade.
 import html
 import json
 import re
+from pathlib import Path
 from urllib.parse import quote
 
 import pandas as pd
@@ -25,14 +26,16 @@ import live_test_view
 import look
 import market_board
 import members
+import option_tool
 import portfolio_health
 import small_candles
 import strategy_test
+import strategy_tool
 import strategy_update
 import strategy_update_view
 import tool_data as data
 import visitor_tools
-from settings import DE_OFF, FEW, GROWTH_OFF, MANY, PE_OFF, PRESETS, ROE_OFF, SHARE_COUNTS, STRATEGY_WORDS, THEME_STOCKS, THEME_WORDS, THEMES, shown_name
+from settings import ABOUT_TESTED, BLENDS, DE_OFF, FEW, GROWTH_OFF, MANY, PE_OFF, PRESETS, ROE_OFF, SHARE_COUNTS, STRATEGY_BUYS, STRATEGY_WORDS, THEME_STOCKS, THEME_WORDS, THEMES, shown_name
 
 SIZE, THEME, WITH, LIST = "size", "theme", "with", backtest_view.LIST  # what an address calls them, next to ?pick=
 THEMES_LIST = backtest_view.THEMES_LIST
@@ -45,6 +48,9 @@ RANKED = {  # by what a strategy ranks, as (what it takes, how that is measured)
 }
 WEIGHED = {"w_val": "a low price", "w_qual": "high profits", "w_growth": "growth", "w_risk": "small swings"}
 AMOUNT = 10_000
+TOOLS = Path(__file__).resolve().parent / "visitor_tools"
+SAVE, NEXT, PLACE = None, None, None  # fast_site/build.py puts in what saves the figures and the code of the finished page, and what gives the address of each
+_part = st.components.v2.component("offherd_strategies", isolate_styles=False, js=(TOOLS / "strategies_start.js").read_text())
 YEARS = strategy_test.LAST_YEARS
 SORTS = {"return": f"{YEARS[-1]} Years", "fell": "Worst Fall", "trades": "Trades", "checks": "Checks"}
 MARKETS = {backtest.BENCHMARK: "S&P 500", "QQQ": "Nasdaq-100"}  # what everything is compared with, as the funds that follow them
@@ -715,8 +721,54 @@ def _best(decade, names):
             f"{MARKETS[backtest.BENCHMARK]}: {became(backtest.BENCHMARK)}. {MARKETS['QQQ']}: {became('QQQ')}{near}.")
 
 
+def script():
+    """The Strategies page of the finished site as one tool, visitor_tools/strategies.js. What is drawn in Python stays on the Streamlit site."""
+    return (TOOLS / "strategies.js").read_text().replace('"/* strategies.css */"', json.dumps((TOOLS / "strategies.css").read_text()))
+
+
+def _company(ticker):
+    stocks = _companies()
+    return option_tool.plain(portfolio_health.short_name(stocks["company"][ticker])) if ticker in stocks.index else ticker
+
+
+def figures(record):
+    """Every figure of the finished page that is open to everybody."""
+    about = lambda name: data.words(PRESETS[name]["about"]) if name in PRESETS else ABOUT_TESTED[name]
+    return strategy_tool.page_file(record, _markets(), PRESETS, STRATEGY_WORDS, STRATEGY_BUYS, shown_name, about, backtest_view.check_numbers, _trades, _company, BLENDS, NAMED, live_test.load())
+
+
+def _table_of_all(record, metrics, markets):
+    rows = "".join(_row(one, record, markets, STRATEGY_WORDS[one], "pick", f'<td class="bk-wide c-last" data-of="Checks Passed">{_dots(_passed(metrics.loc[one]))}{_passed(metrics.loc[one])} of {len(ASKED)}</td>') for one in metrics.index)
+    return _table("Strategy", SORTS, "Checks Passed", rows, markets)
+
+
+def draw_finished(record):
+    """The finished page: what starts the tool, and the returns in one table for search engines, browsers without scripts and the day the tool doesn't load."""
+    metrics, markets, live = record["metrics"].loc[list(PRESETS)].sort_values(f"last{YEARS[-1]}", ascending=False), _markets(), live_test.has_page()
+    one = metrics[f"last{YEARS[-1]}"].idxmax()  # Compare opens with the one that earned most and the one that fell least
+    other = metrics["lastDrawdown"].abs().drop(one).idxmin()
+    place = lambda address: PLACE(f"/{address}")
+    _part(key="strategies", data={
+        "next": NEXT(), "file": SAVE(figures(record)), "locked": members.has_outsiders(), "pictures": {name: PICTURES[name] for name in PRESETS}, "trades": [[f"{trade.picked:%Y-%m-%d}", f"{trade.day:%Y-%m-%d}"] for trade in _trade_days()],
+        "pages": {name: place(f"strategies?pick={quote(name)}") for name in PRESETS}, "live": {name: place(live_test_view.address(name)) for name in PRESETS} if live else {},
+        "compare": place(pair_address(one, other)), "themes": place(f"strategies?{LIST}={THEMES_LIST}"), "professionals": PLACE("/backtest") + "#professionals", "starts": f"{live_test.STARTS:%Y-%m-%d}", "ends": f"{live_test.ENDS:%Y-%m-%d}"})
+    st.html("<style>@media (scripting: enabled) {.block-container:not(.older) .st-key-screener:has([data-part=offherd_strategies]) > :not(:has([data-part=offherd_strategies]), [data-part=offherd_strategies]) {visibility: hidden;}}</style>")
+    members.only("lists", lambda: st.html(f'<div hidden data-strategy-lists="{write(json.dumps(strategy_tool.lists(record, PRESETS, _company)))}"></div>'))
+    text, luck = finding(metrics, markets)
+    best, beside = _best(record["decade"], metrics.index)
+    with blocks.block("intro"):
+        st.html('<h1 class="page-title">Strategies</h1>')
+        backtest_view.draw_tabs("Overview")
+        st.html(f'<div class="sg-said"><p class="sg-answer">{write(best)}</p><p class="sg-quiet">{write(beside)} Past prices, not real trades or advice. <b>{write(luck)}</b></p></div>')
+    with blocks.block("baskets", "Return a Year, Trades and Checks", write(text)):
+        st.html(_table_of_all(record, metrics, markets) + f'<p class="bk-note small">Through {_until()}, with dividends and trading costs, before taxes.</p>')
+        blocks.words([(f"Check {number}", words) for number, words in enumerate(ASKED.values(), 1)], f"What the {len(ASKED)} Checks Ask")
+
+
 def draw_all(record):
     """All of them with their returns, the highest over the longest time first."""
+    if SAVE:
+        return draw_finished(record)
     metrics, markets = record["metrics"].loc[list(PRESETS)].sort_values(f"last{YEARS[-1]}", ascending=False), _markets()
     text, luck = finding(metrics, markets)
     every = sum(_passed(metrics.loc[one]) == len(ASKED) for one in metrics.index)
@@ -730,9 +782,8 @@ def draw_all(record):
     live_test_view.draw_all(live, shown_name)
     note = f"{write(text.removeprefix('In our tests, ').capitalize().replace('s&p', 'S&P'))} {every or 'None'} passed all {len(ASKED)} checks."
     with blocks.block("baskets"):
-        rows = "".join(_row(one, record, markets, STRATEGY_WORDS[one], "pick", f'<td class="bk-wide c-last" data-of="Checks Passed">{_dots(_passed(metrics.loc[one]))}{_passed(metrics.loc[one])} of {len(ASKED)}</td>') for one in metrics.index)
         st.html(
-            f'<div>{_fold("Return a Year, Trades and Checks", opened=False)}<p class="block-note">{note}</p>' + _table("Strategy", SORTS, "Checks Passed", rows, markets) +
+            f'<div>{_fold("Return a Year, Trades and Checks", opened=False)}<p class="block-note">{note}</p>' + _table_of_all(record, metrics, markets) +
             f'<p class="bk-note small"><span class="sg-short">Press a line for more. </span>Through {_until()}, with dividends and trading costs, before taxes.</p></div>')
         blocks.words([(f"Check {number}", words) for number, words in enumerate(ASKED.values(), 1)], f"What the {len(ASKED)} Checks Ask")
         visitor_tools.draw_baskets_script()
