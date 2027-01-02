@@ -58,7 +58,7 @@ async function ownsOf(env, fund, who, more) {
     for (const at of [...(own.new ?? []), ...(own.gone ?? [])]) names[at] = head.companies[at];
     const about = (it, one) => it && { name: rowOf(one, more)[1], ticker: rowOf(one, more)[2], held: it.held, sectors: it.sectors, count: it.count };
     const { near: graded, nearAll, ...rest } = own, near = (more && nearAll) || graded;
-    return { fund: { ...rest, name: rowOf(who, more)[1] }, market: about(theirs, market), rival: about(other, rival), names, near: near.filter(([one]) => rowOf(one, more)).map(([one, share]) => { const it = rowOf(one, more); return { who: one, name: it[1], ticker: it[2], fee: feeOf(it), gap: it[7], ten: it[9], share, size: head.sizes?.[one] ?? null }; }) };
+    return { fund: { ...rest, name: rowOf(who, more)[1] }, market: about(theirs, market), rival: about(other, rival), names, near: await Promise.all(near.filter(([one]) => rowOf(one, more)).map(async ([one, share]) => { const it = rowOf(one, more), to = it[9] === null ? null : (await partOf(grades, one)).years.at(-1)?.[0] ?? null; return { who: one, name: it[1], ticker: it[2], fee: feeOf(it), gap: it[7], ten: it[9], share, size: head.sizes?.[one] ?? null, to }; })) };
 }
 
 export const fundReportPage = () => PAGE;
