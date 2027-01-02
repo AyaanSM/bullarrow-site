@@ -200,6 +200,13 @@ const CHECKS = {
         await its.locator(".sc tbody tr", { hasText: "Tariffs" }).first().click();
         await its.locator(".mid h2", { hasText: "Tariffs" }).waitFor();
         for (const [part, sign] of [["gone", ".nm tr"], ["years", ".five .own"], ["new", ".nm tr"]]) { await its.locator(`.mid [data-part="${part}"]`).click(); await its.locator(sign).first().waitFor({ state: "attached" }); }
+        await its.locator('.fil [data-set="sort"]').selectOption("points");
+        await its.locator(".sc th", { hasText: "Points" }).waitFor();
+        await its.locator('.mid [data-part="years"]').click();
+        await its.locator('[data-pill="heat"][data-value="new"]').click();
+        await its.locator('.hm [data-heat="tariffs"]').first().click(); // from a number to its companies
+        await its.locator(".only .cnt", { hasText: "shown" }).waitFor();
+        await its.locator('.only [data-set="sector"]').selectOption("");
         await its.locator(".nm tr").nth(2).click();
         await its.locator(".nm tr.me").waitFor();
         await page.goBack(); // one step back, not out of the page
@@ -225,7 +232,9 @@ const CHECKS = {
         await its.locator('[data-add="AAPL"]').click();
         await its.locator(".narrow tr, .al", { hasText: "Apple" }).first().waitFor();
         await tab("scares");
-        await its.locator(".crowd .ink").waitFor({ state: "attached" });
+        await its.locator(".crowd .half").waitFor({ state: "attached" });
+        await its.locator('[data-toggle="each"]').click();
+        await its.locator(".crowd .g").first().waitFor({ state: "attached" });
         await its.locator('[data-set="year"]').selectOption("2008");
         await its.locator(".sc tbody tr").first().click();
         await its.locator(".mid .six tbody tr").first().waitFor();
