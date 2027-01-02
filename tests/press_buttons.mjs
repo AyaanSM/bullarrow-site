@@ -73,6 +73,7 @@ const ownList = async (page, views, names) => { // what changed at the companies
 };
 const story = async (page) => { // the chart that tells the story: figures and another line are drawn on it, and no other screen opens
     const rows = page.locator(".sty-rows"), told = page.locator(".sty-drawn"), here = page.url();
+    await page.locator(".sty-tools summary").first().click({ timeout: 2000 }).catch(() => {}); // folded on Markets
     for (const [name, words] of [["200-Day Average", /its average of the last 200 days/], [/^(P\/E|P\/E of the Index)$/, /P\/E/]]) {
         await rows.getByRole("button", { name, exact: true }).first().click();
         await told.filter({ hasText: words }).waitFor();
@@ -142,7 +143,10 @@ const stories = async (page) => { // tabs, topics and earlier days answer at onc
 const CHECKS = {
     "/markets": async (page) => {
         await story(page);
+        await page.locator(".rs-sectors tbody label").nth(1).click();
+        if (await page.locator(".rs-panel").filter({ visible: true }).count() !== 1) throw new Error("A sector doesn't show its companies");
         await changes(page, page.locator(".st-key-view button").nth(1));
+        await changes(page, page.locator('.mb-pick[data-symbol="^IXIC"]'));
     },
     "/screener": async (page) => {
         await changes(page, page.locator('[data-id="choose_fast-growers"]').first());

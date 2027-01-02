@@ -56,6 +56,45 @@
     box.closest('.wm').addEventListener('change', draw);
   };
 
+  // ------------------------------------------------ Check Any Stock: how one company does on each kind of day
+
+  const anyStock = (box) => {
+    const field = box.querySelector('input'), names = box.querySelector('datalist'), out = box.querySelector('.wm-found');
+    const events = JSON.parse(box.dataset.events), days = box.dataset.dates.split(' ');
+    const load = async () => { try { return files[box.dataset.src] ??= await (await fetch(box.dataset.src)).json(); } catch { return null; } };
+    const said = ([ticker, [name]]) => `${name} (${ticker.replace(/\.(NS|BO)$/, '')})`;
+    field.addEventListener('input', async () => {
+      const asked = field.value.trim().toLowerCase(), every = await load();
+      if (!every || field.value.trim().toLowerCase() !== asked) return;
+      if (!asked) { names.replaceChildren(); out.replaceChildren(); return; }
+      const rank = ([ticker, [name]]) => (ticker.toLowerCase().replace(/\.(ns|bo)$/, '') === asked || said([ticker, [name]]).toLowerCase() === asked ? 0 : name.toLowerCase().startsWith(asked) ? 1 : ticker.toLowerCase().startsWith(asked) ? 2 : ` ${name.toLowerCase()}`.includes(` ${asked}`) ? 3 : 9);
+      const found = Object.entries(every).map((one) => [rank(one), one]).filter(([place]) => place < 9).sort(([a], [b]) => a - b).slice(0, 8);
+      names.replaceChildren(...found.map(([, one]) => make('option', { value: said(one) })));
+      if (!found.length) { out.replaceChildren(make('p', { textContent: 'No large company with that name has enough such days.' })); return; }
+      const [ticker, [name, values]] = found[0][1], body = make('tbody');
+      values.map((value, at) => [value, at]).filter(([value]) => value).sort(([a], [b]) => Math.abs(b[0]) - Math.abs(a[0])).slice(0, 8).forEach(([[average, share, last], at]) => {
+        const bar = make('i', { className: 'wm-bar' });
+        bar.style.setProperty('--w', share);
+        body.append(make('tr', {}, make('th', { scope: 'row', textContent: events[at][0], title: events[at][1] }), make('td', { textContent: percent(average) }), make('td', {}, bar, `${Math.round(share * 100)}%`),
+          make('td', {}, `${percent(last)} `, make('small', { textContent: new Date(`${days[at]}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }))));
+      });
+      if (!body.children.length) { out.replaceChildren(make('p', { textContent: `${name} has too few such days.` })); return; }
+      out.replaceChildren(make('p', {}, link(ticker, name), '. The days on which it usually moves the most come first.'), make('table', {}, make('thead', {}, make('tr', {}, ...['When', 'Average Lead', 'Beat Market', 'Last Time'].map((text) => make('th', { scope: 'col', textContent: text })))), body));
+    });
+  };
+
+  // An address can open one of the choices, such as #event=oil_up here or #new=Warnings on Movers
+  const pick = () => {
+    for (const group of ['event', 'new']) {
+      const asked = new URLSearchParams(location.hash.slice(1)).get(group), button = asked && all(`[name="rs-${group}"]`).find((one) => one.value === asked);
+      if (!button || window.offherdPick === location.href) continue;
+      window.offherdPick = location.href;
+      button.checked = true;
+      button.dispatchEvent(new Event('change', { bubbles: true }));
+      if (group === 'new') button.closest('section, .ov')?.scrollIntoView({ block: 'start' });
+    }
+  };
+
   // ------------------------------------------------ Company Results
 
   const reports = (box) => {
@@ -93,7 +132,8 @@
   let waiting = false;
   const settle = () => {
     waiting = false;
-    for (const [find, start] of [['.wm-own', show], ['.rw-own', reports], ['.rw-mine', news]]) for (const box of all(find)) if (!box.shown) { box.shown = true; start(box); }
+    for (const [find, start] of [['.wm-own', show], ['.wm-any', anyStock], ['.rw-own', reports], ['.rw-mine', news]]) for (const box of all(find)) if (!box.shown) { box.shown = true; start(box); }
+    pick();
   };
   window.offherdMoves?.stop();
   const watch = new MutationObserver(() => { if (!waiting) { waiting = true; requestAnimationFrame(settle); } });

@@ -144,7 +144,7 @@ def draw_page():
     today_view.draw_market_strip(colors)
 
 
-@pytest.mark.parametrize("view", ["Research", "Overview", "Big Movers", "News"])
+@pytest.mark.parametrize("view", ["Overview", "Prices", "Movers", "News", "Calendar"])
 @pytest.mark.parametrize("state", ["none", "bare", "falling"])
 def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state, view):
     if state == "falling":  # nothing rose, and no sector answered
@@ -152,29 +152,29 @@ def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state, view):
     monkeypatch.setattr(feed, "read_remote", lambda *_: None if state == "none" else snapshot)
     monkeypatch.setattr(feed, "read_local", lambda *_: None)
     page = AppTest.from_function(draw_page, default_timeout=30)
-    page.session_state["view"] = "Big Movers" if view == "News" else view
+    page.session_state["view"] = "Movers" if view == "News" else view
     if view == "News":
         page.session_state["part"] = view
     page.run()
     assert not page.exception
-    if view == "Research":  # it stands on the saved closes, and only its last card needs today's prices
-        assert any("rs-surface" in part.proto.body for part in page.get("html"))
-        return
-    if view == "Overview":
-        assert any("ov-row" in part.proto.body for part in page.get("html")) and any("ov-returns" in part.proto.body for part in page.get("html"))
-        assert page.segmented_control(key="part").options[0] == "All Markets"  # the tab above it is already called Overview
-        return
-    assert ("hasn't been collected" in page.info[0].value) if state == "none" else len(page.metric) == 1  # the strip
+    drawn = [part.proto.body for part in page.get("html")]
+    assert all(body.strip() for body in drawn)
+    if view == "Overview":  # its signals stand on the saved closes, and only the top needs today's prices
+        assert any("ov-row" in body for body in drawn) and any("rs-sectors" in body for body in drawn) and any("ov-rose" in body for body in drawn)
+    elif view == "Prices":
+        assert page.segmented_control(key="part").options[0] == "Main Ones" and any("pr-two" in body for body in drawn)
+    elif view in ("Movers", "News") and state == "none":
+        assert "hasn't been collected" in page.info[0].value
 
 
 @pytest.mark.parametrize("address, view", [
-    ({"view": "Today"}, ("Overview", None)), ({"view": "Dashboard"}, ("Overview", None)), ({"view": "Other Markets"}, ("Overview", None)),
-    ({"movers": "Losers"}, ("Big Movers", None)),
-    ({"view": "US stocks", "part": "Market health"}, ("Overview", None)), ({"view": "News and dates"}, ("Big Movers", "News")),  # with fewer capitals, until December 2026
-    ({"view": "World", "part": "Economies"}, ("Overview", "World")), ({"view": "Rates and Bonds", "part": "Rate Gaps"}, ("Overview", "Rates and Bonds")),  # from when each had a tab of its own
-    ({"view": "US Stocks", "part": "Past Returns"}, ("Overview", "US Stocks")), ({"view": "Calendar", "part": "Results Week"}, ("Calendar", "Company Results")), ({"view": "Prices", "part": "All Markets"}, ("Overview", None)),
-    ({"view": "Prices", "part": "US Stocks"}, ("Overview", "US Stocks")), ({"view": "Prices", "part": "Whole Market"}, ("Overview", None)), ({"view": "Prices", "part": "Market Health"}, ("Overview", None)),  # the Overview's name until December 2026
-    ({"view": "Prices", "part": "Currencies and Commodities"}, ("Overview", "Currencies, Gold and Oil")),
+    ({"view": "Today"}, ("Overview", None)), ({"view": "Dashboard"}, ("Overview", None)), ({"view": "Research"}, ("Overview", None)), ({"view": "Other Markets"}, ("Prices", None)),
+    ({"movers": "Losers"}, ("Movers", None)), ({"view": "Big Movers", "movers": "Losers"}, ("Movers", None)),
+    ({"view": "US stocks", "part": "Market health"}, ("Prices", None)), ({"view": "News and dates"}, ("Movers", "News")),  # with fewer capitals, until December 2026
+    ({"view": "World", "part": "Economies"}, ("Prices", "Economies")), ({"view": "Rates and Bonds", "part": "Rate Gaps"}, ("Prices", "Rates and Bonds")),  # from when each had a tab of its own
+    ({"view": "US Stocks", "part": "Past Returns"}, ("Prices", "US Stocks")), ({"view": "Calendar", "part": "Results Week"}, ("Calendar", "Company Results")), ({"part": "All Markets"}, ("Prices", None)),
+    ({"part": "US Stocks"}, ("Prices", "US Stocks")), ({"part": "Whole Market"}, ("Overview", None)), ({"part": "World"}, ("Prices", "World")),  # parts of the Overview until January 2027
+    ({"part": "Currencies, Gold and Oil"}, ("Prices", "Currencies")), ({"view": "Market Pulse", "pulse": "insiders"}, ("Movers", "Market Pulse")),
 ])
 def test_old_links_open_the_right_view(monkeypatch, address, view):
     monkeypatch.setattr(feed, "read_remote", lambda *_: None)

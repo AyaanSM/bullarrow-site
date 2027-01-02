@@ -52,6 +52,38 @@ def load():
 
 # ---------------------------------------------------------------- words
 
+def big_today(snapshot):
+    """{the key of an event of this page: Moving}, for what made a big move in the newest session."""
+    found = load()
+    if not snapshot or not found or not (market.is_open(snapshot, today.now()) or snapshot["state"] != "REGULAR"):
+        return {}
+    since = pd.Timestamp(market.session_date(snapshot)).tz_localize(country_choice.current().zone).timestamp()
+    return {one.key: one for one in what_moves.moving(snapshot.get("board") or {}, place().events, since) if one.part >= 1 and one.key in found["events"] and one.name not in ("S&P 500", "Nifty 50")}
+
+
+def told_by(ticker, change, big):
+    """(the event, its move, how often the stock did on such days what it did now) for a stock that usually goes this way when something else makes a big move, or None."""
+    found = load()
+    for key, one in big.items():
+        number = list(found["events"]).index(key)
+        for way, sign in (("up", 1), ("down", -1)):
+            listed = found["events"][key]["lists"].get(way, {}).get("tickers", [])
+            values = (found["stocks"].get(ticker) or [None] * (number + 1))[number]
+            if ticker in listed and values and change * sign > 0:
+                return place().events[key], one, values[1] if sign > 0 else 1 - values[1]
+    return None
+
+
+def again_text(found, key):
+    """How many of the listed stocks did again what they usually do, of the last such day, or ""."""
+    about, number = found["events"][key], list(found["events"]).index(key)
+    for way, sign, did in (("up", 1, "beat"), ("down", -1, "trailed")):
+        lasts = [values[2] for ticker in about["lists"].get(way, {}).get("tickers", []) if (values := (found["stocks"].get(ticker) or [None] * (number + 1))[number])][:SHOWN]
+        if lasts:
+            return f"{sum((last - about["market"]) * sign > 0 for last in lasts)} of the {len(lasts)} stocks that usually {did if did == 'beat' else 'trail'} the {place().index} on such days did so again."
+    return ""
+
+
 def move_text(event, move):
     return f"{abs(move):.2f} Points" if event and event.points else f"{abs(move):.1%}"
 
@@ -96,11 +128,16 @@ def story(event, about, rows, names):
 
 # ---------------------------------------------------------------- pieces
 
-def cells(average, share, last, way):
-    """The numbers of one stock. share is how often it did what its list says."""
+FEW_LATER = 15  # big moves in the past year, under which the page says that they are few
+
+
+def cells(average, share, last, way, market):
+    """The numbers of one stock. share is how often it did what its list says, and market what the index did on the last such day."""
+    again = (last - market) * way > 0
+    did = f'<i class="wm-did wm-{"yes" if again else "no"}" role="img" aria-label="{"As usual" if again else "Not this time"}">{"✓" if again else "✕"}</i>'
     side = "" if abs(last) < .0005 else " wm-up" if last > 0 else " wm-dn"
     return (f'<td>{research.percent(average, 1)}</td><td><i class="wm-bar{"" if way > 0 else " wm-red"}" style="--w: {share:.2f}"></i>{share:.0%}</td>'
-            f'<td><b class="wm-pill{side}">{research.percent(last, 1)}</b></td>')
+            f'<td><b class="wm-pill{side}">{research.percent(last, 1)}</b>{did}</td>')
 
 
 def head(way, last):
@@ -112,8 +149,8 @@ def list_html(rows, way, about, last, names):
     title = "Usually Beat the Market" if way > 0 else "Usually Trail the Market"
     if not rows:
         return f'<section class="wm-card wm-none"><h2>{title}</h2><p>No list to show. The stocks that did so before were right only {held or 0:.0%} of the time in the past year.</p></section>'
-    body = "".join(f'<tr><th scope="row">{research.link(row["ticker"], names(row["ticker"], False))}</th>{cells(row["average"], row["share"] if way > 0 else 1 - row["share"], row["last"], way)}</tr>' for row in rows)
-    return f'<section class="wm-card"><h2>{title}</h2><p>This list was right {held:.0%} of the time in the past year.</p><table>{head(way, last)}<tbody>{body}</tbody></table></section>'
+    body = "".join(f'<tr><th scope="row">{research.link(row["ticker"], names(row["ticker"], False))}</th>{cells(row["average"], row["share"] if way > 0 else 1 - row["share"], row["last"], way, about["market"])}</tr>' for row in rows)
+    return f'<section class="wm-card"><h2>{title}</h2><p>This list was right {held:.0%} of the time in the past year{f", <b>but on only {about['later']} days</b>" if about["later"] < FEW_LATER else f", on {about['later']} days"}.</p><table>{head(way, last)}<tbody>{body}</tbody></table></section>'
 
 
 def limit_text(event):
@@ -139,8 +176,11 @@ def today_html(moving, events, is_open, day, at=""):
         f'<li><span>{html.escape(one.name)}</span><b class="{"" if one.points or one.name == "Fear Gauge" or abs(one.move) < .0005 else "wm-u" if one.move > 0 else "wm-d"}">{f"{one.move:+.2f} pts".replace("-", "−") if one.points else research.percent(one.move, 1)}</b>'
         f'<i style="--w: {min(one.part, 1):.2f}"></i></li>' for one in moving)
     return (
-        f'<section class="wm-now"><small>{at}</small><h1>{html.escape(title)}</h1><ul style="--n: {min(len(moving), 5)}">{items}</ul><p>{note} A full line is a big move, one that the stocks below usually react to.'
+        f'<section class="wm-now"><small>{at}</small><h1>{html.escape(title)}</h1><ul style="--n: {min(len(moving), 5)}">{items}</ul><p>{note} A full line is a big move, one that the stocks above usually react to.'
         f'{" Oil, gold and copper go by their futures here, so the count at the close can differ." if any(one.name == "Oil" for one in moving) else ""}</p></section>')
+
+
+FOLLOWED = {"USO": "oil", "GLD": "gold", "GOLDBEES.NS": "gold", "CPER": "copper", "UUP": "the dollar", "BITO": "bitcoin"}
 
 
 def event_html(number, key, about, stocks, table):
@@ -161,10 +201,13 @@ def event_html(number, key, about, stocks, table):
     shared = research.share("move", f"{event.label}, {last:%B} {last.day}", title, {
         "type": "bars", "rows": [(research.short_name(names(row["ticker"], False)), research.percent(row["last"], 1), round(row["last"], 4)) for row in first[:5]],
     }, f"What the stocks that usually {'beat' if up else 'trail'} the market on such days did this time.", view=VIEW)
+    proof = f'of the time the list was right in the past year, on {about["later"]} such days' if about["later"] >= FEW_LATER else f'of the time the list was right in the past year. <b>That is only {about["later"]} days, so weak proof</b>'
+    near = "which closes at the same time as stocks" if country_choice.current() is countries.US or event.symbol.endswith(".NS") else "on the night before in New York"
+    fund = f' Measured with a fund that follows {FOLLOWED[event.symbol]}, {near}. The price itself can move more or less.' if event.symbol in FOLLOWED else ""
     return (
-        f'<div class="wm-event wm-event-{number}"><section class="wm-hero">{shared}<p>{"The Last Big Move" if not number else "The Last Time"}, {last:%b} {last.day}</p><h2>{title}</h2><p>{detail}</p>'
+        f'<div class="wm-event wm-event-{number}"><section class="wm-hero">{shared}<p>{"The Last Big Move" if not number else "The Last Time"}, {last:%b} {last.day}</p><h2>{title}</h2><p>{detail}{fund}</p>'
         f'<dl><div><dt>{about["days"]}</dt><dd>days in five years on which {event.what}</dd></div><div><dt>{research.percent(average, 1)}</dt><dd>against the {place().index} on such days, average of these {len(first)}</dd></div>'
-        f'<div><dt>{held:.0%}</dt><dd>of the time the list was right in the past year, on {about["later"]} such days</dd></div></dl></section>'
+        f'<div><dt>{held:.0%}</dt><dd>{proof}</dd></div></dl></section>'
         f'<div class="wm-two">{list_html(up, 1, about, last, names)}{list_html(down, -1, about, last, names)}</div></div>'
     )
 
@@ -197,6 +240,17 @@ def own_html(found, table):
     )
 
 
+def any_html(found, table):
+    """A field for one company, which visitor_tools/moves.js fills in. Without the file of all stocks there is none."""
+    if SOURCE is None:
+        return ""
+    dates = " ".join(about["last"] for about in found["events"].values())
+    words = html.escape(json.dumps([[place().events[key].label, place().events[key].what] for key in found["events"]], separators=(",", ":")), quote=True)
+    return (
+        f'<section class="wm-card wm-any" data-dates="{dates}" data-src="{SOURCE}" data-events="{words}"><h2>Check Any Stock</h2><p>How it usually does against the {place().index} when something big moves.</p>'
+        f'<div class="wm-find"><input type="text" placeholder="Company or Ticker" aria-label="Company or Ticker" autocomplete="off" spellcheck="false" list="wm-names"><datalist id="wm-names"></datalist></div><div class="wm-found" aria-live="polite"></div></section>')
+
+
 # ---------------------------------------------------------------- the page
 
 def draw_styles(c):
@@ -222,11 +276,15 @@ def draw_styles(c):
     .wm .wm-hero h2, .wm-now h1 {{font-size: var(--page-title); font-weight: 700; line-height: 1.15; letter-spacing: -.025em; color: {c['hero_text']}; margin: .3rem 0 .5rem !important; max-width: 26em; text-wrap: balance;}}
     .wm-hero .share-it {{position: absolute; top: 1rem; right: 1.2rem;}}
     .wm-hero dl {{display: grid; grid-template-columns: repeat(3, minmax(0, 15rem)); gap: 1.6rem; margin-top: 1rem !important;}}
+    .wm-hero dd b {{color: {c['hero_text']}; font-weight: 600;}} .wm-card > p b {{color: {c['ink']}; font-weight: 600;}} .wm-did {{display: inline-block; width: 1.1rem; margin-left: .35rem; font-style: normal; font-weight: 700; text-align: center;}} .wm-yes {{color: {c['up']};}} .wm-no {{color: {c['muted']};}}
+    .wm-ask {{grid-column: 1 / -1;}} .wm-ask p {{color: {c['muted']}; font-size: var(--text); margin-top: .2rem !important;}} .wm .wm-now h1 {{font-size: var(--block-title); letter-spacing: -.01em;}}
+    .wm .wm-find input {{position: static; opacity: 1; width: min(22rem, 100%); height: 2.75rem; pointer-events: auto; box-sizing: border-box; font: inherit; color: {c['ink']}; background: {c['surface']}; border: 1px solid {c['edge']}; border-radius: 10px; padding: 0 .9rem;}} .wm-find {{padding: .2rem 1.1rem .9rem;}} .wm-find input:focus-visible {{outline: 2px solid {c['accent']}; outline-offset: 1px;}}
+    .wm-found:not(:empty) {{padding-bottom: .6rem;}} .wm-found > p {{padding: 0 1.1rem .8rem; color: {c['muted']};}} .wm-any tbody th {{width: auto;}}
     .wm-hero dt {{font-size: var(--number); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;}} .wm-hero dd {{font-size: var(--small); color: {c['hero_muted']}; line-height: 1.35;}}
     .wm-two {{display: grid; grid-template-columns: 1fr 1fr; gap: .75rem;}}
     .wm table {{width: 100%; border-collapse: collapse; margin: .4rem 0 0; font-size: var(--table);}} .wm :is(th, td) {{border: 0; text-align: right; padding: .42rem .45rem; white-space: nowrap;}}
     .wm thead th {{font-size: var(--small); font-weight: 400; color: {c['muted']}; white-space: normal; vertical-align: bottom; line-height: 1.2; min-width: 4.8rem;}}
-    .wm tbody :is(th, td) {{border-top: 1px solid {c['line']};}} .wm tbody th {{font-weight: 500; max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis;}}
+    .wm tbody :is(th, td) {{border-top: 1px solid {c['line']};}} .wm tbody th {{font-weight: 500; width: 60%; white-space: normal; line-height: 1.25;}}
     .wm :is(th, td):first-child {{text-align: left; padding-left: 1.1rem;}} .wm :is(th, td):last-child {{padding-right: 1.1rem;}}
     .wm-bar {{display: inline-block; position: relative; width: 3rem; height: .6rem; border-radius: 3px; background: {c['line']}; margin-right: .5rem; overflow: hidden;}}
     .wm-bar::before {{content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--w) * 100%); background: {c['mark']};}} .wm-red::before {{background: {red};}}
@@ -275,9 +333,9 @@ def draw(colors):
     shows = "".join(f'.wm:has([name="rs-event"][value="{key}"]:checked) .wm-event-{number} {{display: grid;}}' for number, key in enumerate(events))
     with st.container(key="what_moves"):
         st.html(
-            f'<style>{shows}</style><div class="wm">{now}<div class="wm-list"><h2>The Last Big Moves</h2><p>The newest big move first, and how often its better list was right in the past year.</p>'
+            f'<style>{shows}</style><div class="wm"><header class="wm-ask"><h1 class="page-title">When Something Big Moves, Which Stocks Move With It?</h1><p>They move on the same day, so this is no tip for tomorrow.</p></header><div class="wm-list"><h2>The Last Big Moves</h2><p>The newest big move first, and how often its better list was right in the past year.</p>'
             f'<div class="wm-picks" role="radiogroup" aria-label="Event">{picks}</div></div><div class="wm-main">'
-            f'{"".join(event_html(number, key, about, found["stocks"], table) for number, (key, about) in enumerate(events.items()))}{own_html(found, table)}</div></div>')
+            f'{"".join(event_html(number, key, about, found["stocks"], table) for number, (key, about) in enumerate(events.items()))}{any_html(found, table)}{own_html(found, table)}</div>{now}</div>')
         with st.expander("How This Page Works"):
             st.markdown((METHOD if country_choice.current() is countries.US else INDIAN_METHOD).format(day=f"{pd.Timestamp(found['through']):%B} {pd.Timestamp(found['through']).day}"))
     visitor_tools.draw_script()

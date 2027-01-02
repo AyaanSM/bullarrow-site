@@ -96,7 +96,7 @@ def test_pages_that_left_the_menu_are_linked_to():
             view = views[item.params.get("view", markets_view.FIRST)]
             assert item.params.get("part", next(iter(view.parts))) in view.parts and item.params.get("movers", "Gainers") in movers_view.LISTS
         elif item.page == "Market":  # a row of Market Pulse
-            assert item.params["view"] == pulse_view.VIEW and item.params[pulse_view.PARAM] in pulse_view.pulse.ROWS
+            assert (item.params["view"], item.params["part"]) == (markets_view.MOVERS, pulse_view.VIEW) and item.params[pulse_view.PARAM] in pulse_view.pulse.ROWS
         elif item.name != "New Listings":  # the Market Dashboard's calendar draws this page itself
             assert re.search(rf'(link_to\(|: \(|page_tabs\(.*)"{item.page}"', code), item.page
     assert "listings_view.draw" in (ROOT / "markets_view.py").read_text()
