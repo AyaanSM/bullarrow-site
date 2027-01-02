@@ -193,6 +193,46 @@ const CHECKS = {
             await page.locator(`.cw-tabs [data-tab="${tab}"][aria-current]`).waitFor();
         }
     },
+    "/company-worries?new=1": async (page) => { // the new page, until it takes the place of the one above
+        if (!(await page.locator('[data-part="offherd_worries"]').count())) return;
+        const its = page.locator(".fears"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
+        await its.locator(".proof .q.t mark").first().waitFor();
+        await its.locator(".sc tbody tr", { hasText: "Tariffs" }).first().click();
+        await its.locator(".mid h2", { hasText: "Tariffs" }).waitFor();
+        for (const [part, sign] of [["gone", ".nm tr"], ["years", ".five .own"], ["new", ".nm tr"]]) { await its.locator(`.mid [data-part="${part}"]`).click(); await its.locator(sign).first().waitFor({ state: "attached" }); }
+        await its.locator(".nm tr").nth(2).click();
+        await its.locator(".nm tr.me").waitFor();
+        await page.goBack(); // one step back, not out of the page
+        await its.locator(".mid h2", { hasText: "Tariffs" }).waitFor();
+        await tab("companies");
+        await its.locator('[data-ask="companies"]').fill("Apple Inc");
+        await its.locator(".sc tbody tr", { hasText: "AAPL" }).click();
+        for (const [part, sign] of [["re", ".proof ins"], ["industry", ".mid .ht"], ["years", ".mid .yb"], ["new", ".mid .w"]]) { await its.locator(`.mid [data-part="${part}"]`).click(); await its.locator(sign).first().waitFor({ state: "attached" }); }
+        await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
+        await its.locator(".mid h2", { hasText: "Apple" }).waitFor();
+        await tab("table");
+        await its.locator('[data-sort="new"]').click();
+        await its.locator(".fullt tbody tr").nth(5).locator("td").nth(3).click();
+        await its.locator(".mid .w").first().waitFor();
+        await tab("news");
+        if (await its.locator(".evt tr[data-news]").first().waitFor({ timeout: 8000 }).then(() => true, () => false)) { await its.locator(".evt tr[data-news]").nth(1).click(); await its.locator(".op .q.t").waitFor(); } // the list comes with the newest private files
+        await tab("compare");
+        await its.locator('[data-ask="compare"]').fill("micros");
+        await its.locator('[data-add="MSFT"]').click();
+        await its.locator(".cmp thead", { hasText: "Microsoft" }).waitFor();
+        await tab("alerts");
+        await its.locator('[data-ask="alerts"]').fill("AAPL");
+        await its.locator('[data-add="AAPL"]').click();
+        await its.locator(".narrow tr, .al", { hasText: "Apple" }).first().waitFor();
+        await tab("scares");
+        await its.locator(".crowd .ink").waitFor({ state: "attached" });
+        await its.locator('[data-set="year"]').selectOption("2008");
+        await its.locator(".sc tbody tr").first().click();
+        await its.locator(".mid .six tbody tr").first().waitFor();
+        await its.locator('[data-value="leaders"]').click();
+        await its.locator(".sc tbody tr").first().click();
+        await its.locator(".mid .six tbody tr").first().waitFor();
+    },
     "/private-loans": async (page) => {
         await page.locator('[data-chart="wave"] svg path').first().waitFor({ state: "attached" });
         const tab = (name) => page.locator(".pl-tabs a", { hasText: name }).click();
