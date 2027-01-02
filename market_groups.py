@@ -207,15 +207,34 @@ INDIAN = {  # the prices of India, which its own job collects. The USA's must no
         Market("INR=X", "US Dollar", "Rupees for one dollar", "currency_exchange", "rate"),
     )),
 }
+_KNOWN = {market.symbol: market for group in [*FOUND.values(), *MORE.values(), *GROUPS.values(), *INDIAN.values()] for market in group.markets}
+_pick = lambda *symbols: tuple(_KNOWN[symbol] for symbol in symbols)
+_america = lambda: (_KNOWN["SPY"]._replace(name="United States", icon="flag:us"),)
+_rate = lambda: (_KNOWN["^TNX"]._replace(name="US 10-Year Rate", about="What the US pays to borrow, changes in points"),)
+MIXED = {  # lists of Prices on the Markets page whose markets are in other lists too
+    "main_us": Group("US Stocks", "", _pick("^GSPC", "^IXIC", "^DJI", "^RUT", "^VIX")),
+    "main_in": Group("Indian Stocks", "", _pick("^NSEI", "^BSESN", "NIFTYMIDCAP150.NS", "^CRSLDX", "^INDIAVIX")),
+    "main_world": Group("Other Countries, Through Funds in Dollars", "", _pick("EWU", "EWG", "EWJ", "MCHI", "INDA")),
+    "main_abroad": Group("Other Countries, Through Funds in Dollars", "", _america() + _pick("EWU", "EWG", "EWJ", "MCHI")),
+    "main_other": Group("Rates, Money and Raw Materials", "", _rate() + _pick("DX-Y.NYB", "EURUSD=X", "GC=F", "CL=F", "BTC-USD")),
+    "main_rupees": Group("Rates, Money and Raw Materials", "", _pick("INR=X", "GOLDBEES.NS") + _rate() + _pick("CL=F", "BTC-USD")),
+    "dollar": Group("The Dollar Against Many", "", _pick("DX-Y.NYB")),
+    "crypto": Group("Crypto", "", FOUND["fx_crypto"].markets),
+}
 MARKETS = {market.symbol: market for group in [*FOUND.values(), *MORE.values(), *GROUPS.values()] for market in group.markets}
 
 
 def _named(group):
-    return GROUPS.get(group) or MORE.get(group) or FOUND.get(group) or INDIAN[group]
+    return GROUPS.get(group) or MORE.get(group) or FOUND.get(group) or MIXED.get(group) or INDIAN[group]
 
 
 def markets(group):
     return _named(group).markets
+
+
+def known(symbol):
+    """The market of this symbol, or None for anything else, such as a stock."""
+    return _KNOWN.get(symbol)
 
 
 def title(group):

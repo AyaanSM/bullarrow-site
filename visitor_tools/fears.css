@@ -438,7 +438,7 @@ circle { fill: var(--c-watch-mark); }
     .ov h2 { font-size: 23px; } .logos { grid-template-columns: repeat(6, 1fr); } .ov svg text { font-size: 13px; } .ov .rise .big { font-size: 17px; }
     .hun { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; } .card .dots { grid-template-columns: repeat(10, 1fr); max-width: 190px; margin-left: auto; width: 100%; gap: 5px; }
     .list .sc .leg { margin: 6px 16px 4px; }
-    .leg .o, .br .o { background: var(--e); } .leg .u, .br .u { background: #e9a23b; } .leg .d, .br .d { background: #7fa6dc; }
+    .list .leg .o, .br .o { background: var(--e); } .list .leg .u, .br .u { background: #e9a23b; } .list .leg .d, .br .d { background: #7fa6dc; }
     .leg i + i, .leg .o ~ i { margin-left: 10px; }
     .fr { display: grid; gap: 8px; width: 100%; padding: 14px 16px; border-bottom: 1px solid var(--l); }
     .ft1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ft1 b { font-size: 17px; letter-spacing: -.01em; }

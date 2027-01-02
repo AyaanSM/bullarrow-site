@@ -1,9 +1,8 @@
-"""The Market Dashboard: its two rows of buttons, and the views of market health, industries and past returns.
+"""The Markets page: its five tabs, the parts of each, and where the addresses of earlier versions lead. Also the view of market health.
 
 VIEWS holds every view and its parts, so a page without one of them only has to leave it out there. India's are in indian_market_view.py.
 """
 
-from functools import partial
 from typing import NamedTuple
 
 import pandas as pd
@@ -11,30 +10,24 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import blocks
+import calendar_all_view
 import calendar_view as calendar
 import chart_tool
-import industry_map_view
 import listings_view
-import macro_view as macro
-import market_look as look
 import market_screen
-import market_today
-import market_sections as sections
 import movers_view
 import payouts_view
+import prices_view
 import price_signals as signals
 import pulse_view as pulse
 import our_record_view
 import reports_view
-import research_view as research
 import results_week_view
 import site_chart
 import tables
-import today_view as today
 import tool_data as data
 import what_moves_view
 import wording
-from dashboard_view import draw_method, draw_top
 
 AVERAGES = {"200-Day Average": "above200", "50-Day Average": "above50", "20-Day Average": "above20"}
 
@@ -166,108 +159,69 @@ def draw_health_view(colors):
 class View(NamedTuple):
     icon: str
     parts: dict  # {name: function that draws it}. A view with one part has no second row of buttons
+    quiet: bool = False  # the other parts are behind links of the first one, and have no row of buttons
 
 
-def _section(key):
-    return partial(sections.draw_section, key)
-
-
-def draw_research(colors):
-    snapshot = today.latest()
-    now = market_today.stock_table(snapshot) if snapshot else None
-    research.draw(colors, now, snapshot)
-    if snapshot:
-        today.watch_for_news(snapshot["taken"])
-
-
-def draw_industries(colors):
-    """The map of all industries, and what else we know about each in a table."""
-    industry_map_view.draw(colors)
-    groups = signals.group_strength(data.core_table(), "industry")
-    if len(groups):
-        with st.expander(f"All {len(groups)} Industries in a Table"):
-            group_table(groups, "Industry")
-
-
-def draw_us_stocks(colors):
-    """What the market did, its indexes and sectors, and every industry: all that is about US prices, in one place."""
-    look.draw_styles(colors)
-    draw_top(colors)
-    sections.draw_section("us", colors)
-    with st.container(key="rw_page"):
-        draw_industries(colors)
-    draw_method()
-
-
-WORLD = {"Stock Markets": _section("world"), "Economies": macro.draw_economies}
-RATES = {
-    "US Rates": macro.draw_curve, "Other Countries": macro.draw_world_rates, "Rate Gaps": macro.draw_gaps,
-    "Bond Returns": _section("bonds"), "What Drives Bonds": sections.draw_drivers,
-}
-
-
-def _one_of(choices, colors):
-    """A part that is about one subject and has a few pictures of it, of which one shows at a time."""
-    wanted = st.session_state.get("show", st.query_params.get("show"))
-    st.session_state["show"] = wanted if wanted in choices else next(iter(choices))  # the last part's choice means nothing here
-    choices[switch("Show", list(choices), "show")](colors)
-
-
-FIRST, CALENDAR = market_screen.VIEW, "Calendar"
-STOCKS = "US Stocks"  # a part of the Overview
+FIRST, PRICES, MOVERS, CALENDAR = market_screen.VIEW, prices_view.VIEW, movers_view.VIEW, "Calendar"
+STOCKS = "US Stocks"  # a part of Prices
 VIEWS = {
-    FIRST: View("sell", {
-        market_screen.VIEW: market_screen.draw_us,
-        STOCKS: draw_us_stocks,
-        "World": lambda colors: _one_of(WORLD, colors),
-        "Rates and Bonds": lambda colors: _one_of(RATES, colors),
-        "Currencies, Gold and Oil": _section("money"),
-    }),
-    research.VIEW: View(research.ICON, {research.VIEW: draw_research}),
+    FIRST: View("public", {market_screen.VIEW: market_screen.draw_us}),
+    PRICES: View(prices_view.ICON, prices_view.parts(STOCKS)),
+    MOVERS: View("swap_vert", {MOVERS: movers_view.draw_movers, movers_view.NEWS: movers_view.draw_news, pulse.VIEW: pulse.draw_pulse}, quiet=True),
     what_moves_view.VIEW: View(what_moves_view.ICON, {what_moves_view.VIEW: what_moves_view.draw}),
     CALENDAR: View("calendar_month", {
+        calendar_all_view.VIEW: calendar_all_view.draw,
         results_week_view.VIEW: calendar.draw_results,
         reports_view.VIEW: reports_view.draw,
-        our_record_view.VIEW: our_record_view.draw,
         payouts_view.VIEW: payouts_view.draw,
         listings_view.VIEW: listings_view.draw,
+        our_record_view.VIEW: our_record_view.draw,
     }),
-    "Big Movers": View("swap_vert", {movers_view.VIEW: movers_view.draw_movers, movers_view.NEWS: movers_view.draw_news}),
-    pulse.VIEW: View(pulse.ICON, {pulse.VIEW: pulse.draw_pulse}),
 }
-OLD_VIEWS = {  # names in addresses from before, and where they are now
-    "Prices": (FIRST, None),
-    "Today": (FIRST, None), "Dashboard": (FIRST, None), "Other Markets": (FIRST, None), "Past Returns": (FIRST, STOCKS), "News": ("Big Movers", "News"), "News and Dates": ("Big Movers", "News"),
-    "Market Health": (FIRST, "Market Health"), "Sectors and Industries": (FIRST, STOCKS), "US Stocks": (FIRST, STOCKS), "World": (FIRST, "World"),
-    "Rates and Bonds": (FIRST, "Rates and Bonds"), "Currencies and Commodities": (FIRST, "Currencies, Gold and Oil"),
+# What addresses from before called a tab, and where it is now. Until January 2027 the page had seven tabs, and the lists of prices were parts of the first one
+OLD_VIEWS = {
+    "Today": (FIRST, None), "Dashboard": (FIRST, None), "Research": (FIRST, None), "Other Markets": (PRICES, None), "Past Returns": (PRICES, STOCKS), "News": (MOVERS, movers_view.NEWS), "News and Dates": (MOVERS, movers_view.NEWS),
+    "Big Movers": (MOVERS, None), pulse.VIEW: (MOVERS, pulse.VIEW), "Market Health": (PRICES, prices_view.HEALTH), "Sectors and Industries": (PRICES, prices_view.INDUSTRIES), "US Stocks": (PRICES, STOCKS), "World": (PRICES, prices_view.WORLD),
+    "Rates and Bonds": (PRICES, prices_view.RATES), "Currencies and Commodities": (PRICES, prices_view.CURRENCIES),
 }
-OLD_PARTS = {  # parts that went elsewhere than the rest of their view. None is for those that went along
-    **{part: (FIRST, part) for part in (STOCKS, "Indian Stocks", "World", "Rates and Bonds", "Currencies, Gold and Oil")}, "Whole Market": (FIRST, None),
-    "Past Returns": (FIRST, STOCKS), "Market Health": (FIRST, "Market Health"), "Economies": (FIRST, "World"), "Bonds": (FIRST, "Rates and Bonds"), "What Drives Bonds": (FIRST, "Rates and Bonds"),
-    "Results Week": (CALENDAR, results_week_view.VIEW),
-    "All Markets": (FIRST, None), "Currencies and Commodities": (FIRST, "Currencies, Gold and Oil"), "Interest Rates": (FIRST, "Rates and Bonds"),
-    **dict.fromkeys(("Sectors", "Industries", "Kinds of Stocks"), (FIRST, STOCKS)),
-    **dict.fromkeys(("World Indexes", "Countries", "Yield Curve", "World Rates", "Rate Gaps", "Currencies", "Commodities")),
+OLD_PARTS = {  # parts that were somewhere else before, or had another name
+    **{part: (PRICES, part) for part in (STOCKS, "Indian Stocks", prices_view.WORLD, prices_view.RATES, prices_view.HEALTH, prices_view.ECONOMIES, prices_view.SECTORS, prices_view.INDUSTRIES, prices_view.CURRENCIES)},
+    "Whole Market": (FIRST, None), "All Markets": (PRICES, None), "Past Returns": (PRICES, STOCKS), "Kinds of Stocks": (PRICES, STOCKS), "Results Week": (CALENDAR, results_week_view.VIEW), movers_view.NEWS: (MOVERS, movers_view.NEWS),
+    "Currencies, Gold and Oil": (PRICES, prices_view.CURRENCIES), "Currencies and Commodities": (PRICES, prices_view.CURRENCIES), "Commodities": (PRICES, prices_view.RAW),
+    **dict.fromkeys(("World Indexes", "Countries"), (PRICES, prices_view.WORLD)),
+    **dict.fromkeys(("Interest Rates", "Bonds", "What Drives Bonds", "Yield Curve", "World Rates", "Rate Gaps"), (PRICES, prices_view.RATES)),
 }
-OLD_SHOWS = {  # old parts that are now one of the pictures of a part
-    "Economies": "Economies", "World Rates": "Other Countries", "Rate Gaps": "Rate Gaps", "Bonds": "Bond Returns", "What Drives Bonds": "What Drives Bonds",
+OLD_SHOWS = {  # {(a part of before, the picture of it that was open): where that is now}. Without a line here a picture is on the part's own page
+    (prices_view.WORLD, "Economies"): (PRICES, prices_view.ECONOMIES),
 }
-MOVED_WITHIN = (CALENDAR,)  # views that kept their name while some of their parts moved
+PICTURES = {prices_view.WORLD: ("Stock Markets", "Economies"), prices_view.RATES: ("US Rates", "Other Countries", "Around the World", "Rate Gaps", "Bond Returns", "What Drives Bonds")}  # all of before
+MOVED_WITHIN = (FIRST, PRICES, CALENDAR)  # tabs that kept their name while some of their parts moved
 
 
-def moved(view, part=""):
-    """(view, part) that an address from before leads to now, or None for one that is still right."""
-    if view in OLD_VIEWS or view in MOVED_WITHIN and part not in VIEWS[view].parts and OLD_PARTS.get(part):
+def moved(view, part="", show=""):
+    """(view, part) that an address from before leads to now, or None for one that is still right. No view stands for the first one."""
+    view = view or FIRST
+    if there := OLD_SHOWS.get((part, show)):
+        return there
+    if view in OLD_VIEWS or view in MOVED_WITHIN and part and part not in VIEWS[view].parts:
         return OLD_PARTS.get(part) or OLD_VIEWS.get(view)
 
 
 def other_addresses(views=VIEWS):
     """[(an old address, the one that it opens)] for the fast site, both as {name: value}, with addresses that name the first view or a view's first part."""
-    asked = lambda view, part=None, show=None: {"view": view} | ({"part": part} if part else {}) | ({"show": show} if show else {})
-    now = lambda view, part, show=None: asked(view, part, show) if part in list(views[view].parts)[1:] else asked(view)
-    old = [(asked(view, part), now(*moved(view, part or ""), OLD_SHOWS.get(part))) for view in (*OLD_VIEWS, *MOVED_WITHIN) for part in (None, *OLD_PARTS) if moved(view, part or "")]
-    rows = [({"view": pulse.VIEW, pulse.PARAM: row}, now(*there)) for row, there in pulse.ELSEWHERE.items()] if views is VIEWS else []  # India's Pulse still has them
-    return old + rows + [(asked(FIRST), asked(FIRST))] + [(asked(name, part), now(name, part)) for name, view in views.items() for part in list(view.parts)[:None if name == FIRST else 1]]
+    asked = lambda view="", part=None, **more: {name: value for name, value in {"view": view, "part": part, **more}.items() if value}
+    now = lambda view, part, **more: asked(view, part if part in list(views[view].parts)[1:] else None, **more)
+    found = []
+    for view in (*OLD_VIEWS, *MOVED_WITHIN, ""):
+        for part in (None, *OLD_PARTS, *PICTURES):
+            for show in (None, *PICTURES.get(part, ())):
+                if there := moved(view, part or "", show or ""):
+                    found.append((asked(view, part, show=show), now(*there)))
+                elif show and (view or FIRST) in views and part in views[view or FIRST].parts:
+                    found.append((asked(view, part, show=show), now(view, part)))
+    rows = [({"view": pulse.VIEW, pulse.PARAM: row}, now(*pulse.ELSEWHERE[row]) if row in pulse.ELSEWHERE and views is VIEWS else pulse.address(row)) for row in pulse.pulse.ROWS]  # India's Pulse still has them all
+    lists = [(asked(view, movers=name), asked(MOVERS, movers=name)) for view in ("", "Big Movers") for name in movers_view.LISTS[1:]] + [(asked(view, movers=movers_view.LISTS[0]), asked(MOVERS)) for view in ("", "Big Movers", MOVERS)]
+    return found + rows + lists + [(asked(FIRST), asked(FIRST))] + [(asked(name, part), now(name, part)) for name, view in views.items() for part in list(view.parts)[:1]]
 
 
 def go_to(view, part=None):
@@ -280,13 +234,11 @@ def go_to(view, part=None):
 def follow_old_link():
     """Addresses from before a view was renamed or moved still open the right one."""
     data.renew_address("view", "part", "movers")
-    asked = wording.title(st.query_params.get("view", ""))
-    if now := moved(asked, part := wording.title(st.query_params.get("part", ""))):
-        go_to(*now)
-        if part in OLD_SHOWS:
-            st.session_state["show"] = OLD_SHOWS[part]
+    asked, part, show = (wording.title(st.query_params.get(name, "")) for name in ("view", "part", "show"))
+    if now := moved(asked, part, show) if asked or part else None:
+        go_to(now[0], now[1] if now[1] in VIEWS[now[0]].parts else None)
     elif not asked and "movers" in st.query_params and "view" not in st.session_state:
-        go_to("Big Movers")
+        go_to(MOVERS)
 
 
 def switch(label, options, key, shown=str):
@@ -329,6 +281,7 @@ def draw_styles(colors):
       .st-key-mk_parts {{margin-right: -.75rem; width: calc(100% + .75rem) !important;}} .st-key-mk_parts [data-testid="stButtonGroup"] > div {{padding-right: 1rem;}} /* up to the edge of the screen, so that a cut-off name shows that there is more */
     }}
     [data-testid="stVerticalBlock"]:has(> div > .st-key-mk_views) {{gap: .75rem;}}
+    .mk-back {{display: inline-block; color: {colors['ink']}; font-size: var(--text); font-weight: 500; text-decoration: none; padding: .3rem 0;}} .mk-back:hover {{text-decoration: underline;}}
     [data-testid="stLayoutWrapper"]:has(> .st-key-mk_open) {{position: absolute;}}
     .ms-head p {{color: {colors['muted']}; font-size: var(--text); line-height: 1.45; margin: 0;}}
     .ms-head .page-title {{font-size: var(--number); margin: 0 0 .15rem; line-height: 1.15;}}
@@ -348,13 +301,17 @@ def draw_markets(colors, views=VIEWS):
     draw_styles(colors)
     view = switch("View", list(views), "view")
     parts = views[view].parts
-    if view != pulse.VIEW:
-        pulse.close()
     part = next(iter(parts))
-    if len(parts) > 1:
-        wanted = st.session_state.get("part", st.query_params.get("part"))
+    wanted = st.session_state.get("part", st.query_params.get("part"))
+    if views[view].quiet:
+        part = wanted if wanted in parts else part
+        if part != view:
+            st.html(f'<a class="mk-back" href="markets?view={view}" target="_self">← Back to {view}</a>')
+    elif len(parts) > 1:
         st.session_state["part"] = wanted if wanted in parts else part  # the last view's part means nothing here
-        part = switch("Part", list(parts), "part", lambda name: "All Markets" if name == view else name)  # not the name of the tab once more
+        part = switch("Part", list(parts), "part")
+    if part != pulse.VIEW:
+        pulse.close()
     with st.container(key="mk_open"):
         blocks.show_open(f"{view}/{part}")
     parts[part](colors)

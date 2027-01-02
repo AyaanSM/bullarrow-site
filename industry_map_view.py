@@ -265,7 +265,7 @@ def draw_styles(c):
     .im label:has(:focus-visible) {{outline: 2px solid {c['accent']}; outline-offset: 2px;}}
     .im-band {{display: flex; gap: 14px; margin-top: .7rem;}} .im-sector {{flex: var(--n) 1 calc((var(--n) - 1) * 3px); min-width: 0;}} .im-sector h3 {{white-space: nowrap; padding-bottom: 4px;}}
     .im-tiles {{display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-auto-rows: minmax(3.9rem, auto); gap: 3px;}}
-    .im-t {{display: flex; flex-direction: column; justify-content: space-between; background: var(--c); border-radius: 6px; padding: .4rem .5rem; font-size: var(--small); line-height: 1.2; min-width: 0; overflow-wrap: anywhere;}}
+    .im-t {{display: flex; flex-direction: column; justify-content: space-between; background: var(--c); border-radius: 6px; padding: .4rem .4rem; font-size: var(--small); letter-spacing: -.01em; line-height: 1.2; min-width: 0; overflow-wrap: anywhere;}}
     .im-t b {{font-size: var(--table); font-weight: 600;}} .im-t .im-none {{font-size: var(--small); font-weight: 500; color: {c['muted']};}} .im-t small {{display: none !important;}}
     .im-t:hover {{box-shadow: inset 0 0 0 1px {c['muted']};}} .im-t:has(:checked) {{box-shadow: inset 0 0 0 2px {c['ink']};}}
     .im-foot {{margin-top: .8rem;}} .im .im-key span {{display: inline-block; margin-right: 1.1rem; font-size: var(--small); color: {c['muted']};}} .im-key i {{display: inline-block; width: .9rem; height: .9rem; border-radius: 4px; margin-right: .35rem; vertical-align: -2px;}}

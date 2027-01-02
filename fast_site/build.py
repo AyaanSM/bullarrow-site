@@ -720,10 +720,15 @@ def save_moves():
 
 
 def save_moved_pages():
-    """The files of the tab that was called Prices until December 2026, which search engines and bookmarks still know. They lead to the same part of the Overview."""
-    for now in ["markets", *(place for place in writing.PLACES.values() if place.startswith("markets/part-"))]:
-        old, to = now.replace("markets", "markets/view-prices", 1), f"{Site.base}/{now}"
-        save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
+    """Small files at the addresses that parts of Markets had before, which search engines and bookmarks still know. They lead to where the part is now."""
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    first = lambda asked: {name: value for name, value in asked.items() if (name, value) != ("view", markets_view.FIRST)}
+    for asked, now in markets_view.other_addresses(views):
+        old, to = writing.place("markets", asked), f"{Site.base}/{writing.place('markets', first(now))}"
+        if Site.country is countries.US and markets_view.market_screen.HEALTH in asked.values():
+            to = f"{Site.base}{markets_view.market_screen.HEALTH_PAGE}"
+        if old != "markets" and not (Site.out / f"{old}.html").exists():
+            save(f"{old}.html", f'<!doctype html><meta charset="utf-8"><title>BullArrow</title><script>location.replace("{to}" + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url={to}"></noscript>')
 
 
 def build_firms(workers):
@@ -758,7 +763,9 @@ def build_pages(workers, search, only, with_firms=True):
     inside = [f"/funds?fund={ticker}" for ticker in tool_data.fund_names()] if "/funds" in first else []  # only the search leads to these
     markets = [f"/market?{market_names.PARAM}={said}" for said in market_names.slugs(Site.country).values()] if "/market" in first else []
     told = stories_view.addresses() if "/stories" in first else []  # its first page leads to the newest ones only
-    made.find([*first, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
+    views = markets_view.VIEWS if Site.country is countries.US else indian_market_view.VIEWS
+    behind = [f"/markets?{urlencode({'view': name, 'part': part})}" for name, view in views.items() if view.quiet for part in list(view.parts)[1:]] if "/markets" in first else []  # these have no button
+    made.find([*first, *behind, *kinds, *investors, *held, *inside, *markets, *told, *(pages.same(f"/charts?symbol={quote(symbol)}") for symbol in sorted(pages.with_chart()) if not only)])
     ASSETS["parts"]["search"] = named_by_content("search.json", page_writer.as_json({**search, "built": sorted(Site.stocks), "markets": market_names.slugs(Site.country), "places": sorted(writing.PLACES.values())}))
     files, charts = browser_python.collect(made.figures)
     folder = f"python/{writing.short_hash(''.join(hashlib.md5(name.encode() + files[name]).hexdigest() for name in sorted(files)))}/"

@@ -38,9 +38,9 @@ from settings import PRESETS, shown_name
 
 NEWS = {"us": 3, "in": 3}  # headlines, last on the page
 REDRAW_EVERY = 30  # seconds
-INDEX_PAGE = {"us": "markets?part=US+Stocks", "in": "markets?part=Indian+Stocks"}  # has the details of each index
+INDEX_PAGE = {"us": "markets?view=Prices", "in": "markets?view=Prices"}  # has the details of each index
 OF_FUTURE = {"ES=F": "^GSPC", "NQ=F": "^NDX", "YM=F": "^DJI"}
-ALL_NEWS = "markets?view=Big+Movers&part=News"
+ALL_NEWS = "markets?view=Movers&part=News"
 escaped = functools.partial(html.escape, quote=True)
 
 
@@ -329,7 +329,7 @@ def draw_starts():
         ("Fast Growers", "screener?scan=fast-growers", growers and f"{growers} stocks with sales and profit up 20% or more"),
         ("Top Investors", "top-investors", people and (f"Buffett and {people - 1} others" if country is countries.US else f"What {people} well-known investors own")),
         ("Dividends", "screener?scan=covered-dividends", payers and f"{payers} stocks that pay over 3% a year"),
-        ("Big Movers", "markets?view=Big+Movers", "The biggest gains and falls of the day"),
+        ("Big Movers", "markets?view=Movers", "The biggest gains and falls of the day"),
     ]
     links = [f'<a href="{link}" target="_self"><b>{name}</b>{text}</a>' for name, link, text in lists if text]
     if country is countries.US:

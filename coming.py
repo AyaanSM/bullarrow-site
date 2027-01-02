@@ -15,7 +15,7 @@ import results_moves
 LARGE = {"us": 50e9, "in": 1e5 * countries.CRORE}  # companies whose results many wait for
 RECORD = "markets?view=Calendar&part=How+Our+Estimates+Did"  # our estimates beside their results
 REPORTS = "markets?view=Calendar&part=Economic+Reports"
-RESULTS = "markets?view=Calendar"
+RESULTS = "markets?view=Calendar&part=Company+Results"
 MOST_OUT = 3
 PROFIT, SALES = "Profit a Share", "Sales"
 NONE = pd.DataFrame()
