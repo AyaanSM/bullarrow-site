@@ -196,7 +196,7 @@ const CHECKS = {
             await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
         }
     },
-    "/takeovers?new=1": async (page) => { // the new page, until it takes the place of the one in takeovers_view.py
+    "/takeovers": async (page) => {
         const part = (find) => page.locator(`.deals ${find}`), said = async (find) => part(find).first().innerText();
         await part(".case h2").waitFor();
         if (await page.locator(".to-main").isVisible()) throw new Error("The older page still shows below the new one");
@@ -218,6 +218,8 @@ const CHECKS = {
         await part('[data-value="failed"]').click();
         await part(".it").nth(1).click();
         await part(".md .tag.fail").waitFor();
+        await page.goto(`${page.url().split("?")[0]}?old=1`, { waitUntil: "load" }); // the page before it
+        await page.locator(".to-main").waitFor();
     },
     "/realistic-growth": async (page) => { // visitor_tools/realistic.js
         const part = (find) => page.locator(`.growtool ${find}`), said = (find) => part(find).first().innerText();

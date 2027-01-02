@@ -60,12 +60,11 @@
     sort(0);
   };
 
-  // The new page, at ?new=1 until it takes the place of this one. This one stays if it can't load
+  // The page itself since January 2, 2027. The one before it, which takeovers_view.py draws, stays at ?old=1 and where the new one can't load
   const start = (place) => {
-    if (!new URLSearchParams(location.search).has('new')) return;
-    const next = (on) => document.documentElement.classList.toggle('to-next', on); // takeovers_view.py hides the older page with it
-    next(true);
-    import(place.dataset.code).then(({ default: run }) => run({ place, mine: mine() })).catch((error) => { console.error(error); next(false); });
+    const older = () => document.documentElement.classList.add('to-older'); // takeovers_view.py hides the older page without it
+    if (new URLSearchParams(location.search).has('old')) { older(); return; }
+    import(place.dataset.code).then(({ default: run }) => run({ place, mine: mine() })).catch((error) => { console.error(error); older(); });
   };
 
   let waiting = false;
