@@ -300,15 +300,20 @@ export function ratings(C, D) {
         const sale = c.sd.find((x) => x[4] && !x[9] && days(x[0], MADE) <= FRESH),
             plan = c.sl.find((x) => x[1][0] !== "8" && x[4] !== 1 && days(x[0], MADE) <= FRESH),
             kind = sale && ({ notes: "notes that can turn into shares", preferred: "preferred stock" }[sale[8]] || "shares"),
+            large = !plan && c.os > 0.5 * c.v && c.pl && days(c.pl, MADE) <= 120 ? c.pl : "",
+            joined = (c.sp || []).find((x) => x[1] < 1 && days(x[0], MADE) <= FRESH),
+            doubt = c.db && !c.old,
             rose = c.pb != null && c.l > LV(c.pb);
-        if (!c.l && !(sale?.[4] > 0.05 * c.v) && !rose) return []; // large companies file such plans as a habit
+        if (!c.l && !(sale?.[4] > 0.05 * c.v) && !rose && !doubt) return []; // large companies file such plans as a habit
         const a = [
             member && sale && `Sold ${kind} for ${usd(sale[4])} on ${when(sale[0])}`,
-            c.m == null || open(c) || (c.pr > 0 && !c.l) ? "" : c.m <= 0 ? "Its cash is estimated depleted" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
+            c.m == null || (c.pr > 0 && !c.l) ? "" : open(c) ? "Its reported cash alone would be gone by now, and what it has left isn't known" : c.m <= 0 ? "Its cash is estimated depleted" : c.m < 6 ? `Cash for ${c.m < 0.95 ? "less than a month" : `about ${mon(c.m)} months`}` : "",
             member && !sale && plan && `Filed on ${when(plan[0])} to sell ${plan[2] ? `up to ${usd(plan[2])}` : "new shares"}`,
+            member && large && `Can sell up to ${usd(c.os)} of new shares, ${sig((c.os / c.v) * 100, 2)}% of its market value`,
+            member && joined && `Merged ${sig(1 / joined[1])} shares into 1 on ${when(joined[0])}`,
             rose && `Risk up from ${LEVELS[LV(c.pb)]} to ${LEVELS[c.l]} in three months`,
         ].filter(Boolean);
-        return a.length && member && c.db && !c.old ? [...a, "Its own report doubts that it can go on"] : a;
+        return [...a, doubt && "Its own report doubts that it can go on", member && c.dl && "It filed a notice about its place on the stock exchange in the last year"].filter(Boolean);
     };
     // what the tool gets of each company once these are worked out, so that it needs none of the rules above
     C.forEach((c) => Object.assign(c, { moved: !!moved(c), stale: stale(c), open: open(c), says: says(c), why: whyd(c), reason: reason(c), filed: filed(c) }));

@@ -55,11 +55,11 @@ export class Lists extends DurableObject {
     }
 
     /** How many more companies this person may open in the tool Share Dilution Risk today, after these. Only their number is kept, not which. Below zero and null as above. */
-    opened(since, day, count, most) {
+    opened(since, day, count, most, what = "ratings") {
         if (this.#isGone(since)) return null;
-        const kept = this.ctx.storage.kv.get("ratings"), had = kept?.day === day ? kept.had : 0;
+        const kept = this.ctx.storage.kv.get(what), had = kept?.day === day ? kept.had : 0;
         if (had + count > most) return -1;
-        this.ctx.storage.kv.put("ratings", { day, had: had + count });
+        this.ctx.storage.kv.put(what, { day, had: had + count });
         return most - had - count;
     }
 

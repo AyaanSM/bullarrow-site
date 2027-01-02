@@ -9,6 +9,7 @@ import streamlit as st
 import account
 import blocks
 import browser_store
+import own_risks_view
 import country_choice
 import tool_data
 from settings import BRAND
@@ -72,6 +73,7 @@ def draw_privacy():
                    "when you sign in there. We never ask for a broker's password or an account number.\n" if browser_store.IN_ACCOUNTS else "")
                 + ("- **Your downloads:** which tables of company figures you downloaded this month, only to count them. We keep this with your lists until your first download in a later month replaces it.\n" if browser_store.IN_ACCOUNTS else "")
                 + ("- **Share Dilution Risk:** how many companies you opened there today, only the number and not which ones, so that nobody copies the whole list. It is replaced on the next day you open one.\n" if browser_store.IN_ACCOUNTS else "")
+                + ("- **Risks on My Stocks:** the page sends us the tickers of your holdings, not how many you own, to get what we know of them. We don't keep the tickers, only how many you asked for today, so that nobody copies the whole list.\n" if own_risks_view.is_on() else "")
                 + "- **Why:** only to know that you have an account, "
                 + ("to show you your own lists on every device, " if browser_store.IN_ACCOUNTS else "") + ("to email you about the stocks on them if you turn that on, " if emails else "") + "and to answer you if you write to us. "
                 + ("We don't use your lists for anything else, except as the next point says, and we don't sell or share them.\n" if browser_store.IN_ACCOUNTS else "\n")

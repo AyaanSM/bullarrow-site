@@ -43,6 +43,7 @@ const [, high] = await ask(someone, { what: "list", g: 3 });
 check(high.total === 2 && high.counts.g.join() === "1,300,0,2" && high.counts.ind[1].Medicines === 2, "counts beside the filters");
 const [, { known: [lent, spent] }] = await ask(someone, { what: "start", names: ["C0", "C1"] });
 check(lent.open === true && !spent.open, "new debt since the report: nobody can say that its cash is gone");
+check(/isn't known/.test(lent.needs[0]) && /depleted/.test(spent.needs[0]), "cash that may be gone calls for attention, known or not");
 const [, both] = await ask(someone, { what: "list", g: "32" });
 check(both.total === 2 && both.counts.g[3] === 2 && both.counts.g[1] === 300, "two levels at once");
 const [status, { companies: [one] }] = await ask(someone, { what: "companies", names: ["AAA", "__proto__", "ZZZ"] });

@@ -13,7 +13,7 @@
     "not_found_handling": "none", // worker.js answers then, as _headers would let browsers keep the answer for a year
     // What live.py draws newer copies of, signing in, and the pages with something for members only. Everything else is free and never reaches the worker
     "run_worker_first": [
-      "/", "/stories", "/stories/*", "/markets", "/markets/*", "/live/*", "/pieces/live-*", "/closes-of", "/prices/*", "/closes/*", "/filed/*", "/tables/*", "/in/tables/*", "/newshares/*",
+      "/", "/stories", "/stories/*", "/markets", "/markets/*", "/live/*", "/pieces/live-*", "/closes-of", "/prices/*", "/closes/*", "/filed/*", "/tables/*", "/in/tables/*", "/newshares/*", "/ownrisks/*",
       "/in", "/in/", "/in/stories", "/in/stories/*", "/in/markets", "/in/markets/*", "/in/live/*", "/in/pieces/live-*", "/in/closes-of", "/in/prices/*", "/in/closes/*",
       "/sign-in/*", "/callback", "/sign-out", "/account/me", "/account/lists", "/account/emails", "/account/password", "/account/downloads", "/account/sign-out-everywhere", "/account/join", "/account/separate", "/account/delete", "/admin", "/admin/*", "/fund-reports", "/fund-reports/*", "/data/*", "/company-watch", "/company-watch/*", "/emails/*", "/go/*", "/visit", "/visitors", "/backup", "/backup/*",
       "/stock/*", "/screener*", "/top-investors*", "/options*", "/strategies*", "/backtest*", "/portfolio*",
