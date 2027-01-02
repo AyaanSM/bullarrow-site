@@ -217,6 +217,8 @@ def _go_to_found(pages):
         st.switch_page(pages["Compare"], query_params={"stocks": name})
     if kind == "tool":
         item = next(item for item in ITEMS if item.name == name)
+        if name == "Market Health" and country_choice.current() is countries.US:  # in India it is a part of Markets
+            st.switch_page(pages["What Happens Next"], query_params={"part": "market"})
         st.switch_page(pages[item.page], query_params=item.params)
 
 

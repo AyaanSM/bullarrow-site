@@ -295,7 +295,7 @@ def risk_html():
     zone = dict(dials.ZONES)
     lights = "".join(f'<li>{view.light(found, key)}<span>{html.escape(view.risk.SIGNS[key].name)}</span>{view.word(found, key)}</li>' for key in view.ordered(found, view.MARKET))
     others = "".join(f'<a href="{view.address(part)}" target="_self"><span>{view.NAMES[part]}</span><b><i class="rd-light rd-{zone[told[part][0]]}" aria-hidden="true"></i>{told[part][0]}</b></a>' for part in (view.ECONOMY, view.COMPANIES))
-    return (f'<section class="risk"><div class="top"><h2>Risk Monitor</h2><a href="{view.PAGE}" target="_self">See All Risks</a></div><div class="card"><a class="main" href="{view.PAGE}" target="_self"><div>{dials.gauge("Market Risk", answer, place)}<span>Market</span><b>{answer}</b></div>'
+    return (f'<section class="risk"><div class="top"><h2>Risk Monitor</h2><a href="{view.PAGE}" target="_self">Open Risk Monitor</a></div><div class="card"><a class="main" href="{view.address(view.MARKET)}" target="_self"><div>{dials.gauge("Market Risk", answer, place)}<span>Market</span><b>{answer}</b></div>'
             f'<ul>{lights}</ul></a><div class="others">{others}</div><p>{why}. Not a forecast.</p></div></section>')
 
 

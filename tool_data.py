@@ -109,6 +109,7 @@ SOURCES = {
     "warnings": DATA_DIR / "warnings.csv",
     "warning_checks": DATA_DIR / "warning_checks.csv",
     "risk_companies": DATA_DIR / "risk_companies.csv",
+    "crash_changes": DATA_DIR / "crash_changes.csv",
     "read_filings": DATA_DIR / "read_filings.csv",
     "big_moves": DATA_DIR / "big_moves.csv",
     "takeovers": DATA_DIR / "takeovers.csv",
