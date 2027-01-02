@@ -5,6 +5,7 @@ The rules are the same text as on Create Your Own, so that either can go on with
 """
 
 import html
+import re
 from urllib.parse import quote
 
 import pandas as pd
@@ -54,12 +55,20 @@ def _style(c):
 .pr-flag {{margin: .4rem 0; font-size: var(--small); line-height: 1.45;}} .pr-flag b {{display: block; font-size: var(--table); font-weight: 600;}} .pr-flag.bad b {{color: {down};}} .pr-flag.minor b {{color: {c["watch"]};}} .pr-flag small {{display: block; color: {c["muted"]}; font-size: var(--small);}} .pr-proof p {{margin: 0; font-size: var(--small); color: {c["muted"]};}}
 .lb-tags {{display: flex; flex-wrap: wrap; gap: .3rem;}} .lb-tags a {{border-radius: 6px; padding: .12rem .5rem; background: {c["tint"]}; color: {c["ink"]}; font-size: var(--small); font-weight: 500; text-decoration: none;}} .lb-tags a.bad {{color: {down}; font-weight: 600;}} .pr-links {{display: flex; gap: .5rem; margin-top: .9rem;}} .pr-links a {{flex: 1; text-align: center; border: 1px solid {c["edge"]}; border-radius: 10px; padding: .5rem .4rem; color: {c["ink"]}; text-decoration: none; font-size: var(--small); font-weight: 600;}} .pr-links a:first-child {{background: {c["accent"]}; border-color: {c["accent"]}; color: {c["on_accent"]};}}
 @media (min-width: 1001px) {{.st-key-pro_desk {{display: grid; grid-template-columns: 18rem minmax(0, 1fr); align-items: start;}} .st-key-pro_desk > * {{width: 100% !important; min-width: 0;}} .st-key-pro_desk > :nth-child(3) {{grid-column: 1 / -1;}} .pr-rest {{display: none;}}}}
+.pr-fold {{display: none;}}
 @media (min-width: 1001px) and (max-width: 1599px) {{.pr-list {{max-height: 42rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.5rem; align-items: start; margin: 0;}}}}
 @media (min-width: 1600px) {{.st-key-pro_desk {{grid-template-columns: 18rem minmax(0, 1fr) 17rem; gap: .8rem;}} .st-key-pro_desk > :nth-child(3) {{grid-column: auto;}}}}
 @media (max-width: 1000px) {{
   .pr-rest summary {{cursor: pointer; list-style: none; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; border: 1px solid {c["edge"]}; border-radius: 10px; box-sizing: border-box;}} .pr-rest summary::-webkit-details-marker {{display: none;}}
   .st-key-pro_rules_body:has(.pr-rest:not([open])) > :is([data-testid="stLayoutWrapper"], [data-testid="stElementContainer"]):not(:has(.pr-rest)), .st-key-pro_rules_body:has(.pr-rest:not([open])) > :is([class*="st-key-"], .stExpander) {{display: none;}}
-  .pr-three {{grid-template-columns: 1fr;}} .pr-list {{max-height: 34rem;}} .pr-list summary {{min-height: 2.75rem;}} [class*="st-key-pro_limits_"] :is(input, button) {{height: 2.75rem; min-height: 2.75rem;}} .pr-near {{padding: .5rem 0;}} .pr-links a {{padding: .75rem .4rem;}} #pro_found .block-title {{font-size: var(--block-title) !important;}} .st-key-block_pro_found .st-key-sc_fit_head {{display: flex;}} .st-key-block_pro_found .st-key-sc_fit_head > :last-child {{position: static !important;}}
+  .pr-three {{grid-template-columns: 1fr;}} .pr-list {{max-height: 37rem;}} .pr-list summary {{min-height: 2.75rem;}} [class*="st-key-pro_limits_"] :is(input, button) {{height: 2.75rem; min-height: 2.75rem;}} .pr-near {{padding: .5rem 0;}} .pr-links a {{padding: .75rem .4rem;}} #pro_found .block-title {{font-size: var(--block-title) !important;}} .st-key-block_pro_found .st-key-sc_fit_head {{display: flex;}} .st-key-block_pro_found .st-key-sc_fit_head > :last-child {{position: static !important;}}
+}}
+@media (max-width: 640px) {{
+  .pr-fold {{display: block;}} section:has(> .pr-fold) > h3, section:has(> .pr-fold:not([open])) > :not(.pr-fold) {{display: none !important;}}
+  .pr-fold summary {{display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 !important; cursor: pointer; list-style: none; font-size: var(--table) !important; font-weight: 600;}} .pr-fold summary::-webkit-details-marker {{display: none;}} .pr-fold summary span {{flex: 1; white-space: nowrap;}} .pr-fold summary b {{font-weight: 600; text-align: right; white-space: nowrap;}} .pr-fold summary > b:not(:has(b)) {{font-variant-numeric: tabular-nums;}}
+  .pr-fold summary::after {{content: ""; flex: none; width: .45rem; height: .45rem; margin: 0 .2rem .2rem; border: solid {c["muted"]}; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);}} .pr-fold[open] summary::after {{transform: rotate(225deg); margin-bottom: -.2rem;}}
+  .pr-three, .st-key-block_pro_found .sc-alike {{gap: 0; padding-top: 0; border-top: 0;}} section:has(> .pr-fold) {{border-top: 1px solid {c["line"]};}} section:has(> .pr-fold[open]) {{padding-bottom: 1rem;}} .st-key-block_pro_found .sc-alike thead th {{padding-top: 0;}}
+  .st-key-block_pro_found [data-testid="stElementContainer"]:has(> * > :is(.pr-three, .lp-day, .sc-alike)) {{margin-bottom: -1rem;}}
 }}
 </style>""")
 
@@ -223,6 +232,15 @@ def _flags_said(found):
     return f"Red flags: {tiles[0][0]} serious, {tiles[1][0]} only minor." if tiles and tiles[0][1].startswith("With a Serious") else ""
 
 
+def _folds(page, beside=None):
+    """Every part of a page file with its title as a line that a phone opens, as all of them open are five screens. beside has what stands at the end of a line, by the start of its title."""
+    def line(found):
+        title, _, count = found[2].partition(": <b>")
+        said = count.removesuffix("</b>") or next((text for start, text in (beside or {}).items() if title.startswith(start)), "")
+        return f'{found[1]}<details class="pr-fold"><summary><span>{title.removesuffix(" on This List")}</span><b>{said}</b></summary></details><h3>{found[2]}</h3>'
+    return re.sub(r"(<section[^>]*>)<h3>(.*?)</h3>", line, page)
+
+
 def _link(table, ticker):
     return f'<a href="stock?stock={quote(ticker)}" target="_self" title="{html.escape(tables.plain_name(table.at[ticker, "company"]), quote=True)}">{html.escape(countries.short(ticker))}</a>'
 
@@ -364,11 +382,15 @@ def _draw_found(table, found, tests, unknown, ratio, key, saved, query):
         values = scans.in_units(kept, sort) if order is None else order.reindex(kept.index)
         kept = kept.assign(_order=values).sort_values(["_order", "marketCap"], ascending=[ascending, False], na_position="last")
     if tests:
-        members.only("near", lambda: st.html(f'<div class="pr-three">{_draw_near(table, tests)}{_change_html(table, found, key)}</div>'))
+        since = _change_html(table, found, key)
+        counts = [int(number.replace(",", "")) for number in re.findall(r"<p>(?:Joined|Left): ([\d,]+)</p>", since)]
+        members.only("near", lambda: st.html(f'<div class="pr-three">{_folds(_draw_near(table, tests) + since, {"Since ": "{:,} In, {:,} Out".format(*counts) if counts else ""})}</div>'))
     with st.container(key="sc_after"):
         if not found.empty:
             _draw_day(table, found)
-            view._draw_alike(table, found)
+            sectors = found["sector"].value_counts()
+            if alike := view.alike_html(table, found):
+                st.html(_folds(alike, {"Sectors": f"{html.escape(sectors.index[0])} {sectors.iloc[0]:,}" if len(sectors) else ""}))
         why_not_view.draw(table, query, view.plain_rule, view._kinds(table))
         if not found.empty:
             view.basket_view.draw_odds()
@@ -378,4 +400,4 @@ def _draw_found(table, found, tests, unknown, ratio, key, saved, query):
 def _draw_day(table, found):
     picture = view.list_picture.day_html(found, table, view._last_day(), look.colors(False))
     if picture:
-        st.html(picture)
+        st.html(_folds(picture, {"How They Did": view.list_picture.mark(view.list_picture.typical(found))}))

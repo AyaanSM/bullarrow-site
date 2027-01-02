@@ -554,7 +554,7 @@ function startCompany() {
             if (list && found?.[ticker]?.includes("co-news")) {
                 const next = document.createElement("template");
                 next.innerHTML = found[ticker];
-                const fresh = $(".co-news", next.content), first = $(".ov-news"); // the first tab has the newest three
+                const fresh = $(".co-news", next.content), first = $("ul.ov-news"); // the newest three on the first tab, whose card has the same class
                 first?.replaceChildren(...[...fresh.children].slice(0, first.children.length).map((line) => line.cloneNode(true)));
                 list.replaceWith(fresh);
             }
