@@ -1,20 +1,21 @@
 // Company Fears as a tool: the list, what is open and its proof side by side, and one below the other on phones. worries.js starts it
 // and hands it what both need to read words. Everything that is typed stays in the browser.
 const STYLES = "/* fears.css */"; // put in by company_worries_view.py
-const TABS = [["fears", "Current Fears"], ["companies", "Companies"], ["table", "Full Table"], ["news", "New Warnings"], ["compare", "Compare"], ["alerts", "Alerts"], ["scares", "Past Scares"]];
-const VIEWS = { companies: "companies", rankings: "table", warnings: "news", compare: "compare", alerts: "alerts", scares: "scares", "ai-news": "scares", leaders: "scares" };
+const TABS = [["overview", "Overview"], ["fears", "Current Fears"], ["companies", "Companies"], ["table", "Full Table"], ["news", "New Warnings"], ["compare", "Compare"], ["alerts", "Alerts"], ["scares", "Past Scares"]];
+const VIEWS = { fears: "fears", topics: "fears", companies: "companies", rankings: "table", warnings: "news", compare: "compare", alerts: "alerts", scares: "scares", "ai-news": "scares", leaders: "scares" };
 const WHY = { "artificial intelligence": "These two words: rivals, mistakes, new laws", "AI infrastructure": "Spending on data centers could slow", "data centers": "Power, costs and demand", cybersecurity: "Stolen data and stopped work", "export controls": "Limits on what may be sold abroad", "rare earths": "Metals that mostly come from China", "critical minerals": "Metals that are hard to replace", "prediction markets": "Bets on events as a new rival", "private credit": "Loans from funds instead of banks", copyright: "Lawsuits over the use of works", recession: "Customers buy less", layoffs: "Lost know-how and unrest among staff", immigration: "Fewer workers and visas", ransomware: "Hackers who lock data and ask for money", "GLP-1": "Weight-loss drugs change what people buy", Taiwan: "Chips come from there, and China claims it", Greenland: "Tension with Europe", "Red Sea": "Attacks on ships", "Supreme Court": "Rulings that change the law", "supply chain disruptions": "Parts come late or not at all", "short sellers": "Investors who bet on a falling share price", inflation: "Higher costs and careful customers", "interest rates": "Dearer loans", "supply chain": "Parts, suppliers and transport", "climate change": "Storms, rules and costs", China: "Rivals, rules and sales there", "Middle East": "War and dear oil", "labor shortages": "Too few workers", "bank failures": "Money that can't be reached", sanctions: "Countries nobody may trade with", "natural disasters": "Storms, fires and earthquakes", "going concern": "Doubt that it can stay in business", delisting: "Its shares could lose their place at the exchange", "material weakness": "Weak checks on its own books", "Silicon Valley Bank": "The bank that failed in March 2023" };
 const SHORT = { "Information Technology": "Tech", "Communication Services": "Media", "Consumer Discretionary": "Shops and Cars", "Consumer Staples": "Food", "Health Care": "Health", Financials: "Finance", "Real Estate": "Property" };
 const grouped = (all, by) => { const found = {}; for (const one of all) (found[by(one)] ??= []).push(one); return found; }; // Object.groupBy, which older phones lack
 const MOST = 100, STEP = 40, NEAR = 5, FEW = 20, EACH = 3; // rows in a download, rows drawn at once, companies side by side, reports for a share that says something, and new warnings of one company before a press shows the rest
 const AFTER = { "2023-03-10": "Silicon Valley Bank", "2026-03-30": "Iran", "2025-04-10": "tariffs", "2025-03-04": "tariffs", "2022-03-04": "Ukraine", "2020-02-25": "COVID-19", "2016-06-27": "Brexit" }; // what companies still name of a scare
+const SIX = 6; // fears that a phone shows first
 const PAIR = ["FCEL", "BE", "PLUG", "FLNC"]; // what Compare opens with, when the visitor hasn't chosen anybody
 
 export default function ({ data, parentElement, tools }) {
     const host = document.createElement("div"), root = host.attachShadow({ mode: "open" });
     host.className = "fears";
     const day = tools.day(data.until).replace(/, \d+$/, "");
-    root.innerHTML = `<style>${STYLES}</style><div id="app"><header class="top"><h1>Company Fears</h1><span class="free">BullArrow Pro · Free for Now</span><nav aria-label="Parts of Company Fears">${TABS.map(([key, name]) => `<button data-tab="${key}">${name}</button>`).join("")}<button class="more" data-more aria-expanded="false">More</button></nav><span class="until">Yearly reports to ${day}</span></header><div class="menu" hidden></div><div class="back" hidden></div><main id="w"><p class="empty">Loading the companies …</p></main></div>`;
+    root.innerHTML = `<style>${STYLES}</style><div id="app"><header class="top"><h1>Company Fears <small></small></h1><span class="free">BullArrow Pro · Free for Now</span><nav aria-label="Parts of Company Fears">${TABS.map(([key, name]) => `<button data-tab="${key}">${name}</button>`).join("")}<button class="more" data-more aria-expanded="false">More</button></nav><span class="until">Yearly reports to ${day}</span></header><div class="menu" hidden></div><div class="back" hidden></div><main id="w"><p class="empty">Loading the companies …</p></main></div>`;
     parentElement.append(host);
     document.head.append(Object.assign(document.createElement("style"), { textContent: `.block-container:has(.fears) {max-width: none; padding: var(--bar-full) 0 0;} .stVerticalBlock:has(> .stElementContainer [data-part="offherd_worries"]), .block-container:has(.fears) .stVerticalBlock {gap: 0 !important;} .block-container:has(.fears) :is(.tl-head, .tool-title) {display: none;} .block-container:has(.fears) .st-key-block_worries_rules {width: auto; margin: 1rem; padding-inline: 1rem;} .block-container:has(.fears) :is(.st-key-worries, .st-key-block_worries) {margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none;} .block-container:has(.fears) .st-key-footer {padding-inline: 1rem; padding-bottom: 2rem;}` }));
     const begin = () => tool(data, host, root, tools).catch((error) => {
@@ -92,10 +93,10 @@ async function tool(data, host, root, tools) {
     function read() {
         const asked = new URLSearchParams(location.search), one = (key, most = 60) => asked.get(key)?.slice(0, most) ?? "", view = one("view");
         const state = { word: one("word"), company: one("company", 12).toUpperCase(), part: one("part"), who: one("who", 12).toUpperCase(), at: one("at"), scare: one("scare", 10), day: one("day", 10), with: one("with", 90), view };
-        return { ...state, tab: state.company ? "companies" : state.word ? "fears" : state.scare || state.day ? "scares" : VIEWS[view] ?? "fears" };
+        return { ...state, tab: state.company ? "companies" : state.word ? "fears" : state.scare || state.day ? "scares" : VIEWS[view] ?? "overview" };
     }
     let S = read(), turn = 0;
-    const F = { fears: { kind: "up", ask: "", sort: "", sector: "", tied: false, heat: "now", shown: phone() ? 12 : 99 }, companies: { ask: "", topic: "", sector: "", age: "", sort: "3", own: false, shown: STEP }, table: { ask: "", topic: "", sector: "", age: "", sort: "3", down: true, own: false, shown: STEP }, news: { ask: "", topic: "", sector: "", month: "", already: false, own: false, shown: 25, open: "", whole: "", proven: false }, scares: { kind: "all", ask: "", market: "", year: "", years: phone() ? 6 : 99, each: false }, compare: { all: false } };
+    const F = { fears: { kind: "up", ask: "", sort: "", sector: "", tied: false, heat: "now", shown: phone() ? SIX : 99 }, companies: { ask: "", topic: "", sector: "", age: "", sort: "3", own: false, shown: STEP }, table: { ask: "", topic: "", sector: "", age: "", sort: "3", down: true, own: false, shown: STEP }, news: { ask: "", topic: "", sector: "", month: "", already: false, own: false, shown: 25, open: "", whole: "", proven: false }, scares: { kind: "all", ask: "", market: "", year: "", years: phone() ? 6 : 99, each: false }, compare: { all: false } };
     let people = { key: "", shown: STEP }; // how many companies of a fear are drawn
     function go(address, stay) {
         if (address !== location.search) {
@@ -140,27 +141,76 @@ async function tool(data, host, root, tools) {
         for (const row of all("[data-row]", box)) row.classList.toggle("me", chosen.has(row.dataset.row));
     }
     const now = { auto: [] }; // what a computer opens by itself
+    let home = ""; // the tab from which a phone came to what is open
     async function draw() {
         const mine = ++turn;
         now.auto = [];
         for (const button of all(".top [data-tab]")) { button.toggleAttribute("aria-current", button.dataset.tab === S.tab); }
         $(".top nav").dataset.tab = S.tab;
-        $(".more").textContent = ["fears", "companies"].includes(S.tab) ? "More" : TABS.find(([key]) => key === S.tab)[1];
-        $(".more").toggleAttribute("aria-current", !["fears", "companies"].includes(S.tab));
+        $(".top h1 small").textContent = ["overview", "fears", "companies"].includes(S.tab) ? "" : TABS.find(([key]) => key === S.tab)[1];
+        $(".more").toggleAttribute("aria-current", !["overview", "fears", "companies"].includes(S.tab));
         const deep = S.company || S.word || S.scare || S.day, up = $(".back");
+        if (!deep) home = S.tab;
         up.hidden = !deep;
         host.classList.toggle("deep", Boolean(deep));
         if (deep) {
             const proof = S.word ? S.who : S.company ? S.at : "";
-            const back = proof ? [S.word ? { word: S.word, part: S.part } : { company: S.company, part: S.part }, S.word ? (byWord.get(S.word.toLowerCase())?.label ?? `“${S.word}”`) : name(S.company)] : S.word ? [{}, "Current Fears"] : S.company ? [{ view: "companies" }, "Companies"] : [{ view: F.scares.kind === "all" ? "scares" : F.scares.kind }, "Past Scares"];
+            const back = proof ? [S.word ? { word: S.word, part: S.part } : { company: S.company, part: S.part }, S.word ? (byWord.get(S.word.toLowerCase())?.label ?? `“${S.word}”`) : name(S.company)] : home === "overview" ? [{}, "Overview"] : S.word ? [{ view: "fears" }, "Current Fears"] : S.company ? [{ view: "companies" }, "Companies"] : [{ view: F.scares.kind === "all" ? "scares" : F.scares.kind }, "Past Scares"];
             put(up, `<button ${go_to(back[0])}>← ${safe(back[1])}</button>`);
         }
-        try { await { fears, companies, table, news, compare, alerts, scares }[S.tab](() => mine === turn); } catch (error) {
+        try { await { overview, fears, companies, table, news, compare, alerts, scares }[S.tab](() => mine === turn); } catch (error) {
             console.error(error);
             if (mine === turn) { box.innerHTML = '<p class="empty">This part didn’t load. Check your connection. <button class="link" data-again>Try Again</button></p>'; }
         }
         if (mine === turn) mark();
     }
+
+    // ---------------------------------------------------------------- Overview
+    const O = { word: data.lead[0][1], after: 5 }, NAMES = { "Artificial Intelligence": "AI", "Social and Green Goals": "ESG Goals", "Government Shutdown": "Shutdown", "Emergency-Law Tariffs": "Emergency Tariffs", "2025 Tax Law": "Tax Law", "Drug Price Limits": "Drug Prices" };
+    const five5 = (one) => years.get(one.word) ?? (one.past && data.reports ? [...one.past, one.old.length, one.now.length].map((many, place) => many / data.reports[place] * 100) : null);
+    // Circles side by side: each new one touches two others and stays as near to the middle as it can
+    function pack(list, flat) {
+        const put = [], gap = 3;
+        for (const one of list) {
+            if (!put.length) { put.push({ ...one, x: 0, y: 0 }); continue; }
+            const spots = [];
+            if (put.length === 1) spots.push([put[0].r + one.r + gap, 0]);
+            for (const a of put) for (const b of put) {
+                if (a === b) continue;
+                const ra = a.r + one.r + gap, rb = b.r + one.r + gap, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+                if (d > ra + rb) continue;
+                const t = (ra * ra - rb * rb + d * d) / (2 * d), up = Math.sqrt(Math.max(0, ra * ra - t * t));
+                spots.push([a.x + (dx * t - dy * up) / d, a.y + (dy * t + dx * up) / d]);
+            }
+            const best = spots.filter(([x, y]) => put.every((its) => Math.hypot(its.x - x, its.y - y) >= its.r + one.r + gap - .01)).sort(([ax, ay], [bx, by]) => ax * ax + ay * ay * flat - bx * bx - by * by * flat)[0];
+            put.push({ ...one, x: best[0], y: best[1] });
+        }
+        return put;
+    }
+    function bubbles() {
+        const net = (one) => one.now.length - one.old.length, its = [...FEARS].filter((one) => Math.abs(net(one)) >= 125).sort((one, other) => Math.abs(net(other)) - Math.abs(net(one))).slice(0, phone() ? 13 : 15);
+        const wide = phone() ? Math.min(innerWidth - 32, 480) : Math.min(640, (Math.min(innerWidth, 1180) - 62) * 1.35 / 2.35), put = pack(its.map((one) => ({ one, net: net(one), r: Math.sqrt(Math.abs(net(one))) * (phone() ? 2.36 : 3.1) })), phone() ? .95 : 2.2);
+        const left = Math.min(...put.map((its) => its.x - its.r)), right = Math.max(...put.map((its) => its.x + its.r)), top = Math.min(...put.map((its) => its.y - its.r)), low = Math.max(...put.map((its) => its.y + its.r)), scale = Math.min(1.15, wide / (right - left));
+        return `<div class="bub" style="height:${Math.ceil((low - top) * scale)}px;--w:${Math.ceil((right - left) * scale)}px">${put.map(({ one, net: many, r, x, y }) => { const label = NAMES[one.label] ?? one.label, longest = Math.max(...label.split(" ").map((word) => word.length)), size = Math.max(10, Math.min(17, r * scale * 1.55 / longest / .58)); return `<button data-bubble="${safe(one.word)}" class="${many > 0 ? "u" : "d"}" aria-pressed="${one.word === O.word}" aria-label="${safe(one.label)}: ${many > 0 ? "+" : "−"}${number(Math.abs(many))} companies" style="left:${((x - r - left) * scale).toFixed(1)}px;top:${((y - r - top) * scale).toFixed(1)}px;width:${(2 * r * scale).toFixed(1)}px;height:${(2 * r * scale).toFixed(1)}px;font-size:${size.toFixed(1)}px"><b>${safe(label)}</b><span>${many > 0 ? "+" : "−"}${number(Math.abs(many))}</span></button>`; }).join("")}</div>`;
+    }
+    function rise(shares) { // the share of companies that name a fear, year by year
+        const wide = phone() ? 326 : 440, high = phone() ? 150 : 170, most = Math.max(...shares), last = Number(data.years[1]), end = shares.length - 1, x = (place) => 18 + place * (wide - 36) / end, y = (share) => high - 24 - share / most * (high - 52), dots = shares.map((share, place) => `${x(place).toFixed(1)},${y(share).toFixed(1)}`).join(" "), up = shares.at(-1) >= shares.at(-2);
+        return `<svg class="rise ${up ? "u" : "d"}" viewBox="0 0 ${wide} ${high}" role="img" aria-label="${shares.map((share, place) => `${Math.round(share)}% in ${last - end + place}`).join(", ")}"><polygon points="${x(0)},${high - 22} ${dots} ${x(end)},${high - 22}"/><polyline points="${dots}"/>${shares.map((share, place) => `<circle cx="${x(place)}" cy="${y(share)}" r="${place === end ? 5 : 3}"/><text class="${place === end ? "big" : ""}" x="${x(place) - (shares[place + 1] > share * 1.6 ? 7 : 0)}" y="${y(share) - 11}" text-anchor="middle">${share && share < 1 ? "<1" : Math.round(share)}%</text><text class="yr" x="${x(place)}" y="${high - 4}" text-anchor="middle">${last - end + place}</text>`).join("")}</svg>`;
+    }
+    async function overview(still) {
+        const [one, past] = await Promise.all([fearOf(O.word), load(`${folder}/past.json`)]);
+        if (!still()) return;
+        const many = one.now.length - one.old.length, up = many > 0, shares = five5(one) ?? [one.old.length, one.now.length].map((many) => many / C.length * 100), group = up ? one.started : one.gone, first = [...group].sort((a, b) => a - b).slice(0, phone() ? 6 : 8);
+        const hero = `<section class="card hero"><div class="hh"><h3>${safe(one.label)}</h3><em class="tg ${up ? "u" : "d"}">${up ? "+" : "−"}${number(Math.abs(many))} in a year</em></div><p class="huge">${number(one.now.length)} <small>companies name it</small></p><p class="nt">${safe(one.why)}</p><h4>Of 100 Companies</h4>${rise(shares)}<h4>${up ? "New to It" : "No Longer Name It"}</h4><div class="logos">${first.map((place) => `<button ${go_to({ word: one.word, part: up ? "new" : "gone", who: C[place][0] })} aria-label="${safe(name(C[place][0]))}">${logo(C[place][0])}<small>${safe(C[place][0])}</small></button>`).join("")}</div><button class="bt last" ${go_to({ word: one.word, part: up ? "new" : "gone" })}>${up ? `See the ${number(group.length)} New, ${number(one.gone.length)} Stopped` : `See the ${number(group.length)} That Stopped, ${number(one.started.length)} New`}</button></section>`;
+        const theirs = [...list()], example = !theirs.length, own = (example ? ["AAPL", "AMZN", "MSFT", "GOOGL", "META"] : theirs).filter((ticker) => at.has(ticker)).map((ticker) => [ticker, FEARS.filter((its) => its.now.includes(at.get(ticker)) && !its.had.has(at.get(ticker)))]).sort(([, a], [, b]) => b.length - a.length);
+        const some = own.filter(([, its]) => its.length), none = own.filter(([, its]) => !its.length);
+        const stocks = `<section class="card"><div class="hh"><h3>New Fears in Your Stocks</h3>${example ? '<em class="tg hp">Example</em>' : ""}</div>${some.slice(0, 5).map(([ticker, its]) => `<div class="ow" ${go_to({ company: ticker })}>${logo(ticker)}<div><b>${safe(name(ticker))}</b><p>${its.slice(0, 3).map((each) => `<em class="tg u">${safe(NAMES[each.label] ?? each.label)}</em>`).join("")}${its.length > 3 ? `<em class="tg hp">+${its.length - 3}</em>` : ""}</p></div><button class="go" aria-label="Open ${safe(name(ticker))}">›</button></div>`).join("")}${none.length ? `<div class="no">${none.map(([ticker]) => logo(ticker)).join("")}<span>None of our ${FEARS.length} fears is new</span></div>` : ""}${example ? `<a class="bt dark" href="${site}/portfolio">Add My Stocks</a>` : ""}</section>`;
+        const every = past.scares, known = every.filter((its) => its.parts[0].now[O.after] !== null), good = known.filter((its) => its.parts[0].now[O.after] >= 0), share = Math.round(good.length / known.length * 100), words = { 1: "3 Months", 3: "5 Months", 5: "1 Year" };
+        const three = Object.keys(SCARE).map((day) => every.find((its) => its.day === day)).filter(Boolean), tiny = (path) => { const its = path.map(([, value]) => value), most = Math.max(...its, 0), least = Math.min(...its), y = (value) => (4 + (most - value) / (most - least) * 34).toFixed(1); return `<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(0)}" y2="${y(0)}"/><polyline class="${its.at(-1) >= 0 ? "g" : "r"}" points="${its.map((value, place) => `${(place / (its.length - 1) * 100).toFixed(1)},${y(value)}`).join(" ")}"/></svg>`; };
+        const scared = `<section class="card"><h3>Did Prices Come Back After a Scare?</h3><p class="nt">${known.length} sharp falls of the market or one industry since ${every.at(-1).day.slice(0, 4)}</p><div class="pl" style="--n:3">${[1, 3, 5].map((key) => `<button data-after="${key}" aria-pressed="${key === O.after}">${words[key]}</button>`).join("")}</div><div class="hun"><p class="huge">${share} <small>of 100 were above the price before the fall</small></p><div class="dots" aria-hidden="true">${Array.from({ length: 100 }, (_, place) => `<i class="${place < share ? "g" : ""}"></i>`).join("")}</div></div><div class="tri">${three.map((its) => `<button ${go_to({ scare: its.day })}><b>${safe(SCARE[its.day])}</b><small>${safe(its.parts[0].name)}, ${its.day.slice(0, 4)}</small>${tiny(its.parts[0].path)}<span>${its.parts[0].back === null ? "Not back yet" : its.parts[0].now[5] < 0 ? "Still lower after 1 year" : `Back after ${after(its.parts[0].back)}`}</span></button>`).join("")}</div><button class="bt last" ${go_to({ view: "scares" })}>See All ${every.length} Scares</button></section>`;
+        wide(`<div class="ov"><section class="map"><h2>Fears Rising and Fading</h2><p class="nt">Dangers US companies name in their yearly reports. Bigger bubble, bigger change in a year. Press one.</p><p class="leg"><i class="u"></i>More name it<i class="d"></i>Fewer name it</p>${bubbles()}</section>${hero}${stocks}${scared}<p class="nt foot">The same ${number(C.length)} companies, this year’s report against last year’s, to ${date(data.until, true)}. Naming a fear doesn’t mean it will happen. Prices to ${date(data.priced, true)}. Not a forecast.</p></div>`);
+    }
+    const SCARE = { "2020-02-25": "COVID-19", "2022-03-04": "Ukraine War", "2025-03-04": "Tariffs" };
 
     // ---------------------------------------------------------------- Current Fears
     const KINDS = [["up", "Growing"], ["down", "Fading"], ["all", "All Fears"], ["own", "★ My List"]];
@@ -176,6 +226,15 @@ async function tool(data, host, root, tools) {
         const row = (one) => [one, one.now.length, one.old.length, by === "net" ? `${net(one) < 0 ? "−" : "+"}${number(Math.abs(net(one)))}` : by === "points" ? points(one) : by === "share" ? `${percent(one.now.length, C.length)}%` : `+${number(one.started.length)}`];
         if (by && by !== "3") return FEARS.filter((one) => kind === "all" || net(one) > 0).sort((one, other) => (by === "share" ? other.now.length - one.now.length : net(other) - net(one))).map(row);
         return kind === "all" ? [...FEARS].sort((one, other) => other.now.length - one.now.length).map(row) : FEARS.filter((one) => one.now.length > one.old.length).sort((one, other) => other.started.length - one.started.length).map(row);
+    }
+    function bars(set) { // on phones: a bar for each fear instead of its numbers, and companies that just named it
+        const net = (one) => one.now.length - one.old.length, own = set.kind === "own" ? new Set([...list()].map((ticker) => at.get(ticker))) : null, inside = (places) => (own ? places.filter((place) => own.has(place)) : places), all = own ? own.size : C.length;
+        const rows = fearRows(set.kind).map(([one]) => one).sort((one, other) => (set.kind === "up" ? net(other) - net(one) : 0)), width = (many) => `${(many / all * 100).toFixed(2)}%`;
+        const signed = (many) => (many ? `${many < 0 ? "−" : "+"}${number(Math.abs(many))}` : "Same");
+        return `<p class="ans">${{ up: "Fears that spread most in a year", down: "Fears that faded most in a year", all: "The most common fears first", own: "What the companies in your list fear" }[set.kind]}</p><p class="leg"><i class="o"></i>${{ up: "Year before", down: "Now" }[set.kind] ?? "Already there"}${set.kind === "down" ? "" : '<i class="u"></i>Added'}${set.kind === "up" ? "" : '<i class="d"></i>Lost'}</p>${rows.slice(0, set.shown).map((one) => {
+            const now = inside(one.now).length, old = inside(one.old).length, many = now - old, which = many < 0 ? "gone" : "new", few = inside(namers(one, which)).slice(0, 3);
+            return `<button class="fr" data-row="w:${safe(one.word.toLowerCase())}" ${go_to({ word: one.word })} aria-label="${safe(one.label)}: ${number(now)} companies name it, ${number(old)} a year before"><span class="ft1"><b>${safe(one.label)}</b><em class="tg ${many < 0 ? "d" : many ? "u" : "hp"}">${signed(many)}</em></span><span class="br"><i class="o" style="width:${width(Math.min(now, old))}"></i>${many ? `<i class="${many < 0 ? "d" : "u"}" style="width:${width(Math.abs(many))}"></i>` : ""}</span><span class="by">${few.map((place) => logo(C[place][0])).join("")}<small>${few.length ? `${many < 0 ? "no longer name it" : "just named it"}` : "None of them is new to it"}</small></span></button>`;
+        }).join("")}${set.shown < rows.length ? `<button class="bt wide" data-every>Show All ${rows.length}</button>` : ""}<details class="ex"><summary>How It Was Counted</summary><p>Once a year, companies must say what could hurt them. A full bar is ${own ? `all ${all} companies in your list` : `all ${number(all)} companies`}. Added: how many more name the fear than a year before. The logos are the largest companies that ${set.kind === "down" ? "no longer name it" : "didn’t name it a year before"}. A mention isn’t always a threat.</p></details>`;
     }
     async function fearOf(word) {
         const known = byWord.get(word.toLowerCase());
@@ -197,11 +256,12 @@ async function tool(data, host, root, tools) {
     }
     async function fears(still) {
         const word = S.word || (phone() ? "" : data.lead[0][1]), set = F.fears, rows = fearRows(set.kind);
-        const top = `${ask("fears", "Any word, such as Iran or tariffs", set.ask)}${pills("fears", KINDS, set.kind)}${["up", "all"].includes(set.kind) ? choice("sort", "Order", [["", set.kind === "all" ? "Most Companies" : "Most Companies New to It"], ["net", "Net Change"], ["points", "Change in Percentage Points"], ["share", "Share of Companies"]], set.sort === "3" ? "" : set.sort) : ""}`;
+        const top = phone() ? `<div class="one">${ask("fears", "Any word", set.ask)}${choice("show", "Show", KINDS, set.kind)}</div>` : `${ask("fears", "Any word, such as Iran or tariffs", set.ask)}${pills("fears", KINDS, set.kind)}${["up", "all"].includes(set.kind) ? choice("sort", "Order", [["", set.kind === "all" ? "Most Companies" : "Most Companies New to It"], ["net", "Net Change"], ["points", "Change in Percentage Points"], ["share", "Share of Companies"]], set.sort === "3" ? "" : set.sort) : ""}`;
         const last4 = { net: "Net", points: "Points", share: "Share" }[set.sort];
         const told = { net: " Net: newly naming it minus no longer naming it.", points: " Points: of 100 companies, how many more name it.", share: " Share: of 100 companies, how many name it." }[set.sort] ?? " New: it didn’t name it a year before.", intro = set.kind === "own" ? "How many companies in your list name it" : `Once a year, companies must say what could hurt them. This counts how many of the same ${number(C.length)} companies name each fear.${set.kind === "down" ? "" : told}`;
         const body = rows.length ? `<p class="cnt">${intro}</p><table><thead><tr><th>Fear</th><th>Now</th><th>Year Before</th><th>${set.kind === "down" ? "Change" : set.kind !== "own" && last4 || "New"}</th></tr></thead><tbody>${rows.slice(0, set.shown).map(([one, many, old, fresh]) => `<tr data-row="w:${safe(one.word.toLowerCase())}" ${go_to({ word: one.word })}><td><button class="tt">${safe(one.label)}</button><small>${safe(one.why)}</small></td><td class="n">${number(many)}</td><td class="mu">${number(old)}</td><td>${fresh}</td></tr>`).join("")}</tbody></table>${more(set.shown, rows.length)}`
             : `<p class="empty">${set.kind === "own" ? `Your list is empty. Open a company and press ☆ My List, or add stocks to <a href="${site}/portfolio">My Stocks</a>.` : "Nothing here."}</p>`;
+        if (!word && rows.length) { work(0, { find: top, list: bars(set), mid: "", proof: "", side: "" }); return; }
         if (!word) { work(0, { find: top, list: `<p class="ans">${set.kind === "up" ? "These fears spread most in the past year" : set.kind === "down" ? "These fears are fading" : set.kind === "own" ? "What the companies in your list fear" : "What companies fear, the most common first"}</p>${body}`, mid: "", proof: "", side: "" }); return; }
         const first = $(".work", box) && $(".fil", box).was;
         if (!first) work(S.who ? 2 : S.word ? 1 : 0, { find: top, list: body, mid: '<p class="empty">Loading …</p>', proof: "", side: "" });
@@ -503,8 +563,11 @@ ${parts([["new", `New ${number(one.started.length)}`], ["still", `Still There ${
         $(".more").setAttribute("aria-expanded", String(!$(".menu").hidden));
         if (!button || button.tagName === "A") return;
         const its = button.dataset, own = button.closest("[data-go]");
-        if (its.tab) { const view = { fears: "", companies: "companies", table: "rankings", news: "warnings", compare: "compare", alerts: "alerts", scares: "scares" }[its.tab]; F.scares.kind = "all"; go(link({ view })); return; }
-        if ("more" in its) { const menu = $(".menu"); menu.innerHTML = TABS.slice(2).map(([key, words]) => `<button data-tab="${key}"${key === S.tab ? " aria-current" : ""}>${words}</button>`).join(""); menu.hidden = !menu.hidden; button.setAttribute("aria-expanded", String(!menu.hidden)); return; }
+        if (its.tab) { const view = { overview: "", fears: "fears", companies: "companies", table: "rankings", news: "warnings", compare: "compare", alerts: "alerts", scares: "scares" }[its.tab]; F.scares.kind = "all"; go(link({ view })); return; }
+        if ("more" in its) { const menu = $(".menu"); menu.innerHTML = TABS.slice(3).map(([key, words]) => `<button data-tab="${key}"${key === S.tab ? " aria-current" : ""}>${words}</button>`).join(""); menu.hidden = !menu.hidden; button.setAttribute("aria-expanded", String(!menu.hidden)); return; }
+        if ("every" in its) { F.fears.shown = 999; draw(); return; }
+        if (its.bubble) { O.word = its.bubble; draw().then(() => { all("[data-bubble]", box).find((one) => one.dataset.bubble === O.word)?.focus({ preventScroll: true }); if (phone()) $(".hero", box).scrollIntoView({ block: "nearest", behavior: "smooth" }); }); return; }
+        if (its.after) { O.after = Number(its.after); draw(); return; }
         if (its.pill) { if (its.pill === "heat") { F.fears.heat = its.value; draw(); } else if (its.pill === "fears") { F.fears.kind = its.value; draw(); } else { F.scares.kind = its.value; F.scares.ask = ""; go(link({ view: its.value === "all" ? "scares" : its.value }), true); } return; }
         if (its.heat) { F.fears.sector = its.sector; $(".mid", box).scrollTop = 0; const one = byWord.get(its.heat.toLowerCase()), inside = (key) => one?.[key].some((place) => C[place][7] === its.sector); go(link({ word: its.heat, part: F.fears.heat !== "now" && inside("started") ? "new" : inside("still") ? "still" : inside("started") ? "new" : "gone" })); return; }
         if (its.part) { const part = its.part; people.re = undefined; go(link(S.tab === "fears" ? { word: S.word || data.lead[0][1], part } : { company: S.company || now.auto.find((one) => one.startsWith("c:")).slice(2), part }), true); return; }
@@ -531,7 +594,7 @@ ${parts([["new", `New ${number(one.started.length)}`], ["still", `Still There ${
         const line = button.closest("[data-news]");
         if (line) { F.news.open = F.news.open === line.dataset.news ? "" : line.dataset.news; draw(); }
     });
-    on(root, "change", ({ target }) => { if (target.dataset.set) { const set = setOf(); set[target.dataset.set] = target.value === "3" ? "3" : target.value; if (target.dataset.set === "sort" && !target.value) set.sort = "3"; set.shown = STEP; set.open = ""; draw(); } });
+    on(root, "change", ({ target }) => { if (target.dataset.set === "show") { Object.assign(F.fears, { kind: target.value, shown: SIX }); draw(); } else if (target.dataset.set) { const set = setOf(); set[target.dataset.set] = target.value === "3" ? "3" : target.value; if (target.dataset.set === "sort" && !target.value) set.sort = "3"; set.shown = STEP; set.open = ""; draw(); } });
     const offers = (field) => { const text = field.value.trim().toLowerCase(), slot = field.nextElementSibling, its = text ? [...C.filter((row) => row[0].toLowerCase() === text), ...C.filter((row) => row[0].toLowerCase() !== text && (row[1].toLowerCase().startsWith(text) || row[0].toLowerCase().startsWith(text))), ...C.filter((row) => !row[1].toLowerCase().startsWith(text) && row[1].toLowerCase().includes(text))].filter((row, place, every) => every.indexOf(row) === place).slice(0, 6) : []; slot.hidden = !text; slot.innerHTML = its.length ? its.map((row) => `<button data-add="${row[0]}">${who(row[0])}</button>`).join("") : "<small>No company with this name.</small>"; };
     let waits = 0;
     on(root, "input", ({ target }) => {
@@ -554,7 +617,7 @@ ${parts([["new", `New ${number(one.started.length)}`], ["still", `Still There ${
         if (event.key === "Escape") { $(".menu").hidden = true; for (const slot of all(".sug")) slot.hidden = true; }
     });
     let narrow = phone();
-    on(window, "resize", () => { if (phone() !== narrow) { narrow = phone(); draw(); } });
+    on(window, "resize", () => { if (phone() !== narrow) { narrow = phone(); F.fears.shown = narrow ? SIX : 99; draw(); } else if (S.tab === "overview" && !phone()) { clearTimeout(waits); waits = setTimeout(draw, 200); } });
     history.replaceState({ ...history.state, worries: true }, "");
     await draw();
 }
