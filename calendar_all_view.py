@@ -41,7 +41,7 @@ def is_main(name, place):
 
 def short(name):
     """A report's name for a narrow box."""
-    return name.split(":")[0].split(" Without ")[0].replace(" (CPI)", "").replace(" (PPI)", "")
+    return name.split(":")[0].split(" Without ")[0].replace(" (CPI)", "").replace(" (PPI)", "").replace("New Unemployment Claims", "Jobless Claims").replace("Consumer Inflation", "Inflation")
 
 
 def is_open_on(day, country):
@@ -186,7 +186,7 @@ def draw_styles(c):
     .ca-phone {{display: none;}} .ca-links {{display: flex; flex-wrap: wrap; gap: .5rem;}} .ca .ca-links a {{font-weight: 500; font-size: var(--text); border: 1px solid {c["edge"]}; border-radius: 99px; padding: .4rem .95rem; text-decoration: none;}} .ca-links a:hover {{background: {c["tint"]};}}
     @media (max-width: 640px) {{
       .ca-wide, .ca-second {{display: none !important;}} .ca-phone {{display: inline;}} .ca-head {{align-items: flex-start;}} .ca-grid {{margin: 0 -.35rem;}} .ca-grid > p {{padding: .35rem .3rem;}} .ca-day, .ca-shut {{padding: .4rem .25rem; min-height: 6.6rem; gap: .2rem;}} .ca-shut {{font-size: var(--small);}}
-      .ca-event {{padding: .12rem .25rem; font-size: var(--small); letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto;}} .ca-rest {{font-size: var(--small);}} .ca-logos {{flex-wrap: wrap; gap: .15rem;}} .ca-logos .logo {{width: 1.35rem; height: 1.35rem;}} .ca-logos b {{font-size: var(--small);}} .ca-card {{padding: 1rem;}} .ca :is(th, td) {{padding-left: .6rem;}}
+      .ca-event {{padding: .12rem .1rem; font-size: var(--small); letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto;}} .ca-rest {{font-size: var(--small);}} .ca-logos {{flex-wrap: wrap; gap: .15rem;}} .ca-logos .logo {{width: 1.35rem; height: 1.35rem;}} .ca-logos b {{font-size: var(--small); letter-spacing: -.045em;}} .ca-card {{padding: 1rem;}} .ca :is(th, td) {{padding-left: .6rem;}}
     }}
     </style>""")
 

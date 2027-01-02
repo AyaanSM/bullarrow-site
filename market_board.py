@@ -110,7 +110,7 @@ def styles(colors):
     .mb-p td {{font-weight: 500;}} .mb-p td.mb-plain {{font-weight: 400;}}
     .mb .mb-group th {{padding: 1.1rem 0 .35rem; font-size: var(--small); font-weight: 600; color: {colors['muted']}; max-width: none; white-space: normal;}} .mb tbody:first-of-type .mb-group th {{padding-top: .3rem;}} .mb-room td {{padding: 0 !important;}}
     .mb-groups td {{padding-left: .8rem;}} .mb-groups thead th {{vertical-align: bottom; padding-left: .8rem;}} .mb-groups .mb-pick {{white-space: normal; line-height: 1.25;}} .mb-groups .mb-name > div {{white-space: normal;}}
-    @container (max-width: 660px) {{.mb-groups small, .mb-groups .mb-wide {{display: none;}}}}
+    @container (max-width: 660px) {{.mb-groups small, .mb-groups .mb-wide {{display: none;}}}} @container (max-width: 580px) {{.mb-groups .mb-extra {{display: none;}}}}
     @media (max-width: 900px) {{
       [data-testid="stHorizontalBlock"]:has(.mb-groups) {{position: relative;}} [data-testid="stColumn"].mb-laid {{position: absolute; left: 0; right: 0; width: 100% !important; visibility: hidden; top: 0; z-index: 3;}} [data-testid="stColumn"].mb-laid.mb-shown {{visibility: visible;}}
       [data-testid="stColumn"]:has(.mb-groups) {{min-height: 30rem;}}

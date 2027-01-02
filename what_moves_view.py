@@ -284,7 +284,7 @@ def draw_styles(c):
     .wm-two {{display: grid; grid-template-columns: 1fr 1fr; gap: .75rem;}}
     .wm table {{width: 100%; border-collapse: collapse; margin: .4rem 0 0; font-size: var(--table);}} .wm :is(th, td) {{border: 0; text-align: right; padding: .42rem .45rem; white-space: nowrap;}}
     .wm thead th {{font-size: var(--small); font-weight: 400; color: {c['muted']}; white-space: normal; vertical-align: bottom; line-height: 1.2; min-width: 4.8rem;}}
-    .wm tbody :is(th, td) {{border-top: 1px solid {c['line']};}} .wm tbody th {{font-weight: 500; max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis;}}
+    .wm tbody :is(th, td) {{border-top: 1px solid {c['line']};}} .wm tbody th {{font-weight: 500; width: 60%; white-space: normal; line-height: 1.25;}}
     .wm :is(th, td):first-child {{text-align: left; padding-left: 1.1rem;}} .wm :is(th, td):last-child {{padding-right: 1.1rem;}}
     .wm-bar {{display: inline-block; position: relative; width: 3rem; height: .6rem; border-radius: 3px; background: {c['line']}; margin-right: .5rem; overflow: hidden;}}
     .wm-bar::before {{content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--w) * 100%); background: {c['mark']};}} .wm-red::before {{background: {red};}}
