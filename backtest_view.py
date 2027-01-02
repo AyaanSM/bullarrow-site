@@ -212,7 +212,7 @@ def draw_tabs(current):
     other = record["lastDrawdown"].abs().drop(one).idxmin()
     compare = ("Strategies", {"pick": one, "with": other})
     if IN_TOOL:
-        st.html("<style>@media (max-width: 640px) {.st-key-page_tabs {justify-content: space-between !important; gap: 0; flex-wrap: nowrap; margin-inline: -12px; width: calc(100% + 24px);} .st-key-page_tabs a {min-height: 44px;} .st-key-page_tabs :is(a, a p) {font-size: clamp(11.5px, 3.25vw, 13.5px) !important; letter-spacing: -.02em;}}</style>")
+        st.html("<style>@media (max-width: 640px) {.st-key-page_tabs {justify-content: space-between !important; gap: 0; flex-wrap: nowrap; margin-inline: -12px; width: calc(100% + 24px); overflow-x: auto; scrollbar-width: none;} .st-key-page_tabs a {min-height: 44px;} .st-key-page_tabs :is(a, a p) {font-size: var(--small) !important; letter-spacing: -.035em;}}</style>")
         return data.page_tabs("Checks" if current == RESULTS_TAB else current, {**{name: ("Strategies", {"tab": tab} if tab else {}) for name, tab in NEW_TABS.items()}, COMPARE_TAB: compare, THEMES_TAB: ("Strategies", {LIST: THEMES_LIST})})
     data.page_tabs(current, {STRATEGIES_TAB: ("Strategies", {}), COMPARE_TAB: compare, THEMES_TAB: ("Strategies", {LIST: THEMES_LIST}), RESULTS_TAB: ("Backtest", {})})
 

@@ -293,6 +293,7 @@ svg text { font: 13px Inter, system-ui, sans-serif; fill: var(--m); }
     .three .bt { margin-top: 4px; }
     .g :is(th, td) { padding: 0 6px; }
     .g thead th { font-size: 12.5px; }
+    .rt :is(th, td):nth-child(6) { display: none; }
     .g th :is(a, button) { gap: 7px; }
 }
 @media (max-width: 800px) {
