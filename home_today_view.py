@@ -91,6 +91,10 @@ def styles(c):
 .next li + li {{border-top: 1px solid {c["line"]};}} .next li a {{display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .05rem 1rem; align-items: baseline; padding: .55rem 0; line-height: 1.35; text-decoration: none;}}
 .next b {{font-weight: 500;}} .next li a:is(:hover, :focus-visible) b {{text-decoration: underline; text-underline-offset: 3px;}} .next :is(li span, small, p) {{color: {c["muted"]}; font-size: var(--small);}} .next li span {{white-space: nowrap;}}
 .next small {{grid-column: 1 / -1;}} .next li small:is(.came *, .ours) {{color: {c["ink"]};}} .came .card > p {{border-top: 1px solid {c["line"]}; padding: .55rem 0; line-height: 1.4;}} .next .yours {{color: {c["accent"]}; font-weight: 600; font-style: normal;}}
+.next .guess {{grid-column: 1 / -1; display: block; margin: .5rem 0 .2rem;}} .next .guess > b {{display: block; width: max-content; max-width: 100%; margin: 0 auto 0 clamp(0px, calc(var(--at) - 5rem), calc(100% - 11rem)); font-size: var(--block-title); font-weight: 700; letter-spacing: -.015em; color: {c["ink"]};}}
+.guess .line {{position: relative; display: block; height: 1.9rem; margin: .15rem 0;}} .guess .line::before {{content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 3px; background: {c["line"]};}} .guess i {{position: absolute; top: 50%; transform: translateY(-50%);}}
+.guess .likely {{height: 1rem; border-radius: 3px; background: {c["edge"]};}} .guess .dot {{width: 1.2rem; height: 1.2rem; margin-left: -.6rem; border-radius: 50%; background: {c["ink"]};}} .guess .last {{width: 3px; height: 1.9rem; background: {c["watch_mark"]};}}
+.next .guess .ends {{display: flex; justify-content: space-between; gap: .2rem 1rem; flex-wrap: wrap; white-space: normal;}} .next .guess .ends span {{color: {c["ink"]};}} .next .guess .before::before {{content: ""; display: inline-block; width: 3px; height: .8rem; margin-right: .4rem; vertical-align: -1px; background: {c["watch_mark"]};}} .next .guess > small {{display: block; margin-top: .2rem;}}
 .latest li p {{color: {c["muted"]}; font-size: var(--small); margin-top: .15rem !important;}}
 .latest li > a {{font-weight: 500; text-decoration: none; text-wrap: pretty;}} .latest li > a:is(:hover, :focus-visible) {{text-decoration: underline; text-underline-offset: 3px;}}
 @media (max-width: 1000px) {{ .mk section > a {{padding: .65rem .9rem .55rem; gap: 0 .8rem;}} .mk .pts {{display: none;}} }}
@@ -196,13 +200,24 @@ def few(items, most):
     return sorted(chosen, key=lambda item: -item["time"])
 
 
+def range_html(found):
+    """Our estimate of a report as a dot on its likely range, with last month's figure as a line."""
+    values = [found[key][0] for key in ("low", "high", "estimate", "last") if key in found]
+    low, high = min(values), max(values)
+    at = lambda key: f"{4 + 92 * (found[key][0] - low) / (high - low or 1):.1f}%"  # noqa: E731
+    last = f'<i class="last" style="left: {at("last")}"></i>' if "last" in found else ""
+    before = f'<span class="before">Last time {escaped(found["last"][1])}</span>' if last else ""
+    return (f'<span class="guess"><b style="--at: {at("estimate")}">We expect {escaped(found["estimate"][1])}</b><span class="line" aria-hidden="true"><i class="likely" style="left: {at("low")}; width: calc({at("high")} - {at("low")})"></i>{last}<i class="dot" style="left: {at("estimate")}"></i></span>'
+            f'<span class="ends">{before}<span>Likely {escaped(found["low"][1])} to {escaped(found["high"][1])}</span></span><small>BullArrow estimate of {found["made"]}, not a promise</small></span>')
+
+
 def _coming_html(line):
     outside = line["link"].startswith("http")
     ticker, logo = (f' data-{name}="{escaped(line["ticker"])}"' if line.get("ticker") else "" for name in ("ticker", "logo"))
     return (
         f'<li{ticker}><a data-plain href="{escaped(line["link"])}" {'target="_blank" rel="noopener noreferrer"' if outside else 'target="_self"'}><b{logo}>{escaped(line["what"])}</b><span>{escaped(line["when"])}</span>'
-        f'{f"<small>{escaped(line['said'])}</small>" if line["said"] else ""}'
-        f'{f'<small class="ours">{escaped(line["ours"])}</small>' if line.get("ours") else ""}</a></li>')
+        f'{f"<small>{escaped(line['said'])}</small>" if line["said"] and not line.get("range") else ""}'
+        f'{range_html(line["range"]) if line.get("range") else f'<small class="ours">{escaped(line["ours"])}</small>' if line.get("ours") else ""}</a></li>')
 
 
 def next_html(snapshot, now):
@@ -267,6 +282,11 @@ STRATEGIES = {  # one of each kind, however it did: strong companies, growing on
     "Fast Growers": "Fastest-growing sales",
     "Deep Value": "Cheapest for their profits",
 }
+
+
+def risk_and_strategies_html():
+    """Both as blocks of their own, for the new Home of the USA."""
+    return risk_html() + strategies_html()
 
 
 def strategies_html(others=""):

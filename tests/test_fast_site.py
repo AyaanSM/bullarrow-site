@@ -264,7 +264,7 @@ assert "Six-Month Risers:" in after.page.html() and "no track record for India" 
 
 def test_home_has_the_search_the_market_and_its_stories(site):
     home = (site / "index.html").read_text(encoding="utf-8")
-    assert "Know What You Own" in home and 'data-id="home_search"' in home and home.count('<article class="story"') == 1 and home.count('<a class="row"') >= 2 and "data-tick=\"^GSPC\"" in home and all(f'st-key-{part}' in home for part in ("home_market", "home_stories", "home_news")) and "Add My Stocks" in home
+    assert "Know What You Own" in home and 'data-id="home_search"' in home and home.count('<article class="story"') == 1 and home.count('<a class="on') == 3 and "data-tick=\"^GSPC\"" in home and all(f'st-key-{part}' in home for part in ("home_market", "home_stories", "home_new")) and "Add My Stocks" in home and "/assets/tools." in home
     changes = json.loads((site / "changes.json").read_text(encoding="utf-8"))
     assert all(day <= "2100" and text for _, rows in changes.values() for day, text in rows)
 

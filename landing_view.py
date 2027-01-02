@@ -22,6 +22,8 @@ import company_page
 import countries
 import country_choice
 import day_stories
+import home_findings
+import home_own_view
 import home_stories
 import home_today
 import home_today_view
@@ -171,6 +173,26 @@ def story_styles():
 {story_sheet.styles()}"""
 
 
+def new_styles(c):
+    """The Home of the USA: our findings across the page, then rows of two blocks that end level. What Streamlit puts around the blocks doesn't count."""
+    return f"""{home_findings.styles(c)}{home_own_view.styles(c)}
+.st-key-home_new {{display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.7rem 1.4rem; align-items: stretch; margin-top: .6rem;}}
+.st-key-home_new div:has(:is(.hb, .mkt, .risk, .go4)), .st-key-home_new :is(.now, .dates):not(section) {{display: contents;}}
+.st-key-home_new :is(.hb, .mkt, .risk, .go4, .next) {{display: flex; flex-direction: column; min-width: 0; margin: 0 !important;}}
+.hb-found {{grid-column: 1 / -1; order: 0;}} .st-key-home_new > :has(> .st-key-block_changes), .st-key-home_new > .st-key-block_changes {{order: 1;}} .hb-story {{order: 2;}} .st-key-home_new .mkt {{order: 3;}} .st-key-home_new .risk {{order: 4;}} .st-key-home_new .go4 {{order: 5;}} .st-key-home_new .next {{order: 7;}} .st-key-home_new .next.came {{order: 6;}}
+.st-key-home_new :is(.mk, .card, .lead, .story) {{flex: 1;}} .st-key-home_new .lead {{display: flex;}} .st-key-home_new .lead .story {{display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; height: auto;}} .st-key-home_new .story .foot {{margin-top: auto; padding-top: 1rem;}}
+.st-key-home_new .next:last-child:nth-child(even) {{grid-column: 1 / -1;}} /* Just Out takes its place beside the strategies */
+.st-key-home_new .mk {{display: flex; flex-direction: column;}} .st-key-home_new .mk section {{flex: 1;}} .st-key-home_new .next ul.card {{display: flex; flex-direction: column;}} .st-key-home_new .next ul.card > li {{flex: 1 1 auto; align-content: center;}}
+/* What changed in the visitor's stocks: its title stands above the card, like all others */
+.st-key-home_new .st-key-block_changes {{display: flex; flex-direction: column; gap: 0; height: 100%; padding: 0; border: 0; background: none;}}
+.st-key-block_changes:has(.own) > :first-child, .st-key-block_changes:has(.own) > :first-child :has(> .own), .st-key-block_changes > :has(> .own) {{display: flex; flex-direction: column; flex: 1;}}
+.st-key-home_new .own {{box-sizing: border-box; padding: 1.1rem 1.1rem 4.6rem; border: 1px solid {c["line"]}; border-radius: 14px; background: {c["surface"]};}} .st-key-home_new .changes {{box-sizing: border-box; flex: 1; padding: 1rem 1.1rem; border: 1px solid {c["line"]}; border-radius: 14px;}}
+.st-key-home_new .st-key-block_changes:has(.own) .st-key-portfolio_open {{top: auto; bottom: 1.1rem; left: 1.1rem; right: 1.1rem; width: auto !important;}} .st-key-home_new .st-key-block_changes:has(.own) .st-key-portfolio_open :is(button, .button) {{width: 100%; min-height: 2.75rem;}} .st-key-home_new .st-key-block_changes:not(:has(.own)) .st-key-portfolio_open {{top: -.5rem; right: 0;}}
+@media (max-width: 820px) {{.st-key-home_new {{grid-template-columns: minmax(0, 1fr); gap: 1.4rem;}} .st-key-home_new > :has(> .st-key-block_changes [data-mine]), .st-key-home_new > .st-key-block_changes:has([data-mine]) {{order: -1;}} .st-key-home_new .next {{grid-column: 1 !important;}}}}
+@media (max-width: 640px) {{.st-key-home_new {{margin-top: .2rem;}} .st-key-home_new .own {{padding: .85rem .85rem 4.4rem;}} .own .tiles[style*="6"], .own .tiles[style*="5"] {{--n: 3 !important;}} .st-key-home_new .st-key-block_changes:has(.own) .st-key-portfolio_open {{top: auto; bottom: .85rem; left: .85rem; right: .85rem;}}}}
+"""
+
+
 def draw_style(c):
     down = market_board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]
     st.html(f"""
@@ -198,7 +220,7 @@ def draw_style(c):
 .st-key-first_look > :nth-child(1) {{text-align: center;}}
 .st-key-first_look > :nth-child(2) {{position: relative; z-index: 1; max-width: 42rem; margin: 1rem 0 0;}}
 .st-key-landing h1 {{font-size: var(--opening); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; color: {c["ink"]}; text-wrap: balance;}}
-.st-key-first_look h1 + p {{margin-top: .35rem; color: {c["muted"]}; text-wrap: balance;}}
+.st-key-first_look h1 + p {{margin-top: .35rem; color: {c["ink"]}; text-wrap: balance;}}
 
 /* The market and the news */
 {home_today_view.styles(c)}
@@ -231,6 +253,7 @@ def draw_style(c):
   .st-key-home_both .go4:not(.ways) .lists > a + a {{border-left: 0; border-top: 1px solid {c["line"]};}}
   .st-key-home_both .go4:not(.ways) .lists > a {{display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;}}
 }}
+{new_styles(c)}
 .st-key-landing .top {{display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .6rem;}}
 .st-key-landing .top h2 {{font-size: var(--block-title); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; color: {c["ink"]};}}
 .st-key-landing .top a {{padding: .7rem 0; margin: -.7rem 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;}}
@@ -597,7 +620,7 @@ def head_of(one, story, title, when):
     return f'{story_sheet.whose(companies, topic) if companies or story.kind != "investor" else f"<p class=topic><span{pictured(story)}>{escaped(topic)}</span></p>"}{title}{story_sheet.written_by(RESEARCH if is_research(one) else "BullArrow", when)}'
 
 
-def card_html(one, when, attributes='class="story"', leads=False):
+def card_html(one, when, attributes='class="story"', leads=False, shared=True):
     """The start of a story with its chart. All of it leads to the story's own page. leads is for the one at the top of a page, which can be shared from there."""
     story, texts, about = _parts(one)
     title = f'<h2><a class="to" href="{escaped(story_record.link_of(one))}" target="_self">{escaped(story.title.removesuffix("."))}</a></h2>'
@@ -611,7 +634,7 @@ def card_html(one, when, attributes='class="story"', leads=False):
         above = f'<small><span{"" if mark else pictured(story)}>{mark}{escaped(name or label)}</span>{when.replace("<time>", f"<time>{escaped(label)}, ", 1) if name else when}</small>{title}'
     text = f'<p>{escaped(first)}{f"<span class=more>{escaped(rest)}</span>" if rest else ""}</p>'
     inside = f"{text}{figure_of(story)}" if story.kind == "investor" or len(texts) > 1 else f"{figure_of(story)}{text}"
-    send = '<button type="button" data-send>Share</button>' if leads else ""
+    send = '<button type="button" data-send>Share</button>' if leads and shared else ""
     return f'<article {attributes} {about}>{above}{inside}<div class="foot"><span class="on">Read the Whole Story</span>{send}</div></article>'
 
 
@@ -941,6 +964,10 @@ def draw_stories():
     news = {one["id"]: behind(one, now) for one in rest} if country is countries.US else {}
     if any(news.values()):  # a move that nobody reported on comes after the others
         rest = sorted(rest, key=lambda one: one["story"]["kind"] == "move" and not news[one["id"]])
+    if country is countries.US:  # the findings of our research stand above, so one story is enough here
+        with st.container(key="home_stories"):
+            st.html(f'<div class="now" data-made="{int(now.timestamp())}"><section class="hb hb-story"><div class="top"><h2>Big Story</h2><a href="stories" target="_self">All Stories</a></div><div class="lead">{card_html(lead, when(lead), leads=True, shared=False)}</div></section>{home_today_view.next_html(snapshot, now)}</div>')
+        return
     rest = rest[:SHOWN_ROWS]
     facts = facts_of([one for one in rest if not news.get(one["id"]) and (one["story"]["kind"] != "move" or not news)])
     heading = "BullArrow Research" if is_research(lead) else "Today’s Stories" if is_today(lead) else "The Latest Stories"
@@ -957,7 +984,7 @@ def draw_stories():
 def draw_search(stocks):
     labels, country = top_bar.shared_options(stocks), country_choice.current()
     with st.container(key="first_look"):
-        st.html(f"<h1>Know What You Own</h1><p>{'See what looks good, what to watch, and what usually happened next. Free.' if country is countries.US else 'See what looks good and what to watch in Indian stocks. Free.'}</p>")
+        st.html(f"<h1>Know What You Own</h1><p>{'We read what companies must report and show what it means. Free.' if country is countries.US else 'See what looks good and what to watch in Indian stocks. Free.'}</p>")
         search_box.draw(labels, on_found=lambda: top_bar.open_found(labels, SEARCH), also=top_bar.other_names(), key=SEARCH, hint="Type a stock or fund" if tool_data.fund_names() else "Type a stock", button="Search",
                         first=top_bar.well_known(labels))
 
@@ -1004,8 +1031,12 @@ def draw_changes(stocks, lots, watched, open_view):
     about = {"rows": changes_of([*(lot["ticker"] for lot in lots or []), *watched]), **(_worth(stocks, lots) if lots else {})} if own else None
     # fast_site/site.js fills in the same list for a visitor with stocks
     inside = f' data-changes="{escaped(json.dumps(about, ensure_ascii=False))}">' if own else '><p class="said"><b>Own any stocks?</b> See new prices, warnings and forecasts<span class="why"> each time you visit</span>.</p>'
+    is_new = country_choice.current() is countries.US
     with st.container(key="block_changes"):
-        st.html(f'<div class="changes"{inside}</div>')
+        if is_new and home_own_view.EXAMPLE and not own:
+            st.html(home_own_view.block_html())
+        else:
+            st.html(f'{f"""<div class="top"><h2>{home_own_view.TITLE}</h2></div>""" if is_new else ""}<div class="changes"{inside}</div>')
         leads = "Watchlist" if not lots and (watched or members.has_outsiders()) else "Portfolio"
         if st.button("My Stocks" if own else "Add My Stocks", type="tertiary" if own else "secondary", key="portfolio_open"):
             if not own and leads == "Portfolio":
@@ -1024,6 +1055,16 @@ def draw_landing(stocks, prices, colors, pages, open_view):
     visitor_tools.draw_style(colors)
     with st.container(key="landing"):
         draw_search(stocks)
+        if country_choice.current() is countries.US:
+            with st.container(key="home_new"):
+                home_findings.draw(pages, countries.local(today_view.now(), countries.US).date())
+                draw_changes(stocks, *own_stocks(stocks), open_view)
+                draw_stories()
+                home_today_view.draw_market(day_line)
+                st.html(home_today_view.risk_and_strategies_html())
+            st.html('<p class="source">Times are in New York. Prices come from Yahoo Finance. What companies report comes from their filings with the SEC.</p>')
+            draw_script()
+            return
         home_today_view.draw_map()
         with st.container(key="home_both"):
             draw_changes(stocks, *own_stocks(stocks), open_view)
@@ -1032,7 +1073,7 @@ def draw_landing(stocks, prices, colors, pages, open_view):
             home_today_view.draw_starts()
             home_today_view.draw_news()
         st.html(
-            f'<p class="source">Times are in {"New York" if country_choice.current() is countries.US else "India"}. Prices come from Yahoo Finance. '
+            f'<p class="source">Times are in India. Prices come from Yahoo Finance. '
             'Headlines are found through the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">GDELT Project</a>. A headline or a fact isn’t always the reason for a move.</p>'
         )
         draw_script()

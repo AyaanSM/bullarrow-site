@@ -55,6 +55,8 @@ import countries  # noqa: E402
 import country_choice  # noqa: E402
 import deals_view  # noqa: E402
 import dilution_view  # noqa: E402
+import home_findings  # noqa: E402
+import home_own_view  # noqa: E402
 import home_stories  # noqa: E402
 import investor_list  # noqa: E402
 import company_page  # noqa: E402
@@ -214,14 +216,18 @@ def save_new_shares():
 dilution_view.SAVE = save_new_shares
 
 
+def free_examples():
+    """The stocks whose changes anyone may see: those of the example portfolio and of the example of an empty Watchlist."""
+    return [*(lot["ticker"] for lot in portfolio_store.example()[0]), *tool_data.scan_table()["marketCap"].nlargest(watchlist_view.QUICK).index]
+
+
 def save_own_changes():
     """What changed at each company, in drawers that only own_changes.js here opens. Without the private file both pages stay as they were."""
     made = json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))
     drawers = {number: {} for number in range(dilution_view.DRAWERS)}
     for ticker, entry in made["stocks"].items():
         drawers[dilution_view.drawer(ticker)][ticker] = entry
-    largest = list(tool_data.scan_table()["marketCap"].nlargest(watchlist_view.QUICK).index)  # the example of an empty Watchlist
-    save("ownchanges/about.json", page_writer.as_json({"made": made["made"], "since": made["since"], "examples": [*(lot["ticker"] for lot in portfolio_store.example()[0]), *largest]}))
+    save("ownchanges/about.json", page_writer.as_json({"made": made["made"], "since": made["since"], "examples": free_examples()}))
     for number, entries in drawers.items():
         save(f"ownchanges/{number}.json", page_writer.as_json(entries))
     print(f"What changed at companies: {len(made['stocks']):,}", flush=True)
@@ -360,7 +366,7 @@ WHO = """<script type="application/ld+json">{{"@context": "https://schema.org", 
 def framed(name, body, styles, title, about, scripts="", listed=True, picture=""):
     """A whole file around what stands on the screen. name is where it is saved, without .html. picture is the address of what chats show beside a link to it, for a page with one of its own."""
     title, about = html.escape(title, quote=True), html.escape(about, quote=True)
-    if "data-send" in body or name == "portfolio":  # which marks what is new, too
+    if "data-send" in body or name in ("index", "portfolio"):  # which mark what is new, too
         scripts = f'<script src="{ASSETS["parts"]["code"]["tools"]}" defer></script>{scripts}'
     if "data-story=" in body:
         scripts += f'<script src="{ASSETS["parts"]["code"]["story"]}" defer></script>'
@@ -475,6 +481,8 @@ def draw(path, params=None, **state):
 
 def build_home():
     """Home itself. What changed is only made once a day, by build_changes."""
+    if my_stocks_view.IS_ON and Site.country is countries.US:
+        home_own_view.EXAMPLE = home_own_view.example_of(json.loads(gzip.decompress(OWN_CHANGES.read_bytes()))["stocks"], free_examples())
     page = draw("")
     scripts = (WHO.format(address=visitor_tools.ADDRESS, icon=ASSETS["icon"]) if Site.country is countries.US and Site.follows else "") + in_country_of_last_pick() + f'<script src="{ASSETS["parts"]["code"]["home"]}" defer></script>'
     save("index.html", whole("index", page, f"BullArrow: know what you own. Free research on {Site.country.people} stocks", f"Type any of {len(tool_data.load('stocks')):,} {Site.country.people} stocks and get the answers that matter, free. And new stories every trading day.", scripts))
@@ -843,6 +851,7 @@ def set_host(host, accounts):
     browser_store.IN_ACCOUNTS = accounts
     own_risks_view.IS_ON = accounts and OWN_RISKS.exists()
     my_stocks_view.IS_ON = accounts and OWN_CHANGES.exists()
+    home_own_view.EXAMPLE = None
     members.IN_FILES = accounts and LOCK_PAGES
     table_files.KEEP = (lambda ticker, files: writing.save(f"tables/{writing.file_name(ticker)}.bin", table_files.pack(files))) if members.IN_FILES else None
     page_writer.st.secrets = {"accounts": {"contact": os.environ.get("CONTACT", "")}}
@@ -987,7 +996,7 @@ def build(asked, started):
     companies = tool_data.scan_table()["company"]
     logos.save_all({ticker: companies[ticker] for ticker in stocks}, lambda name, data: save(name, data, shared=True))
     save("live.json", page_writer.as_json({
-        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "my_stocks": my_stocks_view.IS_ON, "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
+        "built": int(started), "code": made_with(os.environ.get("GITHUB_SHA")), "host": privacy_view.HOST, "accounts": Site.accounts, "own_risks": own_risks_view.IS_ON, "my_stocks": my_stocks_view.IS_ON, **({"home_findings": home_findings.drawn, "home_own": home_own_view.EXAMPLE} if Site.country is countries.US else {}), "country": Site.country.code, "root": Site.root, "countries": Site.countries, "assets": ASSETS, "stocks": stocks, "symbols": sorted(Site.symbols), "pages": sorted(writing.PAGES), "places": writing.PLACES,
     }))
     build_account()
     build_invitations()
