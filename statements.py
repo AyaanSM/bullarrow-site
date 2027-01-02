@@ -209,6 +209,14 @@ def before_changes(facts, year_end, date):
     return known
 
 
+def same_basis(whole, before, whole_changed):
+    """True if only the months before were restated, and a report after that gave the whole again without a change.
+
+    Agilon Health's annual report for 2023 was without the business it had sold, and the nine months followed a year later.
+    """
+    return not whole_changed and whole.filed >= before.filed
+
+
 def first_versions(facts, known, year_end):
     """known with an older year as its own annual report gave it, where only the year or only its first nine months were restated.
 
@@ -245,7 +253,7 @@ def first_versions(facts, known, year_end):
         if filed not in versions:
             versions[filed] = pit.known_on(near, filed + pd.Timedelta(days=1))
         then = parts(versions[filed].get(tag, []))
-        if all(then) and changed(tag, now[0], then[0]) != changed(tag, now[1], then[1]):
+        if all(then) and changed(tag, now[0], then[0]) != changed(tag, now[1], then[1]) and not same_basis(*now, changed(tag, now[0], then[0])):
             out[tag] = of_then(tag, now[0].start, filed)
             mended[tag] = now[0].start, filed
     parts_of_total = [mended[tag] for tag in history.BANK_REVENUE if tag in mended]
@@ -272,6 +280,7 @@ def by_the_years_line(sales, known, ends, years, year_sales):
 
 # A fourth quarter this far from the three before it, as a logarithm, is given up for a figure this many times closer to them.
 ODD_QUARTERS = ((0.45, 2), (0.08, 10))
+MOST_BETWEEN_QUARTERS = 1.5  # times the smallest of the three. Beyond it the business has seasons
 
 
 def fitting(first, latest, beside):
@@ -279,17 +288,28 @@ def fitting(first, latest, beside):
 
     Occidental's report for 2025 left out the chemicals it was selling from the year, but not yet from the nine months before.
     """
-    usual = np.mean([value for value in beside if value > 0] or [np.nan])
+    sold = [value for value in beside if value > 0] or [np.nan]
+    usual, seasonal = np.mean(sold), max(sold) > MOST_BETWEEN_QUARTERS * min(sold)
 
     def off(value):
         return abs(np.log(value / usual)) if value > 0 else np.inf
 
     # Half or double is off in any business. Less is off only if the other figure is much closer: Johnson Controls' year of 2024 was
-    # without the business it had sold, and its nine months were restated later. So were Bank of America's of 2025.
-    wrong = off(first) > np.log(2) or any(off(first) > far and off(latest) < off(first) / closer for far, closer in ODD_QUARTERS)
-    if wrong and off(first) <= np.log(2) and sum(value > 0 for value in beside) < 2:
+    # without the business it had sold, and its nine months were restated later. So were Bank of America's of 2025. Madison Square
+    # Garden's Christmas show is in one quarter only, so there nothing but half or double counts.
+    wrong = off(first) > np.log(2) or not seasonal and any(off(first) > far and off(latest) < off(first) / closer for far, closer in ODD_QUARTERS)
+    if wrong and off(first) <= np.log(2) and len(sold) < 2:
         return np.nan  # one quarter is too little to choose by: Global Net Lease had just bought another company in 2023
+    if np.isnan(first) and off(latest) > ODD_QUARTERS[0][0]:
+        return np.nan  # BrightSpring Health 2023: no first version to compare with, and half of its usual sales
     return latest if off(latest) <= np.log(2) and wrong else first if np.isnan(first) or first >= 0 or first == latest else np.nan
+
+
+def stands_out(value, beside):
+    """True for sales worked out from figures that can't be compared with their first version, and far from three steady quarters before."""
+    sold = [each for each in beside if each > 0]
+    steady = len(sold) == 3 and max(sold) <= MOST_BETWEEN_QUARTERS * min(sold)
+    return steady and not np.exp(-ODD_QUARTERS[0][0]) <= value / np.mean(sold) <= np.exp(ODD_QUARTERS[0][0])
 
 
 def comparable(known, unchanged, year_end):
