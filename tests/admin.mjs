@@ -261,7 +261,7 @@ const cases = {
         page.on("pageerror", (error) => wrong.push(String(error)));
         page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
         await page.goto(`${address}/admin/fund-reports`);
-        await page.locator(".hits li").first().waitFor();
+        await page.locator(".hits .nm").first().waitFor(); // the headings come first
         out.all = await page.locator(".hits .nm").count(); // without the one that not everybody can buy
         await page.getByRole("button", { name: /^All 4$/ }).click();
         out.every = await page.locator(".hits .nm").count();
@@ -287,36 +287,32 @@ const cases = {
         out.young = [await page.locator(".grade").count(), await page.locator(".alert").first().textContent()];
         await page.getByRole("tab", { name: "Holdings" }).click();
         out.young.push(await page.locator("section:visible h2").allTextContents());
-        // What visitors get: the same without the grade, in the words, the code and the figures
+        // What visitors get: another page without the grade, in the words, the code and the figures. An admin gets the same one there
         const visitor = await device(boss), said = [], theirs = visitor.page;
         out.open = [await visitor.status("/fund-reports/of?fund=ZZZZ"), await visitor.status("/fund-reports/other"), await theirs.goto(`${address}/fund-reports`).then((answer) => [answer.status(), answer.headers()["x-robots-tag"] ?? ""])];
         theirs.on("pageerror", (error) => wrong.push(String(error)));
         theirs.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
         theirs.on("response", async (one) => { if (one.url().includes("/fund-reports")) said.push(await one.text().catch(() => "")); });
-        await theirs.reload();
-        await theirs.locator(".hits .nm").first().waitFor();
-        out.open.push(await theirs.title(), await theirs.locator("h1:visible").allTextContents(), await theirs.locator(".free-now").isVisible(), await theirs.getByRole("group", { name: "Grade" }).count());
-        await theirs.locator(".find input").fill("fcntx");
-        await theirs.locator(".hits .nm").first().click();
-        await theirs.locator(".tabs").waitFor();
-        out.open.push(await theirs.locator("h1:visible").allTextContents(), await theirs.locator("#part-Summary .q").allTextContents(), await theirs.getByRole("tab").allTextContents());
-        await theirs.goto(`${address}/fund-reports?compare=FCNTX,VOO`);
-        await theirs.locator("table.side").waitFor();
+        for (const [asked, shown] of [["", ".tl"], ["?tab=funds", ".ls tbody a"], ["?fund=FCNTX", ".ans"], ["?tab=mine", ".say1:visible"], ["?compare=FCNTX,VOO", "table.side"], ["?tab=table", ".hits .nm"]]) { await theirs.goto(`${address}/fund-reports${asked}`); await theirs.locator(shown).first().waitFor(); }
+        out.open.push(await theirs.title(), await theirs.getByRole("group", { name: "Grade" }).count());
         const names = await visitor.json("/fund-reports/names"), one = await visitor.json("/fund-reports/of?fund=FCNTX");
-        out.open.push(said.length > 3, said.flatMap((text) => text.match(/.{0,40}(?:grade|"odds"|"past"|"cuts").{0,20}/gi) ?? []), names.funds.map((fund) => fund[4]), one.fund.signs.map(([place]) => place !== null));
-        await page.goto(`${address}/admin/fund-reports?fund=FCNTX`); // an admin sees the grade at the address for everybody
+        out.open.push(said.length > 9, said.flatMap((text) => text.match(/.{0,40}(?:grade|"odds"|"past"|"cuts").{0,20}/gi) ?? []), names.funds.map((fund) => fund[4]), one.fund.signs.map(([place]) => place !== null));
+        await page.goto(`${address}/fund-reports`);
+        await page.locator(".tl").first().waitFor();
+        out.open.push(/grade/i.test(await page.content()));
+        await page.goto(`${address}/admin/fund-reports?fund=FCNTX`); // the grades have the older page for themselves
         await page.locator(".grade").waitFor();
         out.open.push(new URL(page.url()).pathname + new URL(page.url()).search);
         out.errors = wrong;
         return out;
     },
-    async newFundReports() { // the new page at ?new=1, with the files that the test before this one has put there
+    async newFundReports() { // the page for everybody, with the files that the test before this one has put there
         const visitor = await device(boss), { page } = visitor, wrong = [], out = {}, file = readFileSync(pictures), lists = readFileSync(pictures.replace("grades.bin", "holdings.bin"));
         for (const [name, body] of [["grades", file], ["holdings", lists]]) await fetch(`${address}/backup/records/fund-check/${name}.bin`, { method: "PUT", headers: { authorization: "Bearer copy-key", "x-sha256": createHash("sha256").update(body).digest("hex") }, body });
         page.on("pageerror", (error) => wrong.push(String(error)));
         page.on("console", (one) => { if (/Content Security/.test(one.text())) wrong.push(one.text()); });
-        const answer = await page.goto(`${address}/fund-reports?new=1`);
-        out.opened = [answer.status(), answer.headers()["x-robots-tag"], /grade/i.test((await answer.text()).split("admin-page").slice(1).join())];
+        const answer = await page.goto(`${address}/fund-reports`);
+        out.opened = [answer.status(), answer.headers()["x-robots-tag"] ?? "", /grade/i.test((await answer.text()).split("admin-page").slice(1).join())];
         const title = page.locator(".mn h2"), own = page.locator(".ow"), fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
         await page.locator(".tl").first().waitFor();
         out.first = [await title.textContent(), await page.locator(".ch > button").count(), await fits()];
@@ -333,10 +329,10 @@ const cases = {
         await page.getByRole("link", { name: "My Funds" }).click();
         await own.first().waitFor();
         out.mine = [await own.count(), await page.locator(".say1:visible").textContent(), await page.locator(".ex").count()];
-        await page.goto(`${address}/fund-reports?new=1&compare=FCNTX,VOO`);
+        await page.goto(`${address}/fund-reports?compare=FCNTX,VOO`);
         await page.locator("table.side").waitFor();
         out.compared = [await page.locator(".cmp h1").textContent(), await fits()];
-        out.old = [await visitor.status("/fund-reports/of?fund=SCHD"), await visitor.status("/fund-reports/of?fund=SCHD&new=1")]; // the funds without a grade are on the new page only
+        out.old = [await visitor.status("/fund-reports/of?fund=SCHD"), await visitor.status("/fund-reports/of?fund=SCHD&new=1")]; // the funds without a grade only for a page that asks for them
         out.errors = wrong;
         return out;
     },

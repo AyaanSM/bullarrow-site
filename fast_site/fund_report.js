@@ -1,16 +1,15 @@
 // A report on every US stock fund for everybody, and its grade only for the site's admins. admin.js checks who asks.
 //
-//   /fund-reports                    the page (fund_report_page.js). /admin/fund-reports leads there
-//   /fund-reports?compare=           up to three funds side by side (fund_compare.js), the same page
+//   /fund-reports                    the page for everybody (fund_new_page.js)
+//   /admin/fund-reports              the older page with the grades (fund_report_page.js), for admins only
+//   /fund-reports?compare=           up to three funds side by side (fund_compare.js), on both pages
+//   /fund-reports/picture            what its first tab shows: six known funds, the company that newly came into many funds, two fees, how often funds keep up
 //   /admin/fund-reports/names        every fund with its grade, fee and size, for the search
 //   /admin/fund-reports/of?fund=     one fund's report, by ticker or by the SEC's number, with what it owns and the cheaper funds that own the same
 //
-// Everybody can open /fund-reports, where admins get this page and visitors OPEN_PAGE, which asks /fund-reports/names and /fund-reports/of. What visitors
-// are sent holds neither the grade nor the places that it is made of, and no list is in its order.
-//
-// The new page stands at /fund-reports?new=1 (fund_new_page.js) until it takes the place of this one. It asks with new=1 too, which adds the funds that can't be
-// graded ("more": SCHD, IVV, SPY ...), and it has one address of its own:
-//   /fund-reports/picture            what its first tab shows: six known funds, the company that newly came into many funds, two fees, how often funds keep up
+// Visitors' page asks /fund-reports/names and /fund-reports/of. What they are sent holds neither the grade nor the places that it is made of, and no list is in
+// its order. The page asks with new=1, which adds the funds that can't be graded ("more": SCHD, IVV, SPY ...). Without new=1 both
+// answer as OPEN_PAGE needs it, the older page for visitors. It is kept as the way back.
 //
 // build_fund_grades.py and fetch_fund_holdings.py make the two files and say what is in them. docs/fund-grade.md has the rule and its test on the past.
 
