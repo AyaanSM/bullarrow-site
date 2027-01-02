@@ -2610,3 +2610,37 @@ tr:focus-visible {
         display: none !important;
     }
 }
+.cmp .sh {
+    margin: 0;
+    padding-left: 1.1em;
+    text-align: left;
+}
+.cmp .sh li {
+    margin: 2px 0;
+}
+.fund {
+    table-layout: fixed;
+    width: 100%;
+}
+.fund th,
+.fund td {
+    white-space: normal;
+    padding-left: 4px;
+    padding-right: 0;
+}
+.fund :is(th, td):first-child {
+    width: 21%;
+    padding-left: 0;
+}
+.fund td {
+    vertical-align: top;
+}
+.fund td small {
+    display: block;
+}
+@media (max-width: 640px) {
+    .cmp .sh {
+        padding-left: 0;
+        list-style: none;
+    }
+}

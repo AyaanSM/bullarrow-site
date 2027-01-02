@@ -41,6 +41,8 @@ const [, page] = await ask(someone, { what: "list", s: "v", from: 240 });
 check(page.rows.length === 63 && page.rows[0].fs === 5e7, "the last page");
 const [, high] = await ask(someone, { what: "list", g: 3 });
 check(high.total === 2 && high.counts.g.join() === "1,300,0,2" && high.counts.ind[1].Medicines === 2, "counts beside the filters");
+const [, both] = await ask(someone, { what: "list", g: "32" });
+check(both.total === 2 && both.counts.g[3] === 2 && both.counts.g[1] === 300, "two levels at once");
 const [status, { companies: [one] }] = await ask(someone, { what: "companies", names: ["AAA", "__proto__", "ZZZ"] });
 check(status === 200 && one.t === "AAA" && one.fs === 5e7 && one.better === 301 && one.alike.length, "one company");
 const [, sales] = await ask(someone, { what: "offerings", span: "365", kind: "sold", s: "d", n: 5 });
