@@ -2,7 +2,6 @@
 
     sieve(table, rules, names, kinds)          the first
     day_html(found, table, day, colors)        the second
-    strip_html(found, total, day)              both in one line, for a phone
 
 Neither says which stocks are on the list, as visitors without an account see only its first few. The second picture has a small
 block for each stock, stacked by the day's change, so a wide or lopsided pile is a day that treated them very differently.
@@ -130,16 +129,6 @@ def sieve(table, rules, names, kinds=None):
     return sieve_html(len(table), said) if said else ""
 
 
-def strip_html(found, total, day):
-    """Both in one line above the stocks, for a phone, where they come further down. total is how many were looked through, where the page doesn't say it."""
-    changes = scans.in_units(found, CHANGE).dropna()
-    up, down = int((changes >= LEVEL).sum()), int((changes <= -LEVEL).sum())
-    counted = f"<p><b>{len(found):,}</b> of {total:,} Stocks</p>" if total else f"<p>{day}</p>"
-    if not up + down:
-        return f'<div class="lp-strip">{counted}</div>' if total else ""
-    return f'<div class="lp-strip">{counted}<div><span><b class="lp-up">{up:,} rose</b>, <b class="lp-down">{down:,} fell</b></span><i aria-hidden="true"><b style="flex: {up}"></b><b style="flex: {down}"></b></i></div></div>'
-
-
 def styles(c):
     return f"""
 .st-key-lp {{display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem 2.4rem; align-items: stretch; padding: .3rem 0 0;}} .st-key-lp > :only-child {{grid-column: 1 / -1;}} .st-key-lp > * {{width: auto !important;}} .st-key-lp [data-testid="stHtml"]:has(.lp-sieve) {{height: 100%;}}
@@ -154,8 +143,7 @@ def styles(c):
 .lp-ends {{display: flex; justify-content: space-between; gap: .5rem; margin-top: .3rem; font-size: var(--small); color: {c["muted"]};}}
 @keyframes lp-grow {{from {{transform: scaleX(0);}}}} @keyframes lp-rise {{from {{clip-path: inset(100% 0 0 0);}} to {{clip-path: inset(0);}}}}
 @media (max-width: 640px) {{.st-key-lp, [data-testid="stLayoutWrapper"]:has(> .st-key-lp) {{display: contents;}} .st-key-lp > :has(.lp-day) {{order: 1;}} .st-key-lp > :has(.lp-sieve) {{order: 2;}} .lp li {{grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 2.6rem; gap: .6rem; padding: .1rem 0;}} .lp li span {{font-size: var(--small);}} .lp li i {{height: 12px;}} .lp h3 {{margin-bottom: .3rem;}}}} /* both come after the stocks */
-.lp-strip {{display: none;}} .lp-strip {{justify-content: space-between; align-items: center; gap: 1rem; font-size: var(--table); line-height: 1.35;}} .lp-strip p {{margin: 0;}} .lp-strip > div {{flex: 0 0 9rem; text-align: right;}} .lp-strip i {{display: flex; gap: 2px; height: 7px; margin-top: .25rem;}} .lp-strip i b {{border-radius: 4px; background: {c["up"]}; min-width: 4px;}} .lp-strip i b:last-child {{background: {company_map.board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]};}} [data-testid="stElementContainer"]:has(.lp-strip) {{display: none;}}
-@media (max-width: 640px) {{.lp-twice {{display: none;}} .lp-strip {{display: flex;}} [data-testid="stElementContainer"]:has(.lp-strip) {{display: block;}}}}
+@media (max-width: 640px) {{.lp-twice {{display: none;}}}}
 .lp.still :is(li i b), .lp.still img {{animation: none;}} /* page.js, where a press left the pictures as they were */
 @media (prefers-reduced-motion: reduce) {{.lp li i b, .lp-piles img {{animation: none;}}}}
 """

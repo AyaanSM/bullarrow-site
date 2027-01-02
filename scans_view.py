@@ -5,7 +5,8 @@ here. The screens are in scan_library.py, their language is in scan_engine.py, a
 SPY is in relative_returns.py. The address holds what is open, so every view can be shared:
     ?scan=KEY  one screen     ?beat=1y  stocks ahead of SPY over a period
     ?kind=technical  the first screen of a kind, for links from before December 27, 2026
-    ?q=RULES   own rules      ?view=match  stocks found by the most screens
+    ?q=RULES   own rules      ?view=match  stocks found by the most screens, and &as=grid for one row with a column for each list
+    ?view=pro  Professional, with &scan=KEY or &q=RULES for what it starts from. screener_pro.py draws it
 """
 
 import html
@@ -22,6 +23,7 @@ import browser_store
 import chart_tool
 import countries
 import country_choice
+import list_board
 import list_picture
 import look
 import members
@@ -36,7 +38,7 @@ import small_candles
 import tables
 import tool_data as data
 import why_not_view
-from forensic_view import flag_labels
+from forensic_view import flag_labels, load_flags
 from screener_engine import in_core
 
 STARTER = "Revenue Growth > 10 AND Return on Equity > 15 AND Forward P/E > 0 AND Forward P/E < 20"
@@ -79,15 +81,16 @@ CHART_WEEKS, CHART_STEP = 26, 6  # of the small chart beside each stock, and the
 SAID = {">": "over", "<": "under", ">=": "at least", "<=": "at most", "=": "exactly"}
 # What can be set with one choice on Create Your Own: a metric, how the page calls it, and the rules to choose from. An amount follows from
 # its rule, see _amount, unless it has words of its own. {large} and the others are sizes in the country's own unit
+EARNS = "Earns on Owners' Money"
 TOPICS = {
-    "Market Cap": ("Company Size", {"Market Cap > {giant}": None, "Market Cap > {large}": None, "Market Cap < {small}": None}),
     "Revenue Growth": ("Sales Growth", {f"Revenue Growth > {least}": None for least in (5, 10, 20, 30)}),
-    "Return on Equity": ("Profitability", {f"Return on Equity > {least}": f"{word}, over {least}%" for word, least in (("Good", 10), ("High", 15), ("Very high", 25))}),
-    "Forward P/E": ("Price", {f"Forward P/E > 0 AND Forward P/E < {most}": f"P/E under {most}" for most in (15, 20, 30)}),
-    "Debt to Equity": ("Debt", {"Debt to Equity < 0.5": "Low, under 0.5x", "Debt to Equity < 1": "Fair, under 1x"}),
+    "Return on Equity": (EARNS, {f"Return on Equity > {least}": None for least in (10, 15, 25)}),
+    "Forward P/E": ("Price for {money}1 of Profit", {f"Forward P/E > 0 AND Forward P/E < {most}": f"Under {{money}}{most}" for most in (15, 20, 30)}),
+    "Market Cap": ("Company Size", {"Market Cap > {giant}": None, "Market Cap > {large}": None, "Market Cap < {small}": None}),
     "Dividend Yield": ("Dividend", {"Dividend Yield > 0": "Pays One", "Dividend Yield > 2": None, "Dividend Yield > 4": None}),
-    "6-Month Return": ("Past 6 Months", {"6-Month Return > 0": "Rising", "6-Month Return > 10": "Up over 10%", "6-Month Return > 25": "Up over 25%", "6-Month Return < 0": "Falling"}),
     "Red Flags": ("Red Flags", {"Red Flags = 0": "None", "Red Flags <= 1": "At Most 1"}),
+    "Debt to Equity": ("Debt", {"Debt to Equity < 0.5": "Low, under 0.5x", "Debt to Equity < 1": "Fair, under 1x"}),
+    "6-Month Return": ("Past 6 Months", {"6-Month Return > 0": "Rising", "6-Month Return > 10": "Up over 10%", "6-Month Return > 25": "Up over 25%", "6-Month Return < 0": "Falling"}),
     "Profit Growth": ("Profit Growth", {"Profit Growth > 0": "Growing", "Profit Growth > 10": None, "Profit Growth > 25": None}),
     "Free Cash Flow": ("Free Cash Flow", {"Free Cash Flow > 0": "Positive"}),
     "Below 52-Week High": ("Below Its Year's High", {"Below 52-Week High < 5": None, "Below 52-Week High < 15": None, "Below 52-Week High > 30": None}),
@@ -99,7 +102,7 @@ STARTS = {  # ideas to begin with on Create Your Own, each a few of the choices 
     "Falling but Profitable": "Return on Equity > 15 AND 6-Month Return < 0",
     "Large and Calm": "Market Cap > {giant} AND Volatility < 25",
 }
-FIRST_TOPICS = 8  # always in view. The others stand under More Rules
+FIRST_TOPICS = 6  # always in view. The others stand under More Rules
 TOPIC_SIZES = {"us": {"giant": 100, "large": 10, "small": 2}, "in": {"giant": 100_000, "large": 50_000, "small": 25_000}}
 ANY = "Any"
 # What the ready-made lists look for, in the order of the columns on On the Most Lists
@@ -108,15 +111,20 @@ SIGNS = {
     "Rising Price": ("Trends and Breakouts", "Trading Volume", "Pullbacks and Turns"), "Other Signs": None,  # every group that isn't named here
     "Warnings": ("Warnings",),
 }
+LOOKS_FOR = {
+    "Growing": "Sales, profit or forecasts go up.", "Strong Business": "Earns a lot, year after year.", "Good Price": "Costs little for what it earns.",
+    "Rising Price": "The share price goes up.", "Other Signs": "Dividends, insiders and calm prices.", "Warnings": "Look closer at these.",
+}
+WARNING = "Warning Signs"
 SAID_SHORT = {"Strong Business": "Strong", "Rising Price": "Rising", }  # in a row of On the Most Lists
 OTHERS_SAID = {library.INCOME: "Dividend", library.INSIDERS: "Insiders", library.STEADY: "Calm"}  # the same for lists of Other Signs. One without an entry says its own name
 MOST_SAVED = 50
 NEWEST = 3  # lists with the most new stocks, on top of all
 NAMED = 6  # companies that joined or left a list, before the rest is opened
 LONGEST_NAME = 60
-LISTS, OWN, MOST = "Ready-\u2060Made Lists", "Create Your Own", "On the Most Lists"
+LISTS, OWN, MOST, PRO = "Ready-\u2060Made Lists", "Create Your Own", "On the Most Lists", "Professional"
 # The first has a sign that keeps a line from ending after the hyphen
-TABS = {LISTS: ("Screener", {}), OWN: ("Screener", {"view": "build"}), MOST: ("Screener", {"view": "match"})}
+TABS = {LISTS: ("Screener", {}), OWN: ("Screener", {"view": "build"}), MOST: ("Screener", {"view": "match"}), PRO: ("Screener", {"view": "pro"})}
 START = "Start Here"
 FIRST_LIST = "reasonable-growth"  # stands on top for whoever is new here, since it looks at growth, profit and price at once
 
@@ -137,23 +145,24 @@ def _scope():
     return st.session_state.get("sc_kept_scope", CORE)
 
 
-def in_scope(table):
-    """The rows of a table by ticker that the Screener looks through now, so that counts elsewhere match what it opens."""
-    if _scope() != CORE:
+def in_scope(table, wide=False):
+    """The rows of a table by ticker that the Screener looks through now, so that counts elsewhere match what it opens. Only Professional, which is wide, can look through all."""
+    if wide and _scope() != CORE:
         return table
     whole = data.scan_table()
     return table.loc[whole.index[in_core(whole)]]
 
 
 def _draw_head(current):
-    """The page's name, its three tabs and which stocks to look through, the same above each tab."""
+    """The page's name and its four tabs, the same above each tab. Professional also has which stocks to look through."""
     with blocks.block("intro"):
         with st.container(key="sc_head", horizontal=True, vertical_alignment="center"):
             st.html('<h1 class="page-title">Screener</h1>', width="content")
             with st.container(key="sc_tabs", width="content"):
                 data.page_tabs(current, TABS)
-            with st.container(key="sc_choices", width="content"):
-                _choose_scope()
+            if current == PRO:
+                with st.container(key="sc_choices", width="content"):
+                    _choose_scope()
 
 
 def _choose_scope(place=st):
@@ -169,15 +178,6 @@ def _choose_scope(place=st):
         help="The most-traded stocks include every member of the S&P 500, S&P MidCap 400, Nasdaq-100 and Dow 30. The rest are "
              "smaller companies, which trade less and have more gaps in their figures, and foreign ones such as Toyota and Shell.",
     )
-
-
-def _edit(key):
-    scan = data.every_screen()[key]
-    st.session_state.update(
-        scan_query=scan.query, scan_columns=list(scan.columns), scan_sort=scan.sort,
-        scan_ascending=scan.ascending, scan_ratio="",
-    )
-    _go(q=scan.query)
 
 
 # ---------------------------------------------------------------- saved screens
@@ -231,8 +231,6 @@ PILLS = ":is(.st-key-sc_scopes, .st-key-sc_periods)"
 
 def draw_style(colors):
     accent, muted, line, ink, edge, surface, tint = (colors[name] for name in ("accent", "muted", "line", "ink", "edge", "surface", "tint"))
-    # A see-through gray, so that it works on white and on the dark background.
-    panel = f"color-mix(in srgb, {muted} 12%, transparent)"
     st.html(f"""
 <style>
 .sc-text {{line-height: 1.55; margin: 0; max-width: 46em;}}
@@ -280,6 +278,11 @@ def draw_style(colors):
 .sc-new summary {{cursor: pointer; width: fit-content; color: {muted}; font-weight: 500; font-size: var(--table); padding: .35rem 0;}}
 {list_picture.styles(colors)}
 {most_lists.styles(colors)}
+{list_board.styles(colors)}
+.st-key-sc_duo {{display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem 2.2rem; align-items: start; padding: .3rem 0;}} .st-key-sc_duo > * {{width: auto !important; min-width: 0;}} .st-key-sc_duo > :only-child {{grid-column: 1 / -1;}} .st-key-sc_duo .lp-sieve ol {{max-height: none;}} .st-key-sc_duo .lp li i {{height: 10px;}}
+.st-key-sc_board_foot {{justify-content: space-between; gap: .8rem 1.5rem;}} .st-key-sc_board_foot > :first-child {{flex: 1 1 14rem; width: auto !important;}} .st-key-sc_board_foot .stPageLink a, .st-key-sc_board_foot [data-testid="stPageLink"] a {{background: {accent}; border-radius: 10px; padding: .55rem 1.1rem;}} .st-key-sc_board_foot a, [class*="st-key-sc_as_"] a, .st-key-sc_board_foot a p, [class*="st-key-sc_as_"] a p {{text-decoration: none !important; border-bottom-width: 0;}} [class*="st-key-sc_as_"] a {{border-bottom-width: 1px;}} .st-key-sc_board_foot a p {{color: {colors["on_accent"]} !important; font-weight: 600;}}
+.st-key-sc_as {{gap: .4rem; flex-wrap: nowrap;}} [class*="st-key-sc_as_"] a {{border: 1px solid {edge}; border-radius: 99px; padding: .35rem 1rem; background: {surface};}} .st-key-sc_as_on a {{background: {tint}; border-color: {accent};}} [class*="st-key-sc_as_"] a p {{font-size: var(--text); font-weight: 500;}}
+.sc-beside {{margin: 0; color: {muted}; font-size: var(--small);}}
 .sc-lead i, .sc-rest, .sc-now {{display: none;}} .sc-news {{padding: 0 .5rem;}} .sc-newest-title {{display: block; margin: 1rem 0 .45rem; font-weight: 600;}} .sc-newest {{display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem;}} .sc-newest a {{display: block; border: 1px solid {line}; border-radius: 12px; padding: .55rem .6rem .6rem; color: {ink}; text-decoration: none; font-size: var(--small); font-weight: 500; line-height: 1.3;}} .sc-newest b {{display: block; color: {colors["up"]}; font-size: var(--story); font-weight: 700; line-height: 1.25;}} 
 {STOCKS} td[style*="font-weight: 600"] {{background: #fbeaea;}} /* a serious red flag */
 
@@ -372,7 +375,7 @@ def draw_style(colors):
 .sc-unknown {{margin: 0; color: {muted};}}
 .st-key-sc_topics, .st-key-sc_topics_more {{gap: .45rem;}} .st-key-sc_starts {{gap: .4rem; flex-wrap: wrap;}} .st-key-sc_starts button {{border-radius: 99px; min-height: 2.1rem; padding: .2rem .8rem; background: {surface}; border: 1px solid {edge}; color: {ink};}} .st-key-sc_starts button p {{font-size: var(--small); font-weight: 500; white-space: nowrap;}} [class*="st-key-sc_start_on"] button {{background: {tint}; border-color: {accent};}}
 [class*="st-key-sc_topic_"] .stSelectbox {{display: grid; grid-template-columns: minmax(0, 1fr) 10.4rem; align-items: center; gap: .5rem;}} [class*="st-key-sc_topic_"] .stSelectbox > label {{margin: 0; min-height: 0;}} [class*="st-key-sc_topic_"] .stSelectbox label p {{font-size: var(--text); font-weight: 400;}}
-[class*="st-key-sc_topic_"] .stSelectbox select {{height: 2.3rem; background: {surface}; color: {muted}; border-color: {edge};}} [class*="st-key-sc_topic_"] .stSelectbox::after {{bottom: .5rem;}}
+[class*="st-key-sc_topic_"] .stSelectbox select {{height: 2.3rem; background: {surface}; color: {muted}; border-color: {edge};}} [class*="st-key-sc_topic_"] .stSelectbox::after {{bottom: auto; top: 50%; transform: translateY(-50%);}}
 [class*="st-key-sc_topic_on"] .stSelectbox select {{background: {tint}; border-color: {accent}; color: {accent}; font-weight: 600;}} [class*="st-key-sc_topic_on"] .stSelectbox [data-baseweb="select"] > div, [class*="st-key-sc_topic_on"] .stSelectbox .react-aria-ComboBox > div {{background: {tint}; border-color: {accent}; color: {accent};}}
 [class*="st-key-sc_topic_on"] .stSelectbox label p {{font-weight: 600;}}
 .st-key-sc_fit_head {{flex-wrap: nowrap; justify-content: space-between;}} .st-key-sc_fit_head > :first-child {{flex: 1 1 auto; min-width: 0; width: auto !important;}} .st-key-sc_fit_head > :last-child:not(:first-child) {{flex: none; width: auto !important;}} .st-key-sc_keep .stVerticalBlock {{width: 20rem; max-width: 100%;}}
@@ -400,9 +403,11 @@ def draw_style(colors):
   {PILLS} [role="radiogroup"] button {{min-height: 2.75rem;}} .st-key-sc_rules button, .st-key-sc_clear button, .st-key-sc_keep button {{min-height: 2.75rem;}}
   .pick .result .fresh {{display: none;}} .sc-rest {{display: block;}} .st-key-sc_topics > :has(.sc-rest) {{grid-column: 1 / -1; order: -1;}} .st-key-sc_topics:has(.sc-rest:not([open])) > :not(:has(.sc-rest)), .st-key-block_own:has(.sc-rest:not([open])) [data-testid="stExpander"] {{display: none;}} .sc-rest summary {{cursor: pointer; list-style: none; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; border: 1px solid {edge}; border-radius: 10px; box-sizing: border-box;}} .sc-rest summary::-webkit-details-marker {{display: none;}} .sc-rest[open] summary {{border-color: transparent; justify-content: flex-start; min-height: 2rem;}}
   /* Two choices beside each other, each with its name on top */
-  .st-key-sc_topics, .st-key-sc_topics_more {{display: grid; grid-template-columns: 1fr 1fr; gap: .55rem .6rem;}} :is(.st-key-sc_topics, .st-key-sc_topics_more) > * {{width: 100% !important; min-width: 0;}} [class*="st-key-sc_topic_"] .stSelectbox {{display: block;}} [class*="st-key-sc_topic_"] .stSelectbox label p {{font-size: var(--small); line-height: 1.3;}} [class*="st-key-sc_topic_"] .stSelectbox select {{height: 2.75rem;}} [class*="st-key-sc_topic_"] .stSelectbox::after {{bottom: .72rem;}}
+  .st-key-sc_topics, .st-key-sc_topics_more {{display: grid; grid-template-columns: 1fr 1fr; gap: .55rem .6rem;}} :is(.st-key-sc_topics, .st-key-sc_topics_more) > * {{width: 100% !important; min-width: 0;}} [class*="st-key-sc_topic_"] .stSelectbox {{display: block;}} [class*="st-key-sc_topic_"] .stSelectbox label p {{font-size: var(--small); line-height: 1.3;}} [class*="st-key-sc_topic_"] .stSelectbox select {{height: 2.75rem;}} [class*="st-key-sc_topic_"] .stSelectbox::after {{top: auto; bottom: .72rem; transform: none;}}
   .st-key-sc_starts {{display: grid; grid-template-columns: 1fr 1fr;}} .st-key-sc_starts > * {{width: 100% !important; min-width: 0;}} .st-key-sc_starts :is([class*="st-key-sc_start_"], .stButton, button) {{width: 100% !important;}} .st-key-sc_starts button {{min-height: 2.75rem; border-radius: 12px; padding: .3rem .5rem;}} .st-key-sc_starts button p {{white-space: normal; line-height: 1.25;}}
   .st-key-sc_most_head {{flex-wrap: wrap; gap: .8rem;}} .st-key-sc_most_head > * {{flex: 1 0 100% !important; width: 100% !important;}} .sc-check > div {{grid-template-columns: 1fr 1fr;}} .sc-check {{padding: .9rem;}}
+  .st-key-sc_duo, [data-testid="stLayoutWrapper"]:has(> .st-key-sc_duo) {{display: contents;}} .st-key-sc_duo > :has(.lp-sieve) {{order: 1;}} /* the steps come after the stocks */
+  .st-key-sc_board_foot {{flex-wrap: wrap;}} .st-key-sc_board_foot > * {{flex: 1 0 100% !important;}} .st-key-sc_board_foot [data-testid="stPageLink"] a {{justify-content: center; min-height: 2.75rem;}}
   .st-key-sc_all button, .st-key-sc_tools :is(button, .button) {{min-height: 2.75rem;}}
   /* basket_view.py hides the title of Strategies on phones and moves its block to the top, and its styles are on this page too */
   [data-testid="stLayoutWrapper"]:has(> .st-key-block_intro):has(.st-key-sc_head) {{order: 0;}}
@@ -415,10 +420,10 @@ def draw_style(colors):
   .st-key-sc_picks:not(:has(.st-key-picked)) {{padding-top: .4rem !important;}}
   .st-key-block_intro:has(.st-key-sc_head) {{padding: .7rem 1rem .8rem;}} .st-key-sc_head {{flex-wrap: wrap; gap: 0;}} .st-key-sc_head > * {{flex: 1 0 100%; width: 100% !important;}} .st-key-sc_head > :has(.st-key-sc_choices):not(:has(.st-key-sc_scopes)) {{display: none;}} .st-key-sc_head .page-title {{padding: 0 0 .45rem;}}
   .st-key-sc_choices {{padding: .7rem 0 0; width: 100% !important;}}
-  .st-key-sc_does > :has(.st-key-scan_edit), .st-key-sc_does > .st-key-scan_edit {{display: none;}} .st-key-sc_low, [data-testid="stLayoutWrapper"]:has(> .st-key-sc_low) {{display: block; order: 3;}} .st-key-sc_after, [data-testid="stLayoutWrapper"]:has(> .st-key-sc_after) {{order: 2;}} .sc-sorted {{display: none;}}
-  /* Three tabs side by side, each name in two lines, so that all of them show */
-  .st-key-sc_tabs, .st-key-sc_tabs > * {{width: 100% !important;}} .st-key-sc_tabs .st-key-page_tabs {{display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; border-bottom: 1px solid {line}; padding-bottom: 0; width: 100% !important;}}
-  .st-key-sc_tabs .st-key-page_tabs :is(div, a) {{width: 100% !important; min-width: 0;}} .st-key-sc_tabs .st-key-page_tabs a, .st-key-sc_tabs .st-key-page_tabs a:hover {{min-height: 3.4rem; padding: .35rem .2rem; justify-content: center; text-align: center; box-sizing: border-box;}} .st-key-sc_tabs a p {{white-space: normal !important; line-height: 1.25; max-width: 6.2rem; text-wrap: balance; margin: 0 auto;}}
+  .st-key-sc_low, [data-testid="stLayoutWrapper"]:has(> .st-key-sc_low) {{display: block; order: 3;}} .st-key-sc_after, [data-testid="stLayoutWrapper"]:has(> .st-key-sc_after) {{order: 2;}} .sc-sorted {{display: none;}}
+  /* Four tabs side by side, each name in two lines, so that all of them show */
+  .st-key-sc_tabs, .st-key-sc_tabs > * {{width: 100% !important;}} .st-key-sc_tabs .st-key-page_tabs {{display: grid; grid-template-columns: 1.25fr .8fr .9fr 1.2fr; gap: 0; border-bottom: 1px solid {line}; padding-bottom: 0; width: 100% !important;}}
+  .st-key-sc_tabs .st-key-page_tabs :is(div, a) {{width: 100% !important; min-width: 0;}} .st-key-sc_tabs .st-key-page_tabs a, .st-key-sc_tabs .st-key-page_tabs a:hover {{min-height: 3.4rem; padding: .35rem .2rem; justify-content: center; text-align: center; box-sizing: border-box;}} .st-key-sc_tabs a p {{white-space: normal !important; font-size: var(--small) !important; line-height: 1.3; max-width: 6.2rem; text-wrap: balance; margin: 0 auto;}}
   /* A stock takes two rows: its whole name, which stays while the figures below it slide sideways */
   {STOCKS} {{container-type: inline-size;}} {STOCKS} table.two {{display: grid; grid-template-columns: repeat(16, max-content); width: max-content; min-width: 100%;}}
   {STOCKS} table.two :is(thead, tbody, tr) {{display: grid; grid-template-columns: subgrid; grid-column: 1 / -1;}}
@@ -445,7 +450,7 @@ def draw_style(colors):
   .sc-faces {{display: block; margin: -.5rem 0 0; color: {muted}; font-size: var(--small);}} [data-testid="stElementContainer"]:has(.sc-faces) {{display: block;}}
   .block-container:has(:is(.st-key-sc_picks, .st-key-sc_topics)) .stDataFrame table.two :is(th, td) {{padding-left: .3rem; padding-right: .3rem;}}
   .sc-alike tbody tr:nth-child(n+6), #stocks .block-note {{display: none;}}
-  .st-key-sc_title .block-note {{margin-right: -4.5rem;}}
+  .st-key-sc_title {{grid-template-columns: minmax(0, 1fr);}}
   .st-key-sc_picks .st-key-picked {{scroll-margin-top: 12rem !important;}} /* with the way back in view */
   [class*="st-key-sc_count_"] {{flex-wrap: nowrap; gap: .6rem;}} [class*="st-key-sc_count_"] p {{line-height: 1.4;}}
   {f".stDataFrame table.two :is(th, td):first-child {{min-width: 8.2rem !important;}} .st-key-sc_picks .stDataFrame table.two :is(th, td) {{padding-left: .25rem; padding-right: .25rem;}} .st-key-sc_picks .stDataFrame table.two td:first-child {{font-size: var(--table);}} .st-key-sc_picks .stDataFrame table.two td:first-child .logo {{width: 22px; height: 22px; min-width: 22px;}} .st-key-sc_picks .stDataFrame table.two td .row {{column-gap: .35rem !important;}}" if country_choice.current().code == "in" else ""} /* India's tickers are longer */
@@ -511,14 +516,13 @@ def _saved_line(number, item, table, matches):
 
 
 def _groups(table, matches, saved):
-    """The list from top to bottom: (title, a few words, lines) for each part."""
-    groups = [(name, data.words(kind.about), [_screen_line(key, table, matches) for key in kind.screens if key in data.screens()])
-              for name, kind in library.KINDS.items()]
+    """The list from top to bottom: (title, a few words, lines) for each part, by what its lists look for."""
+    groups = [(WARNING if sign == "Warnings" else sign, LOOKS_FOR[sign], [_screen_line(key, table, matches) for key in keys]) for sign, keys in _signs().items()]
     spans, _, _ = data.market_race()
     if spans:
         period = FIRST_PERIOD if FIRST_PERIOD in spans else next(iter(spans))
         ahead = table[table[relative.PERIODS[period].gap] > 0]
-        next(own for name, _, own in groups if name == "Technical").append(Line("race", "Beating the Market", data.words(f"Beat SPY over {relative.PERIODS[period].title}"), len(ahead), {"beat": period}, _largest(ahead)))
+        next(own for name, _, own in groups if name == "Rising Price").append(Line("race", "Beating the Market", data.words(f"Beat SPY over {relative.PERIODS[period].title}"), len(ahead), {"beat": period}, _largest(ahead)))
     if saved:
         groups.insert(0, ("Saved", "Kept in this browser only.", [_saved_line(number, item, table, matches) for number, item in enumerate(saved)]))
     elif FIRST_LIST in data.screens():
@@ -564,7 +568,7 @@ def draw_list(table, matches, saved, colors):
     is_open = next((line.key for line in lines if line.key == picked), lines[0].key if lines else None)
     blocks.draw_list_style(colors, "sc_picks", 2 + sum(1 + len(own) for *_, own in groups))
     with st.container(key="sc_picks"):
-        st.html(f'<div class="sc-lead"><span>{len(data.screens())} ready-made lists of {country_choice.current().people} stocks. Pick one to see its stocks.</span><i>Beside each list: its number of stocks{_since(groups)}.</i></div>')
+        st.html(f'<div class="sc-lead"><span>{len(data.screens())} lists. Pick one to see its stocks.</span><i>Stocks on each list{_since(groups)}.</i></div>')
         st.html('<nav class="sc-jump" aria-label="Kinds of lists">' + "".join(f'<a href="#lists-{number}">{html.escape(title)}</a>' for number, (title, *_) in enumerate(groups) if title != START) + "</nav>")
         if is_open is None:
             _draw_picked(table, picked, saved, asked)
@@ -749,69 +753,147 @@ def narrow(found, name, choice=None):
     return found[keep]
 
 
-def draw_screen(table, key, saved):
-    """The stocks of one screen, beside the list or below its line."""
-    scan = data.every_screen()[key]
-    found, used, unknown = scans.run_query(table, scan.query)
-    notes = [library.COLLECTIONS[scan.group].caution]
+def notes_on(table, key, used):
+    """What to keep in mind about a ready-made list, one sentence each. used are the metrics in its rules."""
+    notes = [library.COLLECTIONS[data.every_screen()[key].group].caution]
     _, fall, _ = data.market_race()
     if fall and any(scans.FIELDS[name].column == "returnInFall" for name in used):
         notes.append(data.words(f"SPY fell {-fall.market:.1%} from {_day(fall.start)} to {_day(fall.end)}."))
     volume = data.load("volume")
     if len(volume) and any(scans.FIELDS[name].group == scans.TRADING for name in used):
         notes.append(f"Volume and opening gaps are from {_day(pd.Timestamp(volume['date'].max()))}. They are updated weekly.")
-    fell = basket_view.odds_column(found.index)
-    extra = {CHART: _half_year}
-    if fell is not None:
-        extra[ODDS] = (fell, st.column_config.NumberColumn(format="%.0f in 100", width=120, help=ODDS_ABOUT))
-    extra |= _flags(found.index)
+    return notes
+
+
+def draw_screen(table, key, saved):
+    """The stocks of one screen, beside the list or below its line."""
+    scan = data.every_screen()[key]
+    found, used, unknown = scans.run_query(table, scan.query)
     with blocks.block("stocks"):
         with st.container(horizontal=True, vertical_alignment="top", key="sc_title"):
             with st.container():
-                blocks.heading("list", scan.name, html.escape(scan.about))
+                joined = _joined(table, found, key)
+                blocks.heading("list", scan.name, f"<b>{len(found):,} {'stock' if len(found) == 1 else 'stocks'}</b>{', ' + joined if joined else ''}. {html.escape(scan.about)}")
             with st.container(horizontal=True, width="content", key="sc_does"):
-                st.button("Change Rules", icon=":material/edit:", type="tertiary", on_click=_edit, args=(key,), key="scan_edit")
                 _draw_save(st, saved, {"scan": key}, "sc_save")
-        _draw_picture(table, found, _sieve(table, scan.query))
-        members.only("change", lambda: _draw_change(table, found, key))
+                kept = narrow_behind_button(found, key)
         if found.empty:
-            _say("No stocks match right now.", "That is normal for a strict list. Try another, or edit its rules.")
+            _say("No stocks match right now.", "That is normal for a strict list. Try another, or loosen its rules in Professional.")
+        elif kept.empty:
+            _say("No stocks are left after the filters.", "Clear one to see some.")
         else:
-            draw_found(table, found, scan.columns, scan.sort, scan.ascending, key, unknown=unknown, extra=extra, reasons_first=True, counted=True, joined=_joined(table, found, key), caution=" ".join([*notes, ONE_DAY]), words=[
-                *((name, blocks.explain(name)) for name in used if name not in scan.columns), *([(ODDS, ODDS_ABOUT)] if fell is not None else []),
-            ])
-        with st.container(key="sc_after"):  # on a phone, the picture of the day stands between the stocks and this
+            _draw_board(table, kept, library.shown_first(key, scan), key, _tests(table, scan.query), unknown, used, notes_on(table, key, used), {"scan": key})
+        with st.container(key="sc_after"):
             why_not_view.draw(table, scan.query, plain_rule)
             if not found.empty:
-                if fell is not None:
+                if basket_view.odds_column(found.index) is not None:
                     basket_view.draw_odds()
-                _draw_alike(table, found)
-        with st.container(key="sc_low"):  # on a phone, where the corner has no room for it
-            st.button("Change Rules", icon=":material/edit:", type="tertiary", on_click=_edit, args=(key,), key="scan_edit_low")
+                _explain_board(found, library.shown_first(key, scan), used, unknown)
+
+
+FORECASTS = ("PEG", "Forward P/E", "Forecast Change", "Analysts Raising", "Analysts Cutting", "Analyst Upside")  # metrics that are made of what analysts expect
+
+
+def _plain_figure(name):
+    """A metric's name as the first two tabs say it, without investing terms."""
+    return library.PLAIN_NAMES.get(name, data.words(name)).replace("$", _money())
+
+
+def _write_plain(name):
+    """How those tabs write a metric. A price for a profit is an amount of money."""
+    if "$1" in library.PLAIN_NAMES.get(name, ""):
+        return lambda value: f"{_money()}{value:,.2f}".replace("-", "\u2212")
+    return data._writer(name)
+
+
+def plain_test(words, rules):
+    """The words of one rule as a test that a beginner understands: Sales up over 8%."""
+    found = [COMPARISON.fullmatch(rule) for rule in rules]
+    name = scans.NAMES.get(found[0][1].lower()) if found[0] else None
+    if name is None or any(one is None for one in found):
+        return words
+    over, under = library.PLAIN_TESTS.get(name, ("", ""))
+    at_least = next((rule for rule, one in zip(rules, found) if one[2] == ">" and float(one[3].replace(" ", "")) != 0), None)
+    most = next((rule for rule, one in zip(rules, found) if one[2] == "<"), None)
+    say, rule = (under, most) if most and under else (over, at_least or rules[0]) if over else ("", None)
+    if not say or not rule:
+        return words
+    amount = f"{float(COMPARISON.fullmatch(rule)[3].replace(' ', '')):g}" if "{money}" in say else plain_rule(rule).split(" over ")[-1].split(" under ")[-1]
+    return say.format(amount=amount, money=_money())
+
+
+def _tests(table, query, kinds=None):
+    """How all stocks shrink to those on a list, in plain words."""
+    groups = grouped_rules(scans.split_rules(query)) if query else []
+    return list_picture.sieve(table, [rules for _, rules in groups], [plain_test(words, rules) for words, rules in groups], kinds)
+
+
+def _draw_board(table, found, pair, name, sieve, unknown, used, notes, address):
+    """What a list went through, what to know before trusting it, and its stocks, the largest first. address is how Professional opens the same list."""
+    everyone = list_board.warnings(found, *reversed(load_flags()))
+    tiles = list_board.tiles(found, table, everyone, unknown)
+    about = (["It uses analysts' forecasts, which can be wrong."] if any(one in FORECASTS for one in used) else []) + notes
+    with st.container(key="sc_duo"):
+        if sieve:
+            st.html(sieve)
+        st.html(list_board.tiles_html(tiles, " ".join(about)))
+    listed = found.sort_values("marketCap", ascending=False, na_position="last")
+    writers, values = [_write_plain(one) for one in pair], [scans.in_units(listed, one) for one in pair]
+    heads = [(_plain_figure(one), write(middle) if scans.FIELDS[one].unit in (scans.PERCENT, scans.TIMES) + ("",) and one not in library.NO_MIDDLE and pd.notna(middle := scans.in_units(table, one).median()) else "") for one, write in zip(pair, writers)]
+    price, moves, write = scans.in_units(listed, "Price"), scans.in_units(listed, "1-Day Return"), data._writer("Price")
+    day = list_board.day_html(found, _last_day())
+
+    def rows(stocks):
+        charts = _charts(stocks.index)
+        return [list_board.Row(
+            ticker, countries.short(ticker), portfolio_health.short_name(stocks.at[ticker, "company"]), tuple("n/a" if pd.isna(own[ticker]) else said(own[ticker]) for own, said in zip(values, writers)),
+            everyone[ticker], "n/a" if pd.isna(price[ticker]) else write(price[ticker]), None if pd.isna(moves[ticker]) else float(moves[ticker]), charts.get(ticker),
+        ) for ticker in stocks.index]
+
+    def everything():
+        st.html(list_board.board_html(rows(listed), heads, ROWS, day))
+        _offer_charts(listed, name)
+
+    def first():
+        st.html(list_board.board_html(rows(listed.head(OPEN_ROWS)), heads, OPEN_ROWS, day, hide=False))
+
+    if len(listed) > OPEN_ROWS:
+        members.part("stocks", f"See All {len(listed):,} Stocks", f"These are the {OPEN_ROWS} largest. An account shows the whole list and the chart of every stock in it.", everything, first, after=lambda: _offer_charts(listed.head(OPEN_ROWS), f"{name}_first"))
+    else:
+        everything()
+    with st.container(key="sc_board_foot", horizontal=True, vertical_alignment="center"):
+        st.html(f'<p class="sc-note">{ONE_DAY} Prices of {_day(data.load("prices").index.max())}.</p>')
+        data.link_to("Screener", "See It in Professional", view="pro", **address)
+
+
+def _offer_charts(stocks, name):
+    """The chart of each stock, once a visitor asks for it, as it is the heaviest part of the page."""
+    opened, prices = f"sc_chart_open_{name}", data.load("prices")
+    if st.session_state.get(opened):
+        draw_chart(stocks, prices, name, look.colors(False))
+    elif any(ticker in prices for ticker in stocks.index):
+        st.button("Show a Chart of Each Stock", icon=":material/candlestick_chart:", key=f"sc_chart_{name}", on_click=lambda: st.session_state.update({opened: True}))
+
+
+def _explain_board(found, pair, used, unknown):
+    """What the words on a list mean, closed under its title."""
+    names = list(dict.fromkeys([*pair, *used]))
+    words = [(f"{_plain_figure(name)} ({data.words(name)})" if name in library.PLAIN_NAMES else data.words(name), data.words(blocks.explain(name))) for name in names]
+    more = [("Typical Stock", "The one in the middle: half of all stocks here have more, half have less.")]
+    if load_flags()[0] is not None:
+        more.append(("Red Flag", data.words("A warning sign in the company's SEC filings. Red is serious, amber is minor. It is a question to look into, not proof that something is wrong. Partly Checked means that not every check was possible.")))
+    if "PEG" in used:
+        more.append(("Price Fits Its Growth", "The PEG, which is the price for a profit divided by how fast that profit is expected to grow. Under 0.2 it usually comes from one unusual year, so such stocks are left out."))
+    if any(name in pair or name in used for name in names if "Growth" in name) and _is_huge(found, [name for name in names if "Growth" in name]):
+        more.append(("Very High Growth", HUGE_GROWTH))
+    if unknown:
+        more.append(("Left Out", f"{unknown:,} {'stock' if unknown == 1 else 'stocks'} couldn't be fully checked because a number is missing, and that can keep a stock off the list."))
+    blocks.words([*more[:1], *words, *more[1:]])
 
 
 def _as_chosen(words, rules):
     """The words of Your Rules for these rules, so that both say the same: Price: P/E under 20."""
     return next((f"{title}: {said}" for title, choices in _topics().values() for said, own in choices.items() if set(own) == set(rules)), words)
-
-
-def _sieve(table, query, kinds=None, own=False):
-    """How all stocks shrink to those on a list. own is for a visitor's rules."""
-    groups = grouped_rules(scans.split_rules(query)) if query else []
-    if own:
-        groups = [(_as_chosen(words, rules), rules) for words, rules in groups]
-    return list_picture.sieve(table, [rules for _, rules in groups], [name for name, _ in groups], kinds)
-
-
-def _draw_picture(table, found, sieve, counted=False):
-    """That and how the stocks did on the last day. counted is for a page that has said how many there are."""
-    day, colors = _last_day(), look.colors(False)
-    st.html(list_picture.strip_html(found, None if counted else len(table), day))
-    parts = [part for part in (sieve, list_picture.day_html(found, table, day, colors)) if part]
-    if parts:
-        with st.container(key="lp"):
-            for part in parts:
-                st.html(part)
 
 
 def _short_flags(labels):
@@ -927,26 +1009,6 @@ def _draw_alike(table, found):
         f'<div class="sc-alike"><section><h3>The Typical Stock</h3><table><thead><tr><th></th><th scope="col">This List</th><th scope="col">All {len(table):,}</th></tr></thead><tbody>{rows}</tbody></table>'
         f'<p>Typical is the one in the middle: half of the stocks have more, half have less.</p></section><section><h3>Sectors on This List</h3><div class="sc-sectors">{bars}</div>{rest}</section></div>'
     )
-
-
-def _draw_change(table, found, key):
-    """Who joined and left the list since about a week ago, the largest companies first."""
-    change = data.list_change(key, found.sort_values("marketCap", ascending=False).index, table.index)
-    if change is None:
-        return
-    since = f"{change.since:%B} {change.since.day}"
-    if not change.joined and not change.left:
-        st.html(f'<section class="sc-new"><h3>New Since {since}</h3><p>No stock joined or left this list.</p></section>')
-        return
-    left = table.loc[change.left].sort_values("marketCap", ascending=False).index
-
-    def names(tickers):
-        shown = [f'<a href="stock?stock={quote(ticker)}" target="_self" title="{html.escape(countries.short(ticker), quote=True)}">{html.escape(portfolio_health.short_name(table.at[ticker, "company"]))}</a>' for ticker in tickers]
-        rest = f'<details><summary>{len(shown) - NAMED} More</summary><div>{" ".join(shown[NAMED:])}</div></details>' if len(shown) > NAMED + 1 else ""
-        return f'<div>{" ".join(shown[:NAMED] if rest else shown)}</div>{rest}'
-
-    parts = "".join(f"<dt><b>{len(tickers):,}</b> {word}</dt><dd>{names(tickers)}</dd>" for word, tickers in (("Joined", change.joined), ("Left", left)) if len(tickers))
-    st.html(f'<section class="sc-new"><h3>New Since {since}</h3><dl>{parts}</dl></section>')
 
 
 def _download(shown, name, place):
@@ -1077,13 +1139,14 @@ def draw_own(rows, name, draw_overview, prices, own=None, place=None):
         st.button("Show a Chart of Each Stock", icon=":material/candlestick_chart:", key=f"sc_chart_{name}", on_click=lambda: st.session_state.update({charts: True}))
 
 
-def draw_found(table, found, columns, sort, ascending, name, order=None, unknown=0, extra=None, lead=None, words=(), reasons_first=False, joined="", caution="", own=False, counted=False):
+def draw_found(table, found, columns, sort, ascending, name, order=None, unknown=0, extra=None, lead=None, words=(), reasons_first=False, joined="", caution="", own=False, counted=False, later=False):
     """Filters, sets of columns, the stocks with a download, and a chart below them. Strategies uses it too, so both pages work the same.
 
     order holds a value for each stock to sort by when sort isn't a metric. lead and extra add columns of their own, as
     in tool_data.stock_table, with extra only in the overview. words explains them.
-    reasons_first puts what the list is sorted by next to the names, so that a phone shows it without a swipe, and says that order. joined and caution are what the page says about the list. own keeps the columns as the visitor chose them. counted is for a page that has said how many there are.
+    reasons_first puts what the list is sorted by next to the names, so that a phone shows it without a swipe, and says that order. joined and caution are what the page says about the list. own keeps the columns as the visitor chose them. counted is for a page that has said how many there are. later leaves the chart behind a button.
     """
+    chart = (lambda stocks, prices, name, _: _offer_charts(stocks, name)) if later else draw_chart
     listed = len(found)
     columns = [name for name in columns if name not in FIRST_COLUMNS]
     price, day, size = FIRST_COLUMNS
@@ -1134,7 +1197,7 @@ def draw_found(table, found, columns, sort, ascending, name, order=None, unknown
         explain(found)
         with download:
             (members.only if len(found) > OPEN_ROWS else lambda _, draw: draw())("download", lambda: _download(shown, name, st))
-        draw_chart(found, prices, name, look.colors(False))
+        chart(found, prices, name, look.colors(False))
 
     def first():
         data.stock_table(found.head(OPEN_ROWS), columns, f"scan_first_{name}_{chosen}", lead=lead, rows=OPEN_ROWS, extra=_drawn(extra, found.head(OPEN_ROWS)), early=EARLY, after=FIRST_COLUMNS[0])
@@ -1142,7 +1205,7 @@ def draw_found(table, found, columns, sort, ascending, name, order=None, unknown
 
     if len(found) > OPEN_ROWS:
         members.part("stocks", f"See All {len(found):,} Stocks", f"These are the first {OPEN_ROWS}. An account shows the whole list, with a download and the chart of every stock in it.", everything, first,
-                     after=lambda: draw_chart(found.head(OPEN_ROWS), prices, f"{name}_first", look.colors(False)))
+                     after=lambda: chart(found.head(OPEN_ROWS), prices, f"{name}_first", look.colors(False)))
     else:
         everything()
 
@@ -1174,6 +1237,10 @@ def _change_rules(add=(), drop=()):
         state["scan_query"] = " AND ".join([*(part for part in parts if part not in drop), *(part for part in add if part not in parts)])
 
 
+def _money():
+    return "$" if country_choice.current() is countries.US else "₹"
+
+
 def _topics():
     """{metric: (name, {choice: its rules})} of what can be set with one choice, for what the visitor's country has figures for."""
     sizes, known = TOPIC_SIZES[country_choice.current().code], set(data.metrics())
@@ -1181,7 +1248,7 @@ def _topics():
     for metric, (name, choices) in TOPICS.items():
         if metric in known:
             rules = [(words, scans.split_rules(text.format(**sizes))) for text, words in choices.items()]
-            out[metric] = name, {words or _amount(own): own for words, own in rules}
+            out[metric] = name.format(money=_money()), {words.format(money=_money()) if words else _amount(own): own for words, own in rules}
     return out
 
 
@@ -1207,13 +1274,17 @@ def _set_topic(metric, name):
         _change_rules(drop=_about(metric, _parts()), add=choices.get(picked, ()))
 
 
-def _draw_topics(topics, parts):
+def _draw_topics(topics, parts, table):
+    """One choice for each figure. Beside each answer stands how many stocks would fit with it and all other rules."""
     for metric, (title, choices) in topics.items():
         own, name = _about(metric, parts), re.sub(r"\W+", "_", metric.lower())
+        others = [part for part in parts if part not in own]
+        counts = {words: len(_in_filters(scans.run_query(table, " AND ".join([*others, *rules]))[0], "custom")[0]) for words, rules in choices.items()}
         chosen = next((words for words, rules in choices.items() if set(rules) == set(own)), _amount(own)) if own else ANY
         st.session_state[f"sc_set_{name}"] = chosen  # the rules are kept as text, and each choice follows from it
         with st.container(key=f"sc_topic_{'on' if own else 'off'}_{name}"):
-            st.selectbox(data.words(title), [ANY, *choices, *([chosen] if own and chosen not in choices else [])], key=f"sc_set_{name}", help=f"{data.words(metric)}: {data.words(scans.FIELDS[metric].about)}", on_change=_set_topic, args=(metric, name))
+            st.selectbox(data.words(title), [ANY, *choices, *([chosen] if own and chosen not in choices else [])], key=f"sc_set_{name}", help=f"{data.words(metric)}: {data.words(scans.FIELDS[metric].about)}", on_change=_set_topic, args=(metric, name),
+                         format_func=lambda words, counts=counts: f"{words} ({counts[words]:,})" if words in counts else words)
 
 
 def _read_words(table, country, known):
@@ -1285,15 +1356,17 @@ def _start_over():
     _any_kind()
 
 
+def start_columns():
+    """What Professional shows of a visitor's own rules at first."""
+    st.session_state.update(scan_columns=["Market Cap", "Forward P/E", "Return on Equity", "Revenue Growth"], scan_sort="Market Cap", scan_ascending=False, scan_ratio="")
+
+
 def draw_builder(table, saved):
     _draw_head(OWN)
     state, known = st.session_state, data.metrics()
-    if "scan_columns" in state:  # chosen in another country, which has other metrics
-        state["scan_columns"] = [name for name in state["scan_columns"] if name in known]
     if "scan_query" not in state:
         state["scan_query"] = scans.with_names(st.query_params.get("q", STARTER)[:scans.MAX_LENGTH])
-        state["scan_columns"] = ["Market Cap", "Forward P/E", "Return on Equity", "Revenue Growth"]
-        state["scan_sort"], state["scan_ascending"], state["scan_ratio"] = "Market Cap", False, ""
+        start_columns()
     query, answer, problem = state["scan_query"].strip(), None, None
     try:
         answer = scans.run_query(table, query) if query else (table, None, 0)
@@ -1340,7 +1413,8 @@ def _draw_rules(table, known):
     _draw_starts(table, parts)
     first = dict(list(topics.items())[:FIRST_TOPICS])
     with st.container(key="sc_topics"):
-        _draw_topics(first, parts)
+        _draw_topics(first, parts, table)
+        st.html('<p class="sc-beside">In brackets: how many stocks would fit.</p>')
         # A phone keeps the choices behind this, so that the stocks are close. page.js leaves it open after a press
         st.html(f'<details class="sc-rest"{"" if parts else " open"}><summary>Change These Rules</summary></details>')
     if others or kinds:
@@ -1349,37 +1423,11 @@ def _draw_rules(table, known):
                 st.button(f"Only {_few(kinds)} ✕", key="sc_kinds", on_click=_any_kind, help="Press to see every kind of company")
             for number, part in enumerate(others):
                 st.button(f"{plain_rule(part)} ✕".replace("$", "\\$"), key=f"sc_rule_{number}", on_click=_change_rules, kwargs={"drop": [part]}, help="Press to remove this rule")
-    with st.expander("More Rules and Columns"):
+    with st.expander("More Rules"):
         with st.container(key="sc_topics_more"):
-            _draw_topics({metric: topic for metric, topic in topics.items() if metric not in first}, parts)
-        st.html('<p class="sc-label">Add Any Other Rule</p>')
-        with st.container(key="sc_add"):
-            metric, sign, value, add = st.columns([3, 1.2, 1.2, 1.2], vertical_alignment="bottom")
-        metric.selectbox("Add a Rule", known, key="rule_metric", index=known.index("Return on Equity"), format_func=data.words, label_visibility="collapsed")
-        sign.selectbox("Sign", list(SAID), key="rule_sign", format_func=SAID.get, label_visibility="collapsed")
-        value.number_input("Value", value=10.0, key="rule_value", label_visibility="collapsed")
-        add.button("Add Rule", on_click=_add_rule, width="stretch")
-        st.text_area(
-            "Your Rules as Text", key="scan_query", height=110, max_chars=scans.MAX_LENGTH,
-            help="Join rules with AND, OR and NOT. Compare metrics with + - * / and brackets.",
-        )
-        st.multiselect("Columns", known, key="scan_columns", format_func=data.words, max_selections=MOST_COLUMNS)
-        left, right = st.columns(2)
-        left.text_input("Your Own Ratio", key="scan_ratio", placeholder="Cash / Market Cap", max_chars=200)
-        options = known + (["Your Ratio"] if state["scan_ratio"].strip() else [])
-        if state["scan_sort"] not in options:
-            state["scan_sort"] = options[0]
-        right.selectbox("Sort By", options, key="scan_sort", format_func=data.words)
-        right.toggle("Smallest First", key="scan_ascending")
-        st.html('<p class="sc-label">Every Metric You Can Use</p>')
-        tables.draw(
-            pd.DataFrame([
-                {"Metric": data.words(name), "Group": field.group, "Unit": data.unit_name(field.unit), "What It Means": data.words(field.about),
-                 "Also Written": ", ".join(field.aliases), "Stocks with a Value": int(table[field.column].notna().sum())}
-                for name, field in scans.FIELDS.items() if name in known
-            ]), hide_index=True, height=360,
-        )
-        st.caption(data.words("Write 15 for 15%, and 2 for $2 billion. Capital letters don't matter."))
+            _draw_topics({metric: topic for metric, topic in topics.items() if metric not in first}, parts, table)
+        query = state["scan_query"].strip()
+        data.link_to("Screener", f"All {len(known)} Measures in Professional", view="pro", **({"q": query} if query else {}))
 
 
 def _tightest(table, parts):
@@ -1410,7 +1458,6 @@ def _draw_fitting(table, saved, answer, problem):
         if problem:
             raise problem
         found, _, unknown = answer
-        ratio = scans.compute_ratio(table, state["scan_ratio"]) if state["scan_ratio"].strip() else None
     except scans.QueryError as error:
         st.warning(str(error).replace("$", "\\$"), icon=":material/edit:")
         return
@@ -1420,9 +1467,9 @@ def _draw_fitting(table, saved, answer, problem):
         del st.query_params["q"]
     fit = len(_in_filters(found, "custom")[0])
     tightest = _tightest(table, parts)
-    note = f"Out of {len(table):,}."
+    note = ""
     if tightest and tightest[1] > fit:
-        note += f' <span class="sc-loosen">Loosen {html.escape(tightest[0].partition(":")[0])} first: without that rule, {tightest[1]:,} would fit.</span>'
+        note += f' <span class="sc-loosen">{tightest[1]:,} without your rule on {html.escape(tightest[0].partition(":")[0])}.</span>'
     if parts:  # a phone keeps the choices closed, so it says them here
         note += f' <span class="sc-now">{html.escape(". ".join(_as_chosen(words, rules) for words, rules in grouped_rules(parts)))}.</span>'
     with blocks.block("stocks"):
@@ -1432,19 +1479,18 @@ def _draw_fitting(table, saved, answer, problem):
                 with st.popover("Save", icon=":material/bookmark:", key="sc_keep"):
                     _draw_save_named(saved, state["scan_query"])
         of_kind, kinds = _in_filters(table, "custom")
-        _draw_picture(table, _in_filters(found, "custom")[0], _sieve(table, query, (f"Only {_few(kinds)}", of_kind) if kinds else None, own=True), counted=True)
-        def why():
-            with st.container(key="sc_after"):
-                why_not_view.draw(table, query, plain_rule, _kinds(table))
-
-        if found.empty:
+        sieve = _tests(table, query, (f"Only {_few(kinds)}", of_kind) if kinds else None)
+        kept, used = _in_filters(found, "custom")[0], scans.metrics_in(query) if query else []
+        pair = [name for name in used if name != "Market Cap"][:2]
+        pair += [name for name in ("Revenue Growth", "Forward P/E") if name not in pair][:2 - len(pair)]
+        if kept.empty:
             _say("No stocks match right now.", "Loosen a rule to see some.")
-            why()
-            return
-        order = None if ratio is None or state["scan_sort"] in scans.FIELDS else ratio
-        draw_found(table, found, state["scan_columns"], state["scan_sort"], state["scan_ascending"], "custom", order, unknown,
-                   extra=_flags(found.index) | {CHART: _half_year} | ({} if ratio is None else {"Your Ratio": (ratio, "%,.3f")}), reasons_first=True, own=True)
-        why()
+        else:
+            _draw_board(table, kept, pair, "custom", sieve, unknown, used, [], {"q": query} if query else {})
+        with st.container(key="sc_after"):
+            why_not_view.draw(table, query, plain_rule, _kinds(table))
+            if not kept.empty:
+                _explain_board(kept, pair, used, unknown)
 
 
 def _draw_save_named(saved, query):
@@ -1468,8 +1514,17 @@ def _signs():
     return {sign: keys for sign, keys in fits.items() if keys}
 
 
+def _choose_view(grid):
+    """The same stocks as a list with the names of their lists, or as a grid with a column for each list."""
+    with st.container(key="sc_as", horizontal=True):
+        for name, params, is_open in (("List", {"view": "match"}, not grid), ("Grid", {"view": "match", "as": "grid"}, grid)):
+            with st.container(key=f"sc_as_{'on' if is_open else 'off'}", width="content"):
+                data.link_to("Screener", name, **params)
+
+
 def draw_match(table, matches):
     _draw_head(MOST)
+    grid = st.query_params.get("as") == "grid"
     signs, names = _signs(), {key: scan.name for key, scan in data.screens().items()}
     good = [key for sign, keys in signs.items() if sign != "Warnings" for key in keys]
     ranked = scans.best_matches(matches)
@@ -1478,7 +1533,9 @@ def draw_match(table, matches):
     rows = table.loc[top.index]
     with blocks.block("stocks"):
         with st.container(key="sc_most_head", horizontal=True, vertical_alignment="center"):
-            blocks.heading("most_title", f"The {len(top)} Stocks on the Most Lists", f"{len(good)} of our lists look for something good. {most_lists.rare(ranked['scans'], len(table), int(top['scans'].iloc[min(ROWS, len(top)) - 1]))}<span class='ml-key'> Growing 2 means two such lists.</span>")
+            least = int(top["scans"].iloc[min(ROWS, len(top)) - 1])
+            blocks.heading("most_title", f"{int((ranked['scans'] >= least).sum()):,} of {len(table):,} Stocks Are on {least} or More Lists", "A high count isn't a recommendation.")
+            _choose_view(grid)
             ticker = st.selectbox(
                 "Look Up a Stock", sorted(table.index), index=None, key="match_ticker", placeholder="Check any stock",
                 format_func=data.name_of(), label_visibility="collapsed",
@@ -1488,23 +1545,41 @@ def draw_match(table, matches):
         on = {sign: pd.Series({one: ", ".join(names[key] for key in keys if matches.at[one, key]) for one in top.index}, dtype=object) for sign, keys in signs.items()}
         values, _ = data.metric_columns(rows, ["Price", "1-Day Return"])
         shown = pd.DataFrame({"Ticker": rows["ticker"].to_numpy(), "Company": rows["company"].to_numpy(), "Lists": top["scans"].to_numpy(), **values, **{sign: texts.to_numpy() for sign, texts in on.items()}})  # for the download
-        st.html(_most_html(table, matches, rows, top, signs, names, good))
+        st.html(_grid_html(table, matches, rows, top, signs, names, good) if grid else _most_html(table, matches, rows, top, signs, names, good))
         with st.container(key="sc_most_foot", horizontal=True, vertical_alignment="center"):
-            st.html(f'<p class="sc-note"><b>Keep in Mind:</b> A high count isn\'t a recommendation. Lists of one kind measure similar things, so a stock on several kinds has more going for it and comes first where the count is the same. <span>Prices of {_day(data.load("prices").index.max())}.</span></p>')
+            st.html(f'<p class="sc-note">Similar lists find the same stocks. At the same count, more kinds of lists come first. <span>Prices of {_day(data.load("prices").index.max())}.</span></p>')
             _download(shown, "scan-match", st)
-        draw_chart(rows, data.load("prices"), "match", look.colors(False))
+        _offer_charts(rows, "match")
+
+
+def _was(table, matches, top, good):
+    """({ticker: good lists about a week ago} or None, that day in words)"""
+    changes = [data.list_change(key, matches.index[matches[key]], table.index) for key in good]
+    was = most_lists.counted(top["scans"].to_dict(), changes)
+    return was, f"{changes[0].since:%b} {changes[0].since.day}" if was else ""
+
+
+def _grid_html(table, matches, rows, top, signs, names, good):
+    """A column for each list, and which lists find the same stocks."""
+    was, since = _was(table, matches, top, good)
+    notes, write = list_board.warnings(rows, *reversed(load_flags())), data._writer("Market Cap")
+    sizes = scans.in_units(rows, "Market Cap")
+    counts = {key: int(matches[key].sum()) for keys in signs.values() for key in keys}
+    return most_lists.grid_html(
+        [most_lists.Line(ticker, countries.short(ticker), tables.plain_name(rows.at[ticker, "company"]), int(top.at[ticker, "scans"]), was[ticker] if was else None, int(top.at[ticker, "kinds"]),
+                         "n/a" if pd.isna(sizes[ticker]) else write(sizes[ticker]), notes[ticker], {key for keys in signs.values() for key in keys if matches.at[ticker, key]}) for ticker in top.index],
+        {WARNING if sign == "Warnings" else sign: [(key, names[key], counts[key]) for key in keys] for sign, keys in signs.items()}, WARNING, since, most_lists.overlaps(matches[good], names))
 
 
 def _most_html(table, matches, rows, top, signs, names, good):
-    changes = [data.list_change(key, matches.index[matches[key]], table.index) for key in good]
-    was = most_lists.counted(top["scans"].to_dict(), changes)
-    since = f"{changes[0].since:%b} {changes[0].since.day}" if was else ""
+    was, since = _was(table, matches, top, good)
+    notes = list_board.warnings(rows, *reversed(load_flags()))
     charts, prices, moves = _charts(rows.index), scans.in_units(rows, "Price"), scans.in_units(rows, "1-Day Return")
     write, kinds = data._writer("Price"), {key: SAID_SHORT.get(sign, sign) if sign != "Other Signs" else OTHERS_SAID.get(data.screens()[key].group, "") for sign, keys in signs.items() for key in keys}
     on = lambda ticker, keys: [(key, names[key], kinds[key]) for key in keys if matches.at[ticker, key]]
     return most_lists.board_html([most_lists.Stock(
         ticker, countries.short(ticker), tables.plain_name(rows.at[ticker, "company"]), "n/a" if pd.isna(prices[ticker]) else write(prices[ticker]), None if pd.isna(moves[ticker]) else float(moves[ticker]),
-        on(ticker, good), on(ticker, signs.get("Warnings", ())), was[ticker] if was else None, charts.get(ticker),
+        on(ticker, good), on(ticker, signs.get("Warnings", ())), was[ticker] if was else None, charts.get(ticker), notes[ticker],
     ) for ticker in top.index], since, ROWS)
 
 
@@ -1547,9 +1622,13 @@ def draw_stock_scans(ticker, matches):
 def draw_scans(colors):
     draw_style(colors)
     basket_view.draw_style(colors)
-    table, matches = in_scope(data.scan_table()), in_scope(data.scan_matches())
     address, saved = st.query_params, _saved()
-    if "beat" in address:
+    wide = address.get("view") == "pro"
+    table, matches = in_scope(data.scan_table(), wide), in_scope(data.scan_matches(), wide)
+    if wide:
+        import screener_pro  # here, as it uses this file
+        screener_pro.draw(table, matches, saved)
+    elif "beat" in address:
         draw_beat(table)
     elif "q" in address or address.get("view") == "build":
         draw_builder(table, saved)

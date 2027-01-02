@@ -753,6 +753,23 @@ def test_a_page_that_the_browser_draws_says_that_it_is_loading(site):
         assert f'else document.documentElement.setAttribute("data-waiting", "{waits_for}")' in text and f"[data-waiting={waits_for}]" in text
 
 
+def test_professional_on_the_screener_follows_its_rules():
+    _visit("""
+import re
+fit = lambda visit: int(re.search(r">([\\d,]+) (?:Fit|Fits|Stock)", visit.page.html().partition("st-key-pro_found")[2] or visit.page.html())[1].replace(",", ""))
+visit = visits.open("screener", {"view": "pro"})
+before = visit.page.html()
+assert "Just Missed" in before and "Rules as Text" in before
+fewer = visits.press(visit, "pro_drop_0")
+assert "q=" in fewer.link and "PEG" not in fewer.link
+again = visits.open("screener", {"view": "pro", "q": "Revenue Growth > 8.5"})
+assert 'value="8.5"' in again.page.html()
+none = visits.open("screener", {"view": "pro", "q": "Revenue Growth > 99999"})
+broken = visits.open("screener", {"view": "pro", "q": "Revenue Growth >"})
+assert "Traceback" not in none.page.html() + broken.page.html()
+""")
+
+
 def test_old_addresses_of_the_screener_still_lead_somewhere():
     _visit("""
 for old, (page, kept) in {

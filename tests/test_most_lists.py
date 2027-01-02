@@ -64,3 +64,16 @@ def test_every_idea_to_start_from_can_be_read_and_chosen_from_the_usual_figures(
 
 def test_the_styles_can_be_written():
     assert ".ml " in most_lists.styles(look.colors(False)) and library.KINDS
+
+
+def test_the_grid_marks_each_list_and_names_its_warnings():
+    signs = {"Growing": [("fast", "Fast Growers", 151), ("up", "Forecasts Going Up", 149)], "Warning Signs": [("print", "Printing New Shares", 116)]}
+    line = most_lists.Line("A&B", "A&B", "<b>x</b>", 2, 3, 1, "$4B", [("bad", "Customers Owe More"), ("minor", "Many New Shares")], {"fast", "up", "print"})
+    page = most_lists.grid_html([line], signs, "Warning Signs", "Dec 24", [("Fast Growers", "Forecasts Going Up", 60, 149)])
+    assert page.count('class="mg-yes"') == 2 and page.count('class="mg-no"') == 1 and "1 Serious" in page and "60 of 149" in page
+    assert '<td class="mg-few mg-yes">2</td>' in page and '<td class="mg-few mg-no">1</td>' in page and "<b>x</b>" not in page
+
+
+def test_lists_that_find_the_same_stocks_come_first():
+    matches = pd.DataFrame({"a": [1, 1, 1, 0], "b": [1, 1, 0, 0], "c": [0, 0, 1, 1]}).astype(bool)
+    assert most_lists.overlaps(matches, {"a": "A", "b": "B", "c": "C"}) == [("A", "B", 2, 2), ("A", "C", 1, 2), ("B", "C", 0, 2)]

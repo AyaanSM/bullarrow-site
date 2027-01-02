@@ -81,5 +81,5 @@ def test_a_choice_of_sector_is_the_first_step():
 def test_it_never_names_a_stock():
     table = tool_data.scan_table()
     found = scans.run_query(table, "Revenue Growth > 20")[0]
-    page = list_picture.sieve(table, [["Revenue Growth > 20"]], ["Revenue Growth over 20%"]) + list_picture.day_html(found, table, "December 30", C) + list_picture.strip_html(found, len(table), "December 30")
+    page = list_picture.sieve(table, [["Revenue Growth > 20"]], ["Revenue Growth over 20%"]) + list_picture.day_html(found, table, "December 30", C)
     assert not any(f">{company}<" in page for company in found["company"])

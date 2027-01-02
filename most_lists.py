@@ -10,6 +10,7 @@ import html
 from typing import NamedTuple
 from urllib.parse import quote
 
+import list_board
 import list_picture
 import live_marks as live
 import market_board as board
@@ -25,6 +26,20 @@ class Stock(NamedTuple):
     bad: list  # the same for warnings
     was: int | None  # good lists it was on about a week ago
     chart: str | None  # address of a picture
+    notes: list = ()  # (kind, words) of what else to look out for, from list_board.warnings()
+
+
+class Line(NamedTuple):
+    """One stock in the grid."""
+    ticker: str
+    short: str
+    company: str
+    count: int  # of good lists
+    was: int | None
+    kinds: int
+    size: str
+    notes: list
+    on: set  # keys of its lists
 
 
 def counted(now, changes):
@@ -65,6 +80,8 @@ def _row(stock, since):
         return (f"<span><b>{html.escape(kind)}</b> {first}</span>" if kind else first) + "".join(f", {one}" for one in others)  # what they look for never stands alone at the end of a line
 
     warned = f'<span class="ml-bad">{lists(stock.bad)}</span>' if stock.bad else ""
+    told = [note for note in stock.notes if note[0] != "none"]
+    warned += f'<span class="lb-notes">{list_board.notes_html(told)}</span>' if told else ""
     grouped = "".join(f"<span>{lists(own, kind)}</span>" for kind, own in ((kind, [one for one in stock.good if one[2] == kind]) for kind in dict.fromkeys(one[2] for one in stock.good)))
     warnings = f'<em> and {len(stock.bad)} {"Warning" if len(stock.bad) == 1 else "Warnings"}</em>' if stock.bad else ""
     change = "" if stock.change is None else f'<span class="ml-{list_picture.way(stock.change)}"{live.move(stock.ticker)}>{list_picture.moved(stock.change)}</span>'
@@ -84,6 +101,46 @@ def board_html(stocks, since, first):
         f'<ol>{"".join(rows[:first])}</ol>{rest}</section>')
 
 
+def overlaps(matches, names, most=6):
+    """[(a list, another, stocks on both, stocks on the smaller one)] of those that find the same stocks most."""
+    counts, out = matches.sum(), []
+    for at, one in enumerate(matches):
+        for other in list(matches)[at + 1:]:
+            smaller = int(min(counts[one], counts[other]))
+            if smaller:
+                out.append((names[one], names[other], int((matches[one] & matches[other]).sum()), smaller))
+    return sorted(out, key=lambda pair: -pair[2] / pair[3])[:most]
+
+
+def _flags(notes):
+    bad, minor = (sum(kind == which for kind, _ in notes) for which in ("bad", "minor"))
+    if bad or minor:
+        return f'<b class="mg-{"bad" if bad else "minor"}">{bad or minor} {"Serious" if bad else "Minor"}</b>'
+    said = next((words for kind, words in notes if kind == "none"), "")
+    return "None" if said == list_board.NOTHING else list_board.PARTLY if list_board.PARTLY in said else said
+
+
+def grid_html(lines, signs, warning, since, twice):
+    """signs are {what lists look for: [(key, name, stocks on it)]}, and warning is the one that isn't good. A phone shows how many of each kind instead of every list."""
+    keys = [(key, sign == warning, at == 0) for sign, own in signs.items() for at, (key, _, _) in enumerate(own)]
+    top = "".join(f'<th colspan="{len(own)}" class="mg-all mg-first" scope="colgroup">{html.escape(sign)}</th>' for sign, own in signs.items())
+    names = "".join(f'<th class="mg-all mg-name{" mg-first" if not at else ""}" scope="col"><a href="screener?scan={quote(key)}" target="_self">{html.escape(name)}</a></th>' for own in signs.values() for at, (key, name, _) in enumerate(own))
+    few = "".join(f'<th class="mg-few mg-name" scope="col"><span>{html.escape(sign)}</span></th>' for sign in signs)
+    sizes = "".join(f'<td class="mg-all{" mg-first" if not at else ""}">{count:,}</td>' for own in signs.values() for at, (_, _, count) in enumerate(own))
+    rows = ""
+    for line in lines:
+        cells = "".join(f'<td class="mg-all{" mg-first" if first else ""}">{f"""<i class="mg-{"no" if bad else "yes"}"><span class="sc-hear">Yes</span></i>""" if key in line.on else ""}</td>' for key, bad, first in keys)
+        counts = [(sum(key in line.on for key, _, _ in own), sign == warning) for sign, own in signs.items()]
+        cells += "".join(f'<td class="mg-few{(" mg-no" if bad else " mg-yes") if count else ""}">{count or ""}</td>' for count, bad in counts)
+        rows += (f'<tr><th scope="row"><a href="stock?stock={quote(line.ticker)}" target="_self" title="{html.escape(line.company, quote=True)}"><b>{html.escape(line.short)}</b></a></th>'
+                 f'<td><b>{line.count}</b></td>{f"<td class=mg-wide>{line.was}</td>" if since else ""}<td class="mg-wide">{line.kinds}</td><td class="mg-wide">{html.escape(line.size)}</td><td class="mg-words">{_flags(line.notes)}</td>{cells}</tr>')
+    span = '<th rowspan="2" scope="col"'
+    both = "".join(f'<li><span>{html.escape(one)} and {html.escape(other)}</span><b>{count:,} of {smaller:,}</b><i><u style="width:{count / smaller:.0%}"></u></i></li>' for one, other, count, smaller in twice)
+    return (f'<section class="mg"><div class="scrolls"><table><thead><tr>{span}>Stock</th>{span}>Lists</th>{f"{span} class=mg-wide>{since}</th>" if since else ""}{span} class="mg-wide">Kinds</th>{span} class="mg-wide">Market Cap</th>{span} class="mg-words">Red Flags</th>{top}{few.replace("<th ", """<th rowspan="2" """)}</tr><tr>{names}</tr></thead>'
+            f'<tbody><tr class="mg-sum"><th scope="row">Stocks on It</th><td></td>{"<td class=mg-wide></td>" if since else ""}<td class="mg-wide"></td><td class="mg-wide"></td><td class="mg-words"></td>{sizes}{"<td class=mg-few></td>" * len(signs)}</tr>{rows}</tbody></table></div>'
+            f'<aside><h3>Lists That Find the Same Stocks</h3><p>Stocks of the smaller list that are on both.</p><ul>{both}</ul></aside></section>')
+
+
 def rare(counts, total, at_least):
     """How unusual such a count is, in a sentence. counts are the lists each stock is on."""
     many = int((counts >= at_least).sum())
@@ -94,6 +151,11 @@ def styles(c):
     grid = "13rem 9.8rem minmax(0, 1fr) 9rem 5.8rem"
     down = board.FALLING["light" if c["surface"] == "#ffffff" else "dark"]
     return f"""
+.mg {{display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem;}} .mg .scrolls {{overflow-x: auto; border: 1px solid {c["line"]}; border-radius: 14px;}} .mg table {{width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--table); font-variant-numeric: tabular-nums;}} .mg :is(th, td) {{padding: .32rem .45rem; border-bottom: 1px solid {c["line"]}; text-align: center; font-weight: 400; line-height: 1.3; white-space: nowrap;}} .mg tr:last-child :is(th, td) {{border-bottom: 0;}} .mg thead th {{color: {c["muted"]}; font-size: var(--small); vertical-align: bottom;}} .mg thead tr:first-child .mg-all {{color: {c["ink"]}; font-weight: 600; white-space: normal;}}
+.mg :is(th:first-child:not(.mg-name), tbody th) {{text-align: left; position: sticky; left: 0; background: {c["surface"]}; z-index: 1;}} .mg tbody th a {{display: flex; align-items: center; gap: .5rem; color: {c["ink"]}; text-decoration: none;}} .mg tbody th a:hover {{text-decoration: underline;}} .mg .logo {{width: 1.6rem; height: 1.6rem;}} .mg-first {{border-left: 1px solid {c["line"]};}} .mg .mg-name {{height: 9.6rem; padding: .4rem .1rem;}} .mg-name :is(a, span) {{writing-mode: vertical-rl; transform: rotate(180deg); color: {c["muted"]}; text-decoration: none; max-height: 9rem; white-space: normal; line-height: 1.2; text-align: left;}} .mg-name a:hover {{color: {c["ink"]}; text-decoration: underline;}}
+.mg i {{display: inline-block; width: 15px; height: 15px; border-radius: 4px; vertical-align: middle;}} .mg i.mg-yes {{background: {c["up"]};}} .mg i.mg-no {{background: {down};}} .mg-sum :is(th, td) {{background: {c["tint"]} !important; color: {c["muted"]}; font-size: var(--small);}} .mg b.mg-bad {{color: {down};}} .mg b.mg-minor {{color: {c["watch"]};}} .mg .mg-few {{display: none;}} .mg td b {{font-weight: 600;}} @media (hover: hover) {{.mg tbody tr:hover :is(th, td) {{background: {c["tint"]};}}}}
+.mg h3 {{margin: 0; padding: 0; font-size: var(--text); font-weight: 600;}} .mg p {{margin: .2rem 0 .6rem; color: {c["muted"]}; font-size: var(--small);}} .mg ul {{list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem;}} .mg li {{display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .8rem; padding: .5rem 0; margin: 0; border-top: 1px solid {c["line"]}; font-size: var(--small); line-height: 1.35;}} .mg li i {{grid-column: 1 / -1; width: 100%; height: 8px; background: {c["tint"]}; overflow: hidden;}} .mg li u {{display: block; height: 100%; background: {c["herd"]}; border-radius: 4px;}}
+@media (max-width: 800px) {{.mg .mg-all, .mg .mg-wide, .mg .mg-sum {{display: none;}} .mg .mg-few {{display: table-cell;}} .mg .scrolls {{margin: 0 -1rem; border-width: 1px 0; border-radius: 0;}} .mg :is(th, td) {{padding: .55rem .15rem; white-space: normal;}} .mg :is(th:first-child:not(.mg-name), tbody th) {{padding-left: .8rem;}} .mg .mg-name {{height: 7.4rem;}} .mg td.mg-yes {{background: {c["up_tint"]}; color: {c["up"]}; font-weight: 600;}} .mg td.mg-no {{background: {c["tag_down"]}; color: {c["on_tag"]}; font-weight: 600;}} .mg td.mg-words {{font-size: var(--small);}} .mg ul {{grid-template-columns: 1fr;}} .mg tbody th a {{min-height: 1.8rem; gap: .35rem;}} .mg .logo {{width: 1.35rem; height: 1.35rem;}}}}
 .ml-key {{display: none;}} .ml {{border: 1px solid {c["line"]}; border-radius: 14px; overflow: hidden;}} .ml ol {{list-style: none; margin: 0; padding: 0;}} .ml :is(li, .ml-head) {{display: grid; grid-template-columns: {grid}; gap: 0 1.3rem; align-items: center; margin: 0; padding: .7rem 1rem;}}
 .ml li {{border-top: 1px solid {c["line"]};}} .ml-head {{color: {c["muted"]}; font-size: var(--small); padding: .5rem 1rem !important;}} .ml-head span:last-child, .ml-price {{text-align: right;}} .ml details ol {{border-top: 0;}}
 @media (hover: hover) {{.ml li:hover {{background: {c["tint"]};}}}}
