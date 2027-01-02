@@ -2561,3 +2561,52 @@ tr:focus-visible {
         padding-inline: 8px;
     }
 }
+/* phones: the results stay in sight above the sliders, so only the figures. What they mean stands under the sliders */
+.resn {
+    display: none;
+}
+@media (max-width: 599px) {
+    .wi .res b + small {
+        display: none;
+    }
+    .wi .resn {
+        display: grid;
+    }
+    .resn dt,
+    .rec td:first-child {
+        white-space: normal;
+    }
+    .resn dt {
+        flex: 0 0 40%;
+    }
+    .rec .of {
+        display: none;
+    }
+    .rows .who b,
+    .alr .who b {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        line-height: 1.2;
+    }
+}
+@media print {
+    .cmp table {
+        min-width: 0 !important;
+    }
+    .cmp .who b {
+        white-space: normal;
+        overflow: visible;
+    }
+    .cmp td,
+    .cmp th {
+        padding: 3px 6px !important;
+        font-size: 11px;
+    }
+    .cmp button[data-rm],
+    .cmp input,
+    .cmp .bt {
+        display: none !important;
+    }
+}
