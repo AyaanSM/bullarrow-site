@@ -390,3 +390,31 @@ def test_a_last_quarter_above_the_nine_months_before_stays_a_quarter_if_the_two_
     assert statements.fix_fourth_quarters({"Revenues": [nine, last, year]})["Revenues"] == [nine, last, year]  # Tesla in 2012
     whole = fields(274, 365, 413.0)
     assert statements.fix_fourth_quarters({"Revenues": [nine, whole]})["Revenues"] == [nine, whole._replace(start=0)]
+
+
+def moved_its_year():
+    """The same company after its year moved from December to January: a January on its own, and then quarters that end in April and July."""
+    rows = [("NetIncomeLoss", "2026-01-01", "2026-01-31", "2026-06-05", 5e6)]
+    for start, end, sales, profit in (("2026-02-01", "2026-04-30", 300e6, 41e6), ("2026-05-01", "2026-07-31", 310e6, 43e6)):
+        rows += [("Revenues", start, end, "2026-09-05", sales), ("NetIncomeLoss", start, end, "2026-09-05", profit), day("Assets", end, 2500e6, "2026-09-05")]
+    return company(*rows)
+
+
+def test_a_company_that_moved_its_fiscal_year_keeps_its_newest_quarters():
+    table = statements.build(moved_its_year(), TODAY)
+    quarter = table[table["kind"].eq("quarter")].set_index("periodEnd")
+    assert list(quarter.index[-4:]) == ["2025-09-30", "2025-12-31", "2026-04-30", "2026-07-31"]
+    assert list(quarter["revenue"].iloc[-2:]) == [300.0, 310.0] and quarter["assets"].iloc[-1] == 2500.0
+
+
+def test_quarters_with_a_gap_are_not_added_up_to_twelve_months():
+    table = statements.build(moved_its_year(), TODAY)
+    assert not table["kind"].eq("ttm").any()
+    ends = table.loc[table["kind"].eq("quarter"), "periodEnd"]
+    assert list(statements.four_in_a_row(ends))[-3:] == [True, False, False]
+
+
+def test_a_past_taken_over_from_another_company_is_not_joined_to_its_quarters():
+    other = filed(("NetIncomeLoss", "2025-08-01", "2026-07-31", "2026-09-05", 90e6))
+    table = statements.build(pd.concat([moved_its_year(), other], ignore_index=True), TODAY)
+    assert table["periodEnd"].max() == "2025-12-31"
