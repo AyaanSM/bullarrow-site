@@ -90,3 +90,10 @@ def test_the_styles_of_both_work_in_light_and_dark():
     for dark in (False, True):
         styles = list_board.styles(look.colors(dark))
         assert styles.count("{") == styles.count("}") and "{{" not in styles and not re.search(r"<\w", styles)
+
+
+def test_a_phone_gets_each_part_as_a_line_with_its_number():
+    import screener_pro
+    page = screener_pro._folds("<section><h3>Just Missed: <b>28</b></h3><p>x</p></section><section class=a><h3>Sectors on This List</h3></section>", {"Sectors": "Energy 3"})
+    assert "<summary><span>Just Missed</span><b>28</b></summary></details><h3>Just Missed: <b>28</b></h3><p>x</p>" in page  # a computer still gets its title
+    assert "<section class=a><details" in page and "<span>Sectors</span><b>Energy 3</b>" in page
