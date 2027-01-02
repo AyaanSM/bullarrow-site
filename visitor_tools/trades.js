@@ -172,14 +172,18 @@ async function tool(data, host, root) {
         if (S.day !== FIRST) asked.set("day", S.day);
         if (S.tab === "contracts" && S.open) asked.set("contract", S.open);
         if (S.tab === "stocks" && S.stock) asked.set("of", S.stock);
+        if (!asked.size && location.search) asked.set("tab", "overview"); // search_box/page.js doesn't count a step to the plain address at once
         return `${location.pathname}${asked.size ? `?${asked}` : ""}`;
     }
     function readAddress() {
         const asked = new URLSearchParams(location.search), tab = asked.get("tab");
         Object.assign(S, fresh(), { tab: TABS.some(([key]) => key === tab) ? tab : "overview", day: data.days[asked.get("day")] ? asked.get("day") : FIRST, open: asked.get("contract"), stock: asked.get("of"), mark: null });
     }
-    const go = (step) => { // a step that Back undoes, or only the newest address
-        if (step) { history.replaceState({ ...history.state, trades: true, at: scrollY }, ""); history.pushState({ ...history.state, at: 0 }, "", address()); } else history.replaceState({ ...history.state, trades: true }, "", address());
+    const go = (change) => { // change is a step that Back undoes. Without one, only the address is renewed
+        history.replaceState({ ...history.state, trades: true, at: scrollY }, "");
+        if (!change) return history.replaceState(history.state, "", address());
+        change();
+        history.pushState({ ...history.state, at: 0 }, "", address()); // after the change, as search_box/page.js takes a push of the same address for none
     };
 
     // ---------------------------------------------------------------- pieces
@@ -395,13 +399,11 @@ async function tool(data, host, root) {
     }
     const again = (one) => { $(".wi").innerHTML = whatIf(one); };
     const change = (what) => { Object.assign(S, what); draw(); };
-    const step = (what, place = 0) => { go(true); Object.assign(S, what); go(false); draw(place); };
+    const step = (what, place = 0) => { go(() => Object.assign(S, what)); draw(place); };
     async function another(day) {
         $("main").inert = true;
         try { await take(day); } catch (error) { console.error(error); $(".day").value = S.day; return; } finally { $("main").inert = false; }
-        go(true);
-        Object.assign(S, { day, pick: null, open: null, way: 0, mark: null, shown: 40 });
-        go(false);
+        go(() => Object.assign(S, { day, pick: null, open: null, way: 0, mark: null, shown: 40 }));
         draw();
     }
     const press = {
@@ -446,6 +448,6 @@ async function tool(data, host, root) {
     await take(S.day);
     const asked = X.find((one) => one.id === S.open) ?? (S.stock && X.find((one) => one.ticker === S.stock));
     if (asked) S.fund = asked.fund;
-    go(false);
+    go();
     draw();
 }
