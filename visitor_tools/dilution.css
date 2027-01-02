@@ -2938,3 +2938,14 @@ tr:focus-visible {
         margin-bottom: 0;
     }
 }
+@media print, (min-width: 700px) {
+    /* ten signs in two columns, so that two pages are enough */
+    .rsg {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 28px;
+    }
+    .rsg .sg {
+        grid-template-columns: minmax(0, 1fr) 60px 36px;
+    }
+}
