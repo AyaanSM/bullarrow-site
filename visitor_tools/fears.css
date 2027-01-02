@@ -181,7 +181,25 @@ circle { fill: var(--c-watch-mark); }
 .hm th, .hm td { height: 31px; padding: 0 1px; text-align: center; border: 0; }
 .hm th { font-size: 12px; }
 .hm th:first-child, .hm td:first-child { padding: 0 8px 0 0; text-align: left; }
+<<<<<<< HEAD
+.hm td button:not(.link) { display: block; width: 100%; min-width: 38px; line-height: 27px; text-align: center; background: color-mix(in srgb, var(--c-watch-mark) var(--s), var(--back)); border-radius: 4px; }
+.hm td button:not(.link):hover { outline: 2px solid var(--ink); }
+.hm td .less { background: color-mix(in srgb, var(--m) calc(var(--s) * .5), var(--back)) !important; }
+.key { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 12.5px; color: var(--m); }
+.key i { width: 120px; height: 8px; background: linear-gradient(90deg, var(--back), var(--c-watch-mark)); border: 1px solid var(--l); border-radius: 4px; }
+.crowd + .bt { margin: 10px 0 4px; }
+.two { margin-top: 12px; }
+.hm td { padding-block: 1px; }
+.own-tie { padding: 8px 0 2px 12px; }
+.own-tie p { margin: 4px 0; }
+.half { fill: var(--m); opacity: .2; stroke: none; }
+.only { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.only .se { width: 180px; }
+.rec { margin-top: 8px; }
+.rec th { white-space: normal; line-height: 1.25; }
+=======
 .hm i { display: block; min-width: 38px; font-style: normal; line-height: 27px; background: color-mix(in srgb, var(--c-watch-mark) var(--s), var(--back)); border-radius: 4px; }
+>>>>>>> origin/claude/project-thread-feedng
 .yy summary { display: grid; grid-template-columns: 48px 120px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 36px; cursor: pointer; list-style: none; border-bottom: 1px solid var(--l); }
 .yy summary::-webkit-details-marker { display: none; }
 .yy small { font-size: 13px; color: var(--m); }
