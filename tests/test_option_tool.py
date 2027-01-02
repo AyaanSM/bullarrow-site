@@ -101,3 +101,10 @@ def test_what_a_pair_can_have_been(tmp_path):
 
 def test_points_add_up_to_the_most():
     assert sum(map(int, re.search(r"STEPS = \[(.*?)\]", options_view.script())[1].split(","))) == activity.MOST_POINTS
+
+
+def test_the_finished_page_has_a_list_without_its_script():
+    """Search engines and browsers without scripts read it."""
+    words = options_view.list_html(DAY, made())
+    assert "Options of Dec 28, 2026" in words and '<a href="/stock/AAA">Acme</a></th><td>$110 Call</td><td>Jan 15, 2027</td><td>6,000</td>' in words
+    assert words.count("<tr><th>") == 2 and "Beta" not in words  # one of each stock, and no funds

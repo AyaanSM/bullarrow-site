@@ -307,7 +307,7 @@ const CHECKS = {
         await page.goto(`${page.url().split("?")[0]}?old=1`, { waitUntil: "load" }); // the page before it
         await page.locator(".to-main").waitFor();
     },
-    "/options?new=1": async (page) => { // the new page, visitor_tools/trades.js
+    "/options": async (page) => { // visitor_tools/trades.js
         const part = (find) => page.locator(`.optiontool ${find}`), said = (find) => part(find).first().innerText();
         await part(".an h2").waitFor();
         await page.waitForFunction(() => document.documentElement.dataset.lookedAfter); // search_box/page.js counts the steps of Back from here on
@@ -331,6 +331,10 @@ const CHECKS = {
             const odd = /undefined|null|NaN|Infinity/.exec(await said("main"));
             if (odd) throw new Error(`${name} says ${odd[0]}`);
         }
+        await page.locator(".optiontool .top a").click();
+        await page.locator(".st-key-op_picks .list-title").first().waitFor(); // it has the same styles, and nothing may hide it
+        await page.locator(".st-key-page_tabs a").first().click();
+        await part(".top").waitFor();
     },
     "/strategies": async (page) => { // visitor_tools/strategies.js
         const part = (find) => page.locator(`.strategytool ${find}`), said = (find) => part(find).first().innerText();
