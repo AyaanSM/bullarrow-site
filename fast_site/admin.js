@@ -10,7 +10,7 @@
 //   /admin/data/...             questions to the data service, before programs may ask, see data_admin.js
 //   /admin/check-up             a check-up of funds and portfolios, see check_up.js
 //   /admin/takeovers            takeovers with their odds, see odds.js
-//   /admin/fund-reports         leads to /fund-reports, which everybody can open and where only admins see the grades, see fund_report.js. ?new=1 is its new page
+//   /admin/fund-reports         the older page, the only one with the grades, see fund_report.js. /fund-reports is for everybody and has none
 //   /admin/pages                the pages for admins that stand under Insights in the site's menu, see startAdminPages in site.js
 //   /admin/overview, /posts, /records, /file, and POST /admin/post, /add, /numbers, /network     the other tabs, see desk.js
 //
@@ -23,7 +23,7 @@ import { PAGE } from "./admin_page.js";
 import { aboutEmails } from "./alerts.js";
 import { checkUp, checkUpPage } from "./check_up.js";
 import { desk } from "./desk.js";
-import { fundReport, fundReportPage, newReportPage, openReport, openReportPage } from "./fund_report.js";
+import { fundReport, fundReportPage, newReportPage, openReport } from "./fund_report.js";
 import { historyFiles } from "./history_files.js";
 import { bothOf, homeOf } from "./join.js";
 import { dataPage } from "./data_admin.js";
@@ -143,7 +143,7 @@ async function pageFor(env, url, page, frame = "", open = false) {
     } });
 }
 
-const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": null, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
+const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": fundReportPage, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
 
 // Under Insights, after the pages for everybody, each with an icon of its own: make_icons.py puts these in the font. One that isn't among PAGES yet is left out
 const LISTED = [["Company Financial History", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
@@ -154,8 +154,7 @@ export async function admin(request, env, context, url) {
     const who = await adminOf(request, env), what = url.pathname.slice("/admin/".length), reading = request.method === "GET";
     if (Object.hasOwn(PAGES, url.pathname)) {
         if (!reading) return null;
-        if (who?.fresh && what === "fund-reports") return Response.redirect(new URL(`/fund-reports${url.search}`, url).href, 302); // the page for everybody, where an admin sees the grade too
-        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname](), url.pathname === "/admin" ? "" : "/admin/frame");
+        if (who?.fresh) return what === "history" ? historyFiles(env, url) : what === "data" ? dataPage(env, url) : pageFor(env, url, PAGES[url.pathname](), url.pathname === "/admin" ? "" : what === "fund-reports" ? "/fund-reports" : "/admin/frame");
         const isOut = !/(^|;\s*)offherd_signed_in=1/.test(request.headers.get("cookie") ?? "");
         return who || isOut ? new Response(null, { status: 302, headers: { location: `/sign-in/google?back=${url.pathname}`, "cache-control": "no-store" } }) : null;
     }
@@ -192,13 +191,9 @@ export async function admin(request, env, context, url) {
     }
 }
 
-const AGAIN = '<p class="note"><a href="/admin/fund-reports">Sign in again to see the grades</a></p>'; // for an admin who signed in more than a day ago
-
-/** Fund Reports, for everybody: an admin gets the page with the grades, and visitors the one without. null for every other address. */
+/** Fund Reports, for everybody and without the grades, which are at /admin/fund-reports. null for every other address. */
 export async function openReports(request, env, url, tooMany) {
     if (!/^\/fund-reports(\/|$)/.test(url.pathname) || request.method !== "GET" || !env.BACKUPS) return null;
     if (url.pathname !== "/fund-reports") return (await tooMany(request, env)) ? "slower" : openReport(env, url, url.pathname.slice(1));
-    if (url.searchParams.get("new") === "1") return pageFor(env, url, newReportPage(), "/fund-reports"); // until it takes the place of the page below. Not for search engines
-    const who = await adminOf(request, env);
-    return pageFor(env, url, who?.fresh ? fundReportPage() : who ? openReportPage().replace("<main>", () => `<main>${AGAIN}`) : openReportPage(), "/fund-reports", true);
+    return pageFor(env, url, newReportPage(), "/fund-reports", true); // the way back to the page before: openReportPage() in its place
 }
