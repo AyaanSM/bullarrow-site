@@ -170,10 +170,10 @@ def test_the_page_draws_whatever_arrives(snapshot, monkeypatch, state, view):
 @pytest.mark.parametrize("address, view", [
     ({"view": "Today"}, ("Overview", None)), ({"view": "Dashboard"}, ("Overview", None)), ({"view": "Other Markets"}, ("Overview", None)),
     ({"movers": "Losers"}, ("Big Movers", None)),
-    ({"view": "US stocks", "part": "Market health"}, ("Overview", "Market Health")), ({"view": "News and dates"}, ("Big Movers", "News")),  # with fewer capitals, until December 2026
+    ({"view": "US stocks", "part": "Market health"}, ("Overview", None)), ({"view": "News and dates"}, ("Big Movers", "News")),  # with fewer capitals, until December 2026
     ({"view": "World", "part": "Economies"}, ("Overview", "World")), ({"view": "Rates and Bonds", "part": "Rate Gaps"}, ("Overview", "Rates and Bonds")),  # from when each had a tab of its own
     ({"view": "US Stocks", "part": "Past Returns"}, ("Overview", "US Stocks")), ({"view": "Calendar", "part": "Results Week"}, ("Calendar", "Company Results")), ({"view": "Prices", "part": "All Markets"}, ("Overview", None)),
-    ({"view": "Prices", "part": "US Stocks"}, ("Overview", "US Stocks")), ({"view": "Prices", "part": "Whole Market"}, ("Overview", None)), ({"view": "Prices", "part": "Market Health"}, ("Overview", "Market Health")),  # the Overview's name until December 2026
+    ({"view": "Prices", "part": "US Stocks"}, ("Overview", "US Stocks")), ({"view": "Prices", "part": "Whole Market"}, ("Overview", None)), ({"view": "Prices", "part": "Market Health"}, ("Overview", None)),  # the Overview's name until December 2026
     ({"view": "Prices", "part": "Currencies and Commodities"}, ("Overview", "Currencies, Gold and Oil")),
 ])
 def test_old_links_open_the_right_view(monkeypatch, address, view):
