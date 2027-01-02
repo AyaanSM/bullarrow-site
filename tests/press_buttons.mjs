@@ -144,56 +144,6 @@ const CHECKS = {
         await page.locator("[data-answers] :is(.wa, .cr) h3", { hasText: "Apple" }).waitFor();
     },
     "/company-worries": async (page) => {
-        if (!(await page.locator('[data-part="offherd_worries"]').count())) return; // built without the private texts
-        await page.locator(".cw-fears [data-fear]").nth(1).click(); // another fear in the large picture
-        await page.locator('.cw-fears [data-fear="1"][aria-pressed="true"]').waitFor();
-        await page.locator(".cw-heat tbody [data-word]").first().waitFor();
-        const past = page.locator('.cw-spans [data-span="1"]');
-        if (await past.count()) { await past.click(); await page.locator(".cw-two .cw-card[data-word]").nth(3).waitFor(); }
-        await page.locator(".cw-ask input").fill("tariffs");
-        await page.keyboard.press("Enter");
-        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
-        await page.reload({ waitUntil: "load" }); // the address of a search, as somebody would send it
-        await page.locator(".cw-list details[open] blockquote mark").first().waitFor();
-        await page.goBack(); // one step back, not out of the page
-        await page.locator('.cw-tabs [data-tab=""][aria-current]').waitFor();
-        await page.locator('.cw-tabs [data-tab="companies"]').click();
-        await page.locator(".cw-large [data-company]").first().click();
-        await page.locator(".cw-tiles b").first().waitFor();
-        await page.locator('.cw-kinds button', { hasText: "Rewritten" }).click();
-        await page.locator(".cw-view ins").first().waitFor();
-        await page.locator(".cw-swap").click();
-        const long = page.locator('.cw-kinds button', { hasText: "Five Years" });
-        if (await long.count()) { await long.click(); await page.locator(".cw-from [data-word]").first().waitFor(); }
-        await page.locator('.cw-kinds button', { hasText: "Industry" }).click();
-        await page.locator(".cw-table .cw-me").waitFor();
-        await page.locator(".cw-path button").click();
-        await page.locator('.cw-ways-two [data-tab="rankings"]').click();
-        await page.locator('.cw-table [data-by="3"]').click();
-        await page.locator(".cw-table tbody tr").nth(5).click();
-        await page.locator(".cw-name").waitFor();
-        await page.locator('.cw-tabs [data-tab="scares"]').click();
-        await page.locator(".cw-cloud svg path[data-line]").first().waitFor({ state: "attached" });
-        await page.locator('.cw-tools [name="year"]').selectOption("2008");
-        if (await page.locator(".cw-year").count() !== 1) throw new Error("a chosen year stands alone");
-        await page.locator('.cw-tools [name="year"]').selectOption("");
-        await page.locator(".cw-year").nth(2).locator("summary").click();
-        await page.locator(".cw-year[open] [data-scare]").last().click();
-        await page.locator(".cw-chart").first().waitFor();
-        await page.locator(".cw-next button").first().click();
-        await page.locator(".cw-path button").click();
-        await page.locator('.cw-whose [data-tab="leaders"]').click();
-        await page.locator(".cw-whose [data-tab=leaders][aria-pressed=true]").waitFor();
-        await page.locator("[data-day]").first().click();
-        await page.locator(".cw-scare tbody tr").first().waitFor();
-        await page.locator(".cw-path button").click();
-        await page.locator("[data-day]").first().waitFor();
-        for (const [asked, tab] of [["view=topics", ""], ["word=AI+tools", ""], ["view=companies", "companies"], ["view=rankings", "companies"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"]]) { // links on other pages
-            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
-            await page.locator(`.cw-tabs [data-tab="${tab}"][aria-current]`).waitFor();
-        }
-    },
-    "/company-worries?new=1": async (page) => { // the new page, until it takes the place of the one above
         if (!(await page.locator('[data-part="offherd_worries"]').count())) return;
         const its = page.locator(".fears"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
         await its.locator(".proof .q.t mark").first().waitFor();
@@ -241,6 +191,10 @@ const CHECKS = {
         await its.locator('[data-value="leaders"]').click();
         await its.locator(".sc tbody tr").first().click();
         await its.locator(".mid .six tbody tr").first().waitFor();
+        for (const [asked, name] of [["view=topics", "fears"], ["word=AI+tools", "fears"], ["view=companies", "companies"], ["company=AAPL", "companies"], ["view=rankings", "table"], ["view=scares", "scares"], ["scare=2008-09-29", "scares"], ["new=1", "fears"]]) { // links on other pages and older ones
+            await page.goto(`${page.url().split("?")[0]}?${asked}`, { waitUntil: "load" });
+            await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
+        }
     },
     "/takeovers?new=1": async (page) => { // the new page, until it takes the place of the one in takeovers_view.py
         const part = (find) => page.locator(`.deals ${find}`), said = async (find) => part(find).first().innerText();
