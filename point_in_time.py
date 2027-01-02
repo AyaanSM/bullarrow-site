@@ -117,6 +117,14 @@ USED_TAGS = {
     "dei": {COVER_SHARES},
 }
 COLUMNS = ["tag", "start", "end", "filed", "val"]
+# Lines that look like total sales and aren't, where nothing beside them shows it. Only after reading the income statement.
+NO_TOTAL = {
+    1060391: ("Revenues",),  # Republic Services: before taking off sales between its own parts, $19.0 billion instead of $16.6 billion in 2025
+    794367: ("Revenues",),  # Macy's: net sales are its own headline and go back to 2007. The total with credit cards is stated only since 2021, and would look like growth
+    1632970: REVENUE[1:],  # American Healthcare REIT: without its rent, which is a tenth of sales
+    91440: REVENUE[1:],  # Snap-on: without its financial services, whose $0.4 billion stands beside them
+    1413329: ("RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet"),  # Philip Morris: with excise taxes, two thirds more than the sales it reports
+}
 
 
 def tidy_facts(companyfacts, wanted=None):
@@ -127,7 +135,7 @@ def tidy_facts(companyfacts, wanted=None):
     rows = []
     for taxonomy, tags in (wanted or USED_TAGS).items():
         for tag, body in companyfacts.get("facts", {}).get(taxonomy, {}).items():
-            if tag not in tags:
+            if tag not in tags or tag in NO_TOTAL.get(companyfacts.get("cik"), ()):
                 continue
             for unit, entries in body.get("units", {}).items():
                 if unit != "USD/shares" if tag in EPS + EPS_CONTINUING else unit not in ("USD", "shares"):

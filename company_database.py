@@ -34,7 +34,7 @@ EXTRA = (
     "costOfSales", "research", "selling", "depreciation", "stockPay", "interest", "netInterestIncome", "pretax", "tax",
     "investingCash", "financingCash", "acquisitions", "dividends", "buybacks",
     "cash", "shortInvestments", "receivables", "inventory", "currentAssets", "property", "goodwill", "intangibles", "longInvestments",
-    "payables", "currentLiabilities", "deposits", "minority",
+    "payables", "currentLiabilities", "deposits", "minority", "liabilities",  # a new one goes at the end, see filed_history.complete()
 )
 WITHOUT_SIGN = ("capitalSpending", "interest", "dividends", "buybacks")  # some companies file these costs as negative numbers
 PER_SHARE = ("eps", "shares")

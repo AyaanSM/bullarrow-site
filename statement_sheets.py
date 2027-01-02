@@ -44,7 +44,7 @@ class Group(NamedTuple):
 
 def prepare(table):
     """{(kind, first): its rows, oldest first}: what the functions below take as ready. With first=True each figure is what the period's own report said."""
-    ready = {}
+    ready, table = {}, history.complete(table)
     for kind in (history.YEAR, history.QUARTER):
         rows = table[table["kind"].eq(kind)].sort_values("end", ignore_index=True)
         calc = pd.DataFrame({f"{name}Calc": [how[at] in "wfWF" for how in rows["how"]] for at, name in enumerate(history.FIGURES)}, index=rows.index, dtype=bool)
@@ -137,9 +137,7 @@ class _Book:
 
 
 def is_bank(rows):
-    """A bank or insurer states its business without costs of sales or current assets."""
-    recent = rows.tail(4)
-    return bool(recent["deposits"].notna().any() or recent["netInterestIncome"].notna().any() and recent["currentAssets"].isna().all())
+    return history.lends(rows)
 
 
 def is_plain(rows):
