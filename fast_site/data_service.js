@@ -1,6 +1,6 @@
 // What a program can ask about companies, and the answers. data_door.js lets programs in, and data_page.js is the page to try it.
 //
-// The statements come from the files of Company Financial History (history_files.js, made by fetch_company_files.py), and the rest from data-service/
+// The statements come from the files of Company Financials (history_files.js, made by fetch_company_files.py), and the rest from data-service/
 // (fetch_data_service.py). Every answer is made of what companies, insiders and investors sent to the SEC, rates of the US Treasury, or our own
 // count of SEC filings. Nothing here is from Yahoo.
 //

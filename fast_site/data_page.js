@@ -1,4 +1,4 @@
-// The parts of Company Financial History (history.js) that ask the data service: what else a company's filings say, below its statements, and the
+// The parts of Company Financials (history.js) that ask the data service: what else a company's filings say, below its statements, and the
 // view Connect a Program, where admins try each question and see the answer as a person reads it and as a program gets it.
 //
 // Names and figures come from reports to the SEC. They are set as text and never as HTML.
