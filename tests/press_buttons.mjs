@@ -196,6 +196,38 @@ const CHECKS = {
             await its.locator(`.top [data-tab="${name}"][aria-current]`).waitFor({ state: "attached" });
         }
     },
+    "/boss-pay?new=1": async (page) => { // the new page, until it takes the place of the one in boss_years.js
+        const its = page.locator(".paytool"), tab = (name) => its.locator(`.top [data-tab="${name}"]`).click();
+        await its.locator(".duel .big2").nth(1).waitFor();
+        const first = await its.locator(".duel").textContent();
+        await its.locator(".prs .dark").click(); // the next pair
+        if (await its.locator(".duel").textContent() === first) throw new Error("Next Pair shows the same pair");
+        await its.locator('[data-ask="find"]').fill("pfiz");
+        await its.locator('[data-add="PFE"]').click();
+        await its.locator(".mid h2", { hasText: "Pfizer" }).waitFor();
+        await its.locator(".ev .gl").nth(2).waitFor({ state: "attached" }); // its three goals
+        await page.reload({ waitUntil: "load" }); // the address of a company, as somebody would send it
+        await its.locator(".mid h2", { hasText: "Pfizer" }).waitFor();
+        await its.locator("[data-follow]").first().click();
+        await tab("companies");
+        await its.locator('[data-value="lost"]').click();
+        await its.locator('[data-set="sort"]').selectOption("pay");
+        await its.locator(".sc tbody tr").nth(1).click();
+        await its.locator(".sc tr.me").nth(0).waitFor();
+        await page.goBack(); // one step back, not out of the page
+        await its.locator(".top [data-tab=companies][aria-current]").waitFor();
+        await tab("goals");
+        await its.locator('[data-pill="goals"][data-value="all"]').click();
+        await its.locator(".page [data-whole]").click();
+        if (await its.locator(".bgt tbody tr").count() < 50) throw new Error("Show All doesn't show all goals");
+        await tab("compare");
+        await its.locator('[data-ask="compare"]').fill("micros");
+        await its.locator('[data-add="MSFT"]').click();
+        await its.locator(".cmpb thead", { hasText: "Microsoft" }).waitFor();
+        await its.locator('[data-drop="MSFT"]').click();
+        await tab("mine");
+        await its.locator(".bgt tbody tr", { hasText: "Pfizer" }).waitFor(); // followed above
+    },
     "/private-loans": async (page) => {
         await page.locator('[data-chart="wave"] svg path').first().waitFor({ state: "attached" });
         const tab = (name) => page.locator(".pl-tabs a", { hasText: name }).click();

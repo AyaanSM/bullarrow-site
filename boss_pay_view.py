@@ -261,6 +261,18 @@ def _counted(found):
     return "".join(f"<p><b>{bold}</b> {text}</p>" for bold, text in lines)
 
 
+def as_figures(found):
+    """The goals that were read, for the new page (visitor_tools/pay.js), and what bonuses and shares depend on, on average."""
+    day = lambda when: f"{pd.Timestamp(when):%Y-%m-%d}" if when else ""  # noqa: E731
+    number = lambda value: None if value != value else value  # noqa: E731
+    lines = lambda goals: [[goal.goal, goal.weight, goal.target, goal.result, goal.lastYear, goal.paid, goal.bar, goal.quote] for goal in goals]  # noqa: E731
+    companies = {pay.ticker: {
+        "boss": pay.boss, "year": pay.year, "total": number(pay.total), "bonus": number(pay.bonus), "formula": number(pay.formula), "shares": pay.shares, "earlier": pay.earlier, "newBoss": pay.newBoss, "newSince": day(pay.newSince), "note": pay.note, "now": pay.now,
+        "filed": day(pay.filed), "link": pay.link, "news": pay.news, "newsFiled": day(pay.newsFiled), "free": pay.free, "oneTime": pay.oneTime, "toEarn": pay.ticker in TO_EARN, "none": NO_GOALS.get(pay.ticker, ""),
+        "is": [key for key, _, fits in FILTERS if key != "all" and fits(pay)], "goals": lines(pay.goals), "held": lines(pay.held)} for pay in found}
+    return {"companies": companies, "bonus": rules.average(found, rules.BONUS), "held": rules.average(found, rules.SHARES)}
+
+
 def draw_page(c):
     tool_look.draw_styles(c)
     draw_style(c)
@@ -268,7 +280,7 @@ def draw_page(c):
     found = [pay for pay in rules.every(pd.Timestamp.now(tz="America/New_York").date()) if pay.ticker in stocks.index]
     tool_look.head(TITLE, boss_years_view.lead(), grows="bosses")
     boss_years_view.draw_style(c)
-    boss_years_view.draw_tabs({pay.ticker: (pay.boss + _until(pay), _hangs_on(pay) + (f"<p>{_write(pay.note)}</p>" if pay.note == pay.note and pay.note else "")) for pay in found})
+    boss_years_view.draw_tabs({pay.ticker: (pay.boss + _until(pay), _hangs_on(pay) + (f"<p>{_write(pay.note)}</p>" if pay.note == pay.note and pay.note else "")) for pay in found}, as_figures(found))
     with st.container(key="by_big"):
         st.html(boss_years_view.big_html())
     with st.container(key="by_goals"):

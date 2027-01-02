@@ -7,6 +7,7 @@ shareholders and tags for computers. Sales and profit are those of its reports t
 import gzip
 import html
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,14 +23,26 @@ LARGE = 500  # the companies that the two lists choose from
 LISTED = 6
 LEAST = 5  # millions in five years. Below this the boss is paid by another company, or lives from shares held before
 GAINED = 300  # what $100 became at least, for the list of large gains
+NEXT = None  # saves the code of the new page, see script(), and gives its address. Also from fast_site/build.py
 SAVE = None  # fast_site/build.py puts in what saves the files and gives the address of their folder. The Streamlit site sends all with the page
 _part = st.components.v2.component("offherd_boss_years", isolate_styles=False, js=(ROOT / "visitor_tools" / "boss_years.js").read_text())
+
+
+# The pairs that the new page opens with. We picked them to show the gap, and pairs() only lets through what fits the rule that the page names
+PAIRS = (("PFE", "LLY", "Pfizer and Eli Lilly both make medicines."), ("NKE", "NVDA", "Nike sells shoes, Nvidia makes chips for AI."), ("INTC", "AAPL", "Intel makes computer chips, Apple makes iPhones."), ("CHTR", "GE", "Charter sells internet and cable TV, GE Aerospace builds jet engines."), ("DIS", "CSCO", "Disney makes films and runs parks, Cisco connects computers."), ("PYPL", "GM", "PayPal moves money, General Motors builds cars."))
+ALIKE, DOUBLED = 0.1, 200  # how far the pay of a pair may lie apart, and what $100 became at least at the better one
+
+
+def script():
+    """The new page, which stands at ?new=1 until it takes the place of this one. Its base is the look of Company Fears."""
+    folder = ROOT / "visitor_tools"
+    return (folder / "pay.js").read_text().replace('"/* pay.css */"', json.dumps((folder / "fears.css").read_text() + (folder / "pay.css").read_text()))
 
 
 @lru_cache(maxsize=1)
 def load():
     """{"companies": {ticker: {name, sector, cap, five: [$100 became, the same at its rivals], before: [sales, profit] of the year before the first,
-    changed: places of years with a new boss, years: [[end, pay, pay by the SEC's second count, share return, sales, profit, bosses]]}}, "test": [...]}. Money is in millions."""
+    line: [[the same, and at its rivals, at the end of each year]] where the letter's years fit, changed: places of years with a new boss, years: [[end, pay, pay by the SEC's second count, share return, sales, profit, bosses]]}}, "test": [...]}. Money is in millions."""
     saved = json.loads(gzip.decompress(FILE.read_bytes()))
     for one in saved["companies"].values():
         one["name"] = home_stories.short_name(one["name"])
@@ -54,9 +67,33 @@ def index(goals):
     return [[ticker, one["name"], one["sector"], len(one["years"]), round(promised(one), 2), *(one["five"] or [None, None]), int(ticker in goals), one["years"][-1][4]] for ticker, one in rows]
 
 
-def files(goals):
-    """{name: content} of all that the script asks for. goals: {ticker: (the boss, what the pay depends on as HTML)} where a person read the goals."""
-    out = {"index.json": index(goals), **{f"{number}.json": {} for number in range(DRAWERS)}}
+def bosses(one):
+    """How many people led the company in these years, and the name if it was one person the whole time."""
+    names = {re.sub(r",? (?:jr|sr|ii|iii|iv)\.?$", "", name.lower()).split()[-1]: name for year in one["years"] for name in year[6]}
+    many = max(len(names), len(one["changed"]) + 1)
+    return many, (next(iter(names.values()), "") or one["boss"] or "") if many == 1 else ""
+
+
+def pairs():
+    """The pairs whose figures still show what the page says: almost the same pay, shareholders of the first lost, those of the second at least doubled their money."""
+    found = full()
+    return [[lost_, won, words] for lost_, won, words in PAIRS if lost_ in found and won in found and abs(promised(found[lost_]) / promised(found[won]) - 1) <= ALIKE and found[lost_]["five"][0] < 100 and found[won]["five"][0] >= DOUBLED]
+
+
+def summary():
+    """One row a company for the lists of the new page, in the order of its FIELDS: ticker, name, sector, years, pay, $100 became, rivals, pay by the SEC's second count, sales of the last and the first year, net profit
+    of all years, how many bosses, the only boss, start and end of the years, day of the letter, and a 1 where the pay only comes if every goal is met. Money is in millions."""
+    rows = []
+    for ticker, one in load()["companies"].items():
+        years = one["years"]
+        whole = lambda place: round(sum(year[place] for year in years), 2) if all(year[place] is not None for year in years) else None  # noqa: B023, E731
+        rows.append([ticker, one["name"], one["sector"] or "", len(years), whole(1), *(one["five"] or [None, None]), whole(2), years[-1][4], years[0][4], whole(5), *bosses(one), years[0][0], years[-1][0], one["filed"], int(bool(one.get("only")))])
+    return sorted(rows, key=lambda row: -(row[8] or 0))
+
+
+def files(goals, read=None):
+    """{name: content} of all that the script asks for. goals: {ticker: (the boss, what the pay depends on as HTML)} where a person read the goals. read: those goals as figures, for the new page."""
+    out = {"index.json": index(goals), **{f"{number}.json": {} for number in range(DRAWERS)}, "list.json": summary(), "read.json": {"pairs": pairs(), "test": load()["test"], **(read or {})}}
     for ticker, one in load()["companies"].items():
         out[f"{drawer(ticker)}.json"][ticker] = one | ({"boss": goals[ticker][0], "goals": goals[ticker][1]} if ticker in goals else {})
     return out
@@ -148,9 +185,9 @@ def draw_style(c):
     </style>""")
 
 
-def draw_tabs(goals):
+def draw_tabs(goals, read=None):
     """The tabs above the page. The script shows one of the parts at a time."""
-    _part(key="boss_years", data={"file": SAVE(goals)} if SAVE else {"files": files(goals)})
+    _part(key="boss_years", data={"file": SAVE(goals, read), **({"next": NEXT()} if NEXT else {})} if SAVE else {"files": files(goals)})
 
 
 def headline(ticker, name):

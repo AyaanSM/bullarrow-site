@@ -200,9 +200,9 @@ def save_own_risks():
     print(f"Risks of own stocks: {len(made['stocks']):,}", flush=True)
 
 
-def save_boss_years(goals):
+def save_boss_years(goals, read=None):
     """Pay and returns of every company, as files that visitor_tools/boss_years.js asks for. Gives the address of their folder, as above."""
-    texts = {name: page_writer.as_json(content).encode() for name, content in boss_years_view.files(goals).items()}
+    texts = {name: page_writer.as_json(content).encode() for name, content in boss_years_view.files(goals, read).items()}
     folder = f"bosspay/{hashlib.md5(b''.join(texts.values())).hexdigest()[:8]}"
     for name, text in texts.items():
         save(f"{folder}/{name}", text)
@@ -210,6 +210,7 @@ def save_boss_years(goals):
 
 
 boss_years_view.SAVE = save_boss_years
+boss_years_view.NEXT = lambda: named_by_content("pay.js", boss_years_view.script())
 
 
 def drawn_apart(draw):
