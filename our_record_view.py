@@ -12,23 +12,25 @@ import market_look as look
 import market_today as market
 import news_feed
 import our_record as record
+import our_tests_view as tests
 import reports_view
 import research_view as research
 import today_view as today
+import tables
 import tool_data as data
 
 VIEW = "How Our Estimates Did"
 FEW = 30  # results, below which nothing is said about how good we are
-AHEAD, NEXT_LARGE = 21, 8  # days and companies among those that wait
+AHEAD, NEXT_LARGE = 21, 5  # days and companies among those that wait
 MOST = 60  # results on a chip. All of them are in the table below
 ECONOMY, COMPANIES = "Economic Reports", "Companies"
 
 
 def styles(c):
-    return f"""<style>
-    .rw .rw-list.or li {{grid-template-columns: minmax(0, 16rem) 11rem 10rem 10rem minmax(0, 1fr); gap: .3rem 1.2rem;}} .rw .rw-list.or.or-wait li {{grid-template-columns: minmax(0, 22rem) 17rem minmax(0, 1fr);}}
-    .or .rw-name b {{white-space: normal;}} .rw .or .rw-figure a {{text-decoration: underline; text-underline-offset: 3px;}}
-    @media (max-width: 900px) {{.rw .rw-list.or li, .rw .rw-list.or.or-wait li {{grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4rem .8rem; align-items: start;}} .or .rw-name {{grid-column: 1 / -1;}} .or .rw-tags {{grid-column: 2; align-content: start;}}}}
+    return """<style>
+    .rw .rw-list.or li {grid-template-columns: minmax(0, 16rem) 11rem 10rem 10rem minmax(0, 1fr); gap: .3rem 1.2rem;} .rw .rw-list.or.or-wait li {grid-template-columns: minmax(0, 22rem) 17rem minmax(0, 1fr);}
+    .or .rw-name b {white-space: normal;} .rw .or .rw-figure a {text-decoration: underline; text-underline-offset: 3px;}
+    @media (max-width: 900px) {.rw .rw-list.or li, .rw .rw-list.or.or-wait li {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4rem .8rem; align-items: start;} .or .rw-name {grid-column: 1 / -1;} .or .rw-tags {grid-column: 2; align-content: start;}}
     </style>"""
 
 
@@ -36,7 +38,7 @@ def number(row, value):
     """A figure of a row, as it is written for its report or company."""
     if pd.isna(value):
         return ""
-    return reports_view.figure(row.name, value) if row.kind == "report" else f"{coming.a_share(value, countries.US)} a Share"
+    return reports_view.figure(row.name, value) if row.kind == "report" else f"Profit {coming.a_share(value, countries.US)} a Share"
 
 
 def day_of(moment, year=False):
@@ -69,12 +71,13 @@ def result_html(row):
     when = f"Out {day_of(row.released, True)}"
     ours = _cell("Our Estimate", number(row, row.estimate), f"Saved {day_of(row.made)}")
     if pd.isna(row.actual):
-        return f'<li>{_name(row, when)}{ours}{_cell("Real Figure", "Not Confirmed", source)}<div></div><div></div></li>'
+        return f'<li>{_name(row, when)}{ours}{_cell("Real Figure", "Not Confirmed Yet" if pd.Timestamp.now(tz="UTC") - pd.Timestamp(row.released) < pd.Timedelta(seconds=record.WAIT) else "Could Not Be Confirmed", source)}<div></div><div></div></li>'
     tags = []
     if row.inside is not None:
         tags.append(("g", "Inside Our Range") if row.inside else ("r", "Outside Our Range"))
     if row.closer is not None:
-        than = "the Last Figure" if row.kind == "report" else "Last Year’s Figure"
+        before = coming.a_share(row.before, countries.US) if row.kind == "results" else coming.estimates_view.number("Jobs added", row.before) if "Jobs" in row.name else reports_view.figure(row.name, row.before).split(" ")[0]
+        than = f"Last {'Month' if row.kind == 'report' else 'Year'}’s {before}"
         tags.append(("g", f"Closer Than {than}") if row.closer else ("r", f"Farther Off Than {than}"))
     return f'<li>{_name(row, when)}{ours}{_cell("Real Figure", number(row, row.actual), source)}{_cell("We Were", off_text(row), _range(row))}{look.tags_html(tags)}</li>'
 
@@ -87,8 +90,8 @@ def results_card(rows):
     head, groups = _head(("Result", "Our Estimate", "Real Figure", "We Were", "")), {"All": rows, ECONOMY: rows[rows["kind"] == "report"], COMPANIES: rows[rows["kind"] == "results"]}
     chips = {name: look.Choice(head + "".join(map(result_html, part.head(MOST).itertuples())), f"{name} ({len(part):,})") for name, part in groups.items() if len(part)}
     end = "Newest first. Nothing is taken out or changed after a result, and a figure that we couldn't confirm in the report itself says so. "
-    end += "The last figure is that of the month before, last year’s that of the same quarter a year ago. An estimate that isn’t closer than those didn’t help."
-    return look.card("record", "Our Estimates and the Real Figures", "", chips, end, "or")
+    end += "Where last month’s figure, or last year’s for a company, was closer than our estimate, ours added nothing."
+    return look.card("record", "Made Ahead of Time, Result Is In", "", chips, end, "or")
 
 
 def waiting(now):
@@ -116,12 +119,12 @@ class _Row:
 
 
 def waiting_card(lines, count):
-    rows = _head(("Comes Out", "Our Estimate", "Figure Before"))
+    rows = _head(("Comes Out", "Our Estimate", "Last Time"))
     for _, row, when in lines:
-        before = _cell("Figure Before", number(row, row.before) or "n/a", "Last Month" if row.kind == "report" else "Same Quarter Last Year")
+        before = _cell("Last Time" if row.kind == "report" else "Last Year", number(row, row.before) or "n/a", "The Month Before" if row.kind == "report" else "Same Quarter a Year Ago")
         rows += f'<li>{_name(row, f"{when}. Saved {day_of(row.made)}")}{_cell("Our Estimate", number(row, row.estimate), _range(row))}{before}</li>'
     more = f" Companies here are the largest of the {count} that report in the next {AHEAD} days and that we have a profit estimate for. The <a href=\"{coming.RESULTS}\" target=\"_self\">Calendar</a> has the others." if count else ""
-    return look.plain_card("Saved and Waiting for the Result", "", rows, f"We may renew a company’s estimate until its result is out. It then has a new day.{more}", "or or-wait")
+    return look.plain_card("Made Ahead of Time, Waiting for the Result", "", rows, f"We may renew a company’s estimate until its result is out. It then has a new day.{more}", "or or-wait")
 
 
 def hero_html(judged, lines):
@@ -129,15 +132,16 @@ def hero_html(judged, lines):
     if not len(judged):
         first = next((line for line in lines if line[1].kind == "report"), lines[0] if lines else None)
         title = f"No Result Is In Yet. The First One Is Due {first[2].split(', ', 1)[-1] if first else 'Soon'}." if first else "No Result Is In Yet."
-        return look.hero(VIEW, title, "We save each estimate before the result is known. The real figure will stand beside it here, whether we were close or not.")
-    parts = []
+        return look.hero(VIEW, title, "These estimates were saved before their results are known. The real figure will stand beside it here, whether we were close or not. Further down is how our methods would have done on past reports.")
+    known, parts = judged[judged["closer"].notna()], []
+    beat = known["closer"].eq(True).sum()
+    title = f"We Beat a Simple Guess in {beat} of {len(known)} Result{'s' if len(known) > 1 else ''}." if len(known) else f"{len(judged)} Result{'s' if len(judged) > 1 else ''} So Far."
+    parts.append("The simple guess is that nothing changes from last month, or from last year for a company.")
     if len(shown):
-        parts.append(f"{shown['inside'].eq(True).sum()} of {len(shown)} Economic Reports Landed in Our Likely Range")
-    known = judged[judged["closer"].notna()]
-    if len(known):
-        parts.append(f"Closer Than the Figure Before in {known['closer'].eq(True).sum()} of {len(known)}")
-    few = f" With {len(judged)} result{'s' if len(judged) > 1 else ''}, it is too early to say how good we are." if len(judged) < FEW else ""
-    return look.hero(VIEW, ". ".join(parts) + "." if parts else f"{len(judged)} Results So Far.", f"Every estimate that we saved before its result, misses included.{few}")
+        parts.append(f"{shown['inside'].eq(True).sum()} of {len(shown)} economic reports landed in our likely range.")
+    if len(judged) < FEW:
+        parts.append(f"With {len(judged)} result{'s' if len(judged) > 1 else ''}, it is too early to say how good we are.")
+    return look.hero(VIEW, title, " ".join(parts))
 
 
 def draw(colors):
@@ -147,12 +151,15 @@ def draw(colors):
     both = rows.assign(off=judged["off"], inside=judged["inside"].astype(object), closer=judged["closer"].astype(object)).astype(object)
     both = both.where(both.notna(), None)
     lines, count = waiting(now)
+    past = tests.load()
     look.draw_styles(colors)
     with st.container(key="rw_page"):
-        look.draw(styles(colors), hero_html(judged, lines), results_card(both) if len(both) else "", waiting_card(lines, count) if lines else "")
+        look.draw(styles(colors), tests.styles(colors), hero_html(judged, lines), results_card(both) if len(both) else "", waiting_card(lines, count) if lines else "", tests.card(past))
         if len(rows) > MOST:
             with st.expander("Every Result in One Table"):
-                st.dataframe(table_of(rows), hide_index=True)
+                tables.draw(table_of(rows), hide_index=True)
+        if len(past):
+            tests.draw_all(past)
         with st.expander("How This Page Works"):
             st.markdown(METHOD)
 
@@ -164,12 +171,14 @@ def table_of(rows):
 
 
 METHOD = f"""
+- **Likely** means a range that held 8 to 9 of 10 results in our tests on past reports.
+- **The tests** show how the same methods would have done before we started. Each used only what was known before its report, but we made them afterwards, which is easier than being right ahead of time. So they stand apart, and no score here mixes the two.
+- **The simple guess in the tests** is the best of two or three that we tried, so that it is hard to beat.
 - **Saved first.** An estimate is here only if we saved it on an earlier day than the result. Each has the day it was saved.
 - **Nothing is taken out.** Once a result is in, its row stays as it is, good or bad.
-- **The real figure** comes from the office's or the company's own report. We compare it with the number that Yahoo Finance gives, and show it only where both agree. Otherwise it says "Not Confirmed".
-- **Economic reports** have a likely range. In our tests on past reports 8 to 9 of 10 results fell inside it. The chart of those tests is under [Economic Reports](markets?view=Calendar&part=Economic+Reports).
+- **The real figure** comes from the office's or the company's own report. We compare it with the number that Yahoo Finance gives, and show it only where both agree. Otherwise the row says so.
 - **Companies** are here where we count profit per share the way analysts do. Our sales estimates, and profits that we count as reported, aren't here yet, because the real figure comes only with the company's full report.
-- **Closer than the figure before** is the simplest test: did our estimate help more than just repeating last month's figure, or last year's for a company? We haven't compared ourselves with economists.
+- **A simple guess** repeats last month's figure, or last year's for a company. An estimate is only useful if it comes closer than that. We haven't compared ourselves with economists.
 - With fewer than {FEW} results, luck decides too much to say how good we are.
 - These are estimates, not advice.
 """

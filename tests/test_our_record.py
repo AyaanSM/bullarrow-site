@@ -45,10 +45,25 @@ def test_a_miss_is_told_like_a_hit(actual, off, inside, closer, said):
     one = next(row.itertuples())
     assert (one.off, one.inside, one.closer) == (off, inside, closer) and view.off_text(one) == said
     drawn = view.result_html(one)
-    assert ("Inside Our Range" in drawn) == inside and ("Farther Off" in drawn) != closer and "Saved Dec 30" in drawn
+    assert ("Inside Our Range" in drawn) == inside and ("Farther Off Than Last Month’s −6,000" in drawn) != closer and "Saved Dec 30" in drawn
 
 
 def test_few_results_say_nothing_about_how_good_we_are():
     rows = record.judged(record.all_of([_one(JOBS, 143.)], OWN, pd.DataFrame(), AT + 9))
-    assert "too early" in view.hero_html(rows, []) and "1 of 1" in view.hero_html(rows, [])
+    assert "too early" in view.hero_html(rows, []) and "Simple Guess in 1 of 1 Result." in view.hero_html(rows, [])
     assert "No Result Is In Yet" in view.hero_html(rows.iloc[:0], [])
+
+
+def test_past_tests_stand_apart_and_show_where_a_simple_guess_was_better():
+    import our_tests_view as tests
+
+    months = [("2019-12", 100., 90., 120., 130., 110.), ("2020-04", -85., -200., 0., -20500., 100.), ("2026-11", 122., 10., 233., -6., 90.)]
+    table = pd.DataFrame([("Jobs added", *one, "2026-12-30") for one in months] + [("Economic growth", "2021Q4", 3., 1., 5., 9., 2., "2026-12-30"), ("Economic growth", "2026Q3", 2.4, -2.5, 7.2, 3.4, 3., "2026-12-30")], columns=["report", "month", "estimate", "low", "high", "actual", "plain", "made"])
+    assert list(tests.of(table, "Jobs added")["left"]) == [False, True, False] and list(tests.of(table, "Economic growth")["left"]) == [True, False]
+    drawn = tests.card(table)
+    assert "2 Tests" in drawn and "79,000 Jobs" in drawn and "128,000 Jobs" in drawn and "Nov 2026" in drawn and "20.4 million" in drawn and "0 of 2" in drawn
+    assert "Simple Guess Was Closer" in drawn and "never count in the results above" in drawn
+    whole = tests.table_of("Jobs added", tests.of(table, "Jobs added"))
+    assert list(whole["Our Estimate"]) == [122000, -85000, 100000] and list(whole["In the Averages"]) == ["Yes", "No", "Yes"]
+    assert tests.card(table.iloc[:0]) == ""
+    assert "2019" not in view.hero_html(record.judged(record.all_of([], OWN, pd.DataFrame(), AT)), [])
