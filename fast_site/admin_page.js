@@ -60,7 +60,7 @@ details summary{cursor:pointer;font-size:18px;font-weight:600}details .shelf{mar
 .cal{grid-template-columns:minmax(0,1fr);gap:4px}.days{margin-bottom:10px}.days i{height:18px}
 dl{grid-template-columns:130px 1fr}.do{grid-template-columns:1fr}.do form{flex-direction:column}}
 </style></head><body><main>
-<nav class="top"><a href="/">BullArrow</a><span><a href="/admin/history">Company Financial History</a> &nbsp; <a href="/admin/takeovers">Takeover Odds</a> &nbsp; <a href="/admin/fund-reports">Fund Reports</a> &nbsp; <a href="/admin/check-up">Fund and Portfolio Check-Up</a> &nbsp; <a href="/company-watch">Company Watch</a> &nbsp; <a href="/account">Your Account</a></span></nav>
+<nav class="top"><a href="/">BullArrow</a><span><a href="/admin/history">Company Financials</a> &nbsp; <a href="/admin/takeovers">Takeover Odds</a> &nbsp; <a href="/admin/fund-reports">Fund Reports</a> &nbsp; <a href="/admin/check-up">Fund and Portfolio Check-Up</a> &nbsp; <a href="/company-watch">Company Watch</a> &nbsp; <a href="/account">Your Account</a></span></nav>
 <nav class="tabs" aria-label="Admin" id="tabs"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#marketing">Marketing</a><a href="#records">Records</a></nav>
 <div id="tab" hidden></div>
 <div id="all" hidden><h1 id="total">Accounts</h1><p class="sub" id="some"></p>

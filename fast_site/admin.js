@@ -146,7 +146,7 @@ async function pageFor(env, url, page, frame = "", open = false) {
 const PAGES = { "/admin": () => PAGE, "/admin/takeovers": () => ODDS_PAGE, "/admin/check-up": checkUpPage, "/admin/fund-reports": fundReportPage, "/admin/history": null, "/admin/data": null }; // the first of the last two is a file of the site, see history_files.js, and the other leads there
 
 // Under Insights, after the pages for everybody, each with an icon of its own: make_icons.py puts these in the font. One that isn't among PAGES yet is left out
-const LISTED = [["Company Financial History", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
+const LISTED = [["Company Financials", "/admin/history", "table_view"], ["Takeover Odds", "/admin/takeovers", "percent"]];
 
 /** The answer to an address of the admins' page. null for every other address, and for everybody who isn't an admin. */
 export async function admin(request, env, context, url) {

@@ -527,13 +527,16 @@ def build_move():
 
 
 def build_history():
-    """Company Financial History, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
+    """Company Financials, which only admins can open so far. history.js draws everything below the title, and worker.js hides the file from everybody else."""
     out = draw("privacy")
-    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financial History</h1>
+    lower = """<div class="stVerticalBlock" data-testid="stVerticalBlock" id="history"><div><h1 class="page-title">Company Financials</h1>
 <p class="page-lead" id="history-lead">What companies told the SEC in every year and quarter, as first reported and as corrected since, ready for Excel and for programs.</p></div></div>"""
     body = out.html().replace(writing.below_the_bar(out), f'<div class="stVerticalBlock" data-testid="stVerticalBlock" id="page">{lower}</div>')
-    code = named_by_content("history.js", (HERE / "history.js").read_text().replace("WORKBOOK", named_by_content("workbook.js", (HERE / "workbook.js").read_text())).replace("DATA_PAGE", named_by_content("data_page.js", (HERE / "data_page.js").read_text())).replace("HISTORY_START", named_by_content("history_start.js", (HERE / "history_start.js").read_text())))
-    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financial History | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
+    code = (HERE / "history.js").read_text()
+    for mark, name in {"WORKBOOK": "workbook.js", "DATA_PAGE": "data_page.js", "HISTORY_START": "history_start.js", "COMPANY_ONE": "company_one.js", "COMPANY_STATEMENTS": "company_statements.js"}.items():
+        code = code.replace(f'"{mark}"', f'"{named_by_content(name, (HERE / name).read_text())}"')
+    code = named_by_content("history.js", code)
+    save("admin/history.html", framed("admin/history", with_addresses(with_pairs(body)), out.styles, "Company Financials | BullArrow", "Every year and quarter that a company reported to the SEC.", f'<script src="{code}" type="module"></script>', listed=False))
 
 
 def build_admin_frame():
