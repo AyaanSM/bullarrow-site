@@ -120,6 +120,7 @@ def shorter(asked):
     for one in asked:
         for pattern, said, below in SHORTER:
             if re.fullmatch(pattern, one.short):
+                below = f"{below}. {told[0]}" if below and (told := re.search(r"It made a (?:profit|loss)[^.]*\.", one.text)) else below
                 one = one._replace(short=re.sub(pattern, said, one.short), **({} if below is None else {"text": re.sub(pattern, below, one.short), "live": ()}))
                 break
         if one.question == "Are There Red Flags?" and one.text == "In the one check that could run.":
@@ -309,7 +310,7 @@ def sells(drives, name):
     if rest >= LEAST_REST:
         lines += f'<tr><th scope="row">Everything Else</th><td class="ov-bar"><i class="rest" style="width: {min(rest / largest, 1):.0%}"></i></td><td>{_whole(rest)}</td><td></td></tr>'
     title = f"Where Does {_write(name)} Sell?" if view.key == "places" else f"What Does {_write(name)} Sell?"
-    return card("sells", title, f'<table><thead><tr><th></th><th class="ov-bar"></th><th>Part of Sales</th><th>Last Year</th></tr></thead><tbody>{lines}</tbody></table>', go("business", "See Products and Places"))
+    return card("sells", title, f'<table><thead><tr><th scope="col" class="ov-when">Year to {month(view.ends[-1])}</th><th class="ov-bar"></th><th>Part of Sales</th><th>Growth</th></tr></thead><tbody>{lines}</tbody></table>', go("business", "See Products and Places"))
 
 
 # ---------------------------------------------------------------- the price
@@ -331,12 +332,12 @@ def price(asks, compared, expected, sign, others, lost):
         rates = [one for one in rates if pd.notna(one[1])]
         most = max(abs(rate) for _, rate, _ in rates) or 1
         bars = "".join(f'<li class="{kind}"><span>{name}</span><i><u class="{"below" if rate < 0 else ""}" style="width: {max(abs(rate) / most, 0.01):.0%}"></u></i><b>{f"{rate:+.1%}".replace("-", "−")}</b></li>' for name, rate, kind in rates)
-        body += f'<h3>{"Profit per Share" if asks.measure == "eps" else "Sales"}, Growth a Year</h3><ul class="ov-rates">{bars}</ul><p class="ov-note">“Needed” for a buyer to earn {asks.wanted:.0%} a year. A sum, not a forecast.</p>'
+        body += f'<h3>{"Profit per Share" if asks.measure == "eps" else "Sales"}, Growth a Year</h3><ul class="ov-rates">{bars}</ul><p class="ov-note">“Needed” for a buyer to earn {asks.wanted:.0%} a year. A calculation, not a forecast.</p>'
         if asks.measure == "sales":
             ahead = [year for year in facts.estimates(expected) if year.forecast]
             more = f" Analysts expect a loss in {' and '.join(year.name for year in ahead)}." if ahead and all(year.eps < 0 for year in ahead) else ""
-            body += f'<p class="ov-warn"><b>Only if it turns a profit:</b> the sum counts on {case.percent(asks.margin)} of sales as profit, and no new shares.{more}</p>'
-    return card("price", "Is the Price Fair?", body, go("valuation", "See the Sum and Analysts"))
+            body += f'<p class="ov-warn"><b>Only if it turns a profit:</b> it counts on {case.percent(asks.margin)} of sales as profit, and no new shares.{more}</p>'
+    return card("price", "Is the Price Fair?", body, go("valuation", "See the Calculation and Analysts"))
 
 
 # ---------------------------------------------------------------- what could go wrong
@@ -381,7 +382,7 @@ def wrong(row, periods, flags, ready, due, fears, moves, counted, country, today
         span, past = round((end - start).days / 365.25), answers._past_year(points, periods, row)
         moved = "About as many shares as a year ago" if abs(past) < 0.01 else f"{f'{past:+.1%}'.replace('-', '−')} shares in a year"
         smaller = now / first - 1 > answers.CLEAR
-        out.append(_tile("bad" if smaller and past >= answers.QUICK else "watch" if smaller else "ok", f"1% Owned {answers._count(span).title()} Years Ago Is Now", f"{first / now:.2f}%", moved))
+        out.append(_tile("bad" if smaller and past >= answers.QUICK else "watch" if smaller else "ok", f"A 1% Stake of {answers._count(span).title()} Years Ago Is Now", f"{first / now:.2f}%", moved))
     alike = answers.alike(row, periods, counted) if counted and any(one.key == "like" for one in ready) and loses(periods) else None
     if alike and alike.total == 100 and alike.group.endswith("loss"):
         gone, good = alike.shares["bankrupt"], alike.shares["better"]

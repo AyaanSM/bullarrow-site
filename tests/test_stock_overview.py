@@ -55,6 +55,12 @@ def test_an_answer_gets_shorter_and_keeps_its_figure(said, short, below):
     assert (got.short, got.text) == (short, below)
 
 
+def test_the_quarter_still_says_whether_it_made_money():
+    from stock_lead import Answer
+    got, = overview.shorter([Answer("What Changed Lately?", "Sales up 13% on a year before", "It made a profit in this quarter, and a loss over the year.", "the-financials")])
+    assert (got.short, got.text) == ("Sales up 13%", "Latest quarter, on a year before. It made a profit in this quarter, and a loss over the year.")
+
+
 def test_wikipedias_words_say_what_the_company_is():
     assert overview.what_it_is("Apple Inc. is an American multinational technology company headquartered in Cupertino.") == "American multinational technology company."
     assert overview.what_it_is("Founded in 1976 by three friends.") == ""
@@ -131,7 +137,7 @@ def test_who_buys_shows_both_sides_in_their_own_words():
 def test_the_needed_rate_never_hides_a_loss():
     asks = SimpleNamespace(measure="sales", final_pe=22, needed=0.14, usual=np.nan, kept=np.nan, past=0.48, expected=0.47, wanted=0.10, margin=0.11)
     body = text(overview.price(asks, [], pd.DataFrame(), "$", "competitors", True))
-    assert "Only if it turns a profit:" in body and "A sum, not a forecast." in body
+    assert "Only if it turns a profit:" in body and "A calculation, not a forecast." in body
 
 
 def test_nothing_known_draws_nothing():
