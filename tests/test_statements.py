@@ -374,6 +374,20 @@ def test_one_year_with_a_proof_of_its_own_is_corrected():
     assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in YEARS]).tolist() == [900e6, 1000e6, 900e6, 900e6]
 
 
+def test_the_sums_of_an_older_report_do_not_undo_a_restated_year():
+    """Kohl's first stated 19,095 million for 2017, and 20,084 a year later under new rules. The gross profit beside the first one was never stated again."""
+    rows = [year(CONTRACTS, y, 20084e6, "2026-02-10") for y in YEARS] + [year("SalesRevenueNet", 2022, 19095e6), year("CostOfGoodsSold", 2022, 12176e6), year("GrossProfit", 2022, 6919e6)]
+    known = pit.known_on(filed(*rows), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in YEARS]).tolist() == [20084e6] * 4
+
+
+def test_a_restated_year_does_not_set_the_older_total_aside():
+    rows = [year("Revenues", y, v) for y, v in ((2020, 1256e6), (2021, 1355e6), (2022, 1431e6), (2023, 1537e6))]
+    rows += [year(CONTRACTS, y, v, "2025-08-20") for y, v in ((2022, 1388e6), (2023, 1471e6))] + [year(CONTRACTS, y, v) for y, v in ((2024, 1553e6), (2025, 1697e6))]
+    known = pit.known_on(filed(*rows, *_sums({2022: 1000e6, 2023: 1100e6}, {2022: 388e6, 2023: 371e6})), "2027-01-01")
+    assert history.revenue_series(known, [pit.day(f"{y}-12-31") for y in range(2020, 2026)]).tolist() == [1256e6, 1355e6, 1388e6, 1471e6, 1553e6, 1697e6]
+
+
 def test_the_stated_total_also_comes_first_where_an_older_line_has_the_most_years():
     rows = [year("SalesRevenueNet", y, 880e6) for y in range(2009, 2018)] + [year(CONTRACTS, y, 900e6) for y in range(2018, 2026)] + [year("Revenues", y, 950e6) for y in YEARS]
     known = pit.known_on(filed(*rows), "2027-01-01")

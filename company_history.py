@@ -117,6 +117,11 @@ def _proven(known, ends, measure, read):
     return fits
 
 
+def _last_stated(known, end, value):
+    """The day of the newest report that gives this total for a period ending on that day, 0 if it was worked out."""
+    return max((fact.filed for tag in REVENUE for fact in known.get(tag, []) if fact.val == value and abs(fact.end - end) <= pit.TOLERANCE), default=0)
+
+
 def _differ(one, other):
     return np.abs(one - other) > SAME_TOTAL * np.fmax(np.abs(one), np.abs(other))
 
@@ -148,9 +153,13 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
     # Molson Coors and Hasbro also tag sales before excise taxes or between their own parts as a total. The costs and the profit
     # beside them show which of two totals the statement is made of.
     proven = _proven(known, ends, measure, read)
-    others = [(values, proven[tag]) for tag, values in read.items() if tag != REVENUE[0]]
-    for_it = sum((proven[REVENUE[0]] & np.logical_or.reduce([_differ(read[REVENUE[0]], values) for values, _ in others])).tolist())
-    against = sum(np.logical_or.reduce([fits & _differ(read[REVENUE[0]], values) for values, fits in others]).tolist())
+    others = [(values, proven[tag], _differ(read[REVENUE[0]], values)) for tag, values in read.items() if tag != REVENUE[0]]
+    for_it = sum((proven[REVENUE[0]] & np.logical_or.reduce([apart for _, _, apart in others])).tolist())
+    # A proof from a newer report only says that the year was restated, as Jack Henry's was when it changed its line.
+    against = sum(
+        any(fits[at] and apart[at] and _last_stated(known, end, values[at]) <= _last_stated(known, end, read[REVENUE[0]][at]) for values, fits, apart in others)
+        for at, end in enumerate(ends)
+    )
     net, interest = read[NET], [by_period(tag) for tag in INTEREST]
     # Stifel and Jefferies state their sales before and after the interest they pay. What is left after it is the one we show for banks.
     after = [(net < read[REVENUE[0]]) & (np.abs(net + paid - read[REVENUE[0]]) <= 0.01 * read[REVENUE[0]]) for paid in interest]
@@ -197,7 +206,10 @@ def revenue_series(known, ends, measure=yearly, expected=None, last=1):
     # A year with a proof of its own is right whatever the others are, unless two different totals have one.
     right = np.array([np.where(fits, read[tag], np.nan) for tag, fits in proven.items()])
     low, high = np.fmin.reduce(right), np.fmax.reduce(right)
-    total = np.where(~_differ(low, high) & (_differ(low, total) | np.isnan(total)) & (high > 0), high, total)
+    other = ~_differ(low, high) & (_differ(low, total) | np.isnan(total)) & (high > 0)
+    for at in np.flatnonzero(other):  # Kohl's stated 2017 again under new rules. The sums of the older report say nothing about that
+        other[at] = np.isnan(total[at]) or _last_stated(known, ends[at], high[at]) >= _last_stated(known, ends[at], total[at])
+    total = np.where(other, high, total)
     for i in range(1, len(total)):
         if total[i] == 0 and total[i - 1] > REAL_BUSINESS:
             total[i] = np.nan
