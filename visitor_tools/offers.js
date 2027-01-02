@@ -60,9 +60,18 @@
     sort(0);
   };
 
+  // The new page, at ?new=1 until it takes the place of this one. This one stays if it can't load
+  const start = (place) => {
+    if (!new URLSearchParams(location.search).has('new')) return;
+    const next = (on) => document.documentElement.classList.toggle('to-next', on); // takeovers_view.py hides the older page with it
+    next(true);
+    import(place.dataset.code).then(({ default: run }) => run({ place, mine: mine() })).catch((error) => { console.error(error); next(false); });
+  };
+
   let waiting = false;
   const settle = () => {
     waiting = false;
+    for (const place of all('.to-new')) if (!place.shown) { place.shown = true; start(place); }
     for (const box of all('.to-yours')) if (!box.shown) { box.shown = true; show(box); }
     for (const place of all('.to-order')) if (!place.shown) { place.shown = true; order(place); }
   };
