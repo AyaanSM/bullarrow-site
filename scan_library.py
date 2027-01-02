@@ -155,6 +155,45 @@ IN_SHORT = {
     "forecasts-cut": "Analysts expect less profit",
 }
 
+# The two figures that say why a stock is on a list, on the Screener's first tab. The others stand in Professional
+SHOWN_FIRST = {
+    "fast-growers": ("Revenue Growth", "Profit Growth"), "reasonable-growth": ("Revenue Growth", "Forward P/E"), "high-returns": ("ROCE", "Forward P/E"),
+    "covered-dividends": ("Dividend Yield", "Payout Ratio"), "steady-decade": ("Weakest Yearly Sales Growth", "Weakest Yearly ROE"),
+    "cash-machines": ("Free Cash Flow Yield", "Forward P/E"), "classic-value": ("P/E", "Price to Book"), "magic-formula": ("Magic Formula Rank", "ROCE"),
+    "cheap-decade": ("Price to 10-Year Earnings", "P/E"), "turned-profitable": ("Quarterly Profit a Year Ago", "Quarterly Profit"),
+    "forecasts-raised": ("Forecast Change", "Analysts Raising"), "insider-buying": ("Insider Buyers", "Insider Buying"),
+    "strongest-stocks": ("1-Year Return", "Strength"), "yearly-highs": ("1-Month Return", "1-Year Return"), "volume-surge": ("Volume Surge", "1-Month Return"),
+    "pullback": ("1-Year Return", "Above 50-Day Average"), "smaller-falls": ("Downside Capture", "1-Year Return"),
+    "share-printing": ("1-Year Share Change", "Revenue Growth"), "cash-running-out": ("Cash", "Free Cash Flow"), "heavily-shorted": ("Short Interest", "3-Month Return"),
+    "stretched-dividends": ("Dividend Yield", "Payout Ratio"), "forecasts-cut": ("Forecast Change", "Analysts Cutting"),
+}
+# Those figures without investing terms. One with $1 in it is written as an amount of money
+PLAIN_NAMES = {
+    "Revenue Growth": "Sales Growth", "Forward P/E": "Price for $1 of Profit", "P/E": "Price for $1 of Past Profit", "Price to Book": "Price for $1 of Book Value",
+    "Price to 10-Year Earnings": "Price for $1 of a Usual Year's Profit", "Return on Equity": "Earned on Owners' Money", "ROCE": "Earned on All Money in It",
+    "Dividend Yield": "Dividend a Year", "Payout Ratio": "Share of Profit Paid Out", "Free Cash Flow Yield": "Free Cash, Share of Price",
+    "Weakest Yearly Sales Growth": "Sales in Its Worst Year", "Weakest Yearly ROE": "Earned in Its Worst Year", "Magic Formula Rank": "Rank",
+    "Quarterly Profit": "Profit Last Quarter", "Quarterly Profit a Year Ago": "Same Quarter a Year Ago", "Forecast Change": "Profit Forecast, 90 Days",
+    "Insider Buying": "Bought by Insiders", "1-Month Return": "Past Month", "3-Month Return": "Past 3 Months", "6-Month Return": "Past 6 Months", "1-Year Return": "Past Year",
+    "Volume Surge": "Trading Against Usual", "Above 50-Day Average": "Against Its 50-Day Average", "Downside Capture": "Of the Market's Falls",
+    "1-Year Share Change": "New Shares in a Year", "Short Interest": "Shares Bet on a Fall", "Free Cash Flow": "Free Cash in a Year", "Strength": "Stronger Than, of 100",
+    "Debt to Equity": "Debt Against Owners' Money", "Net Margin": "Sales Left as Profit", "Volatility": "Price Swings a Year",
+}
+NO_MIDDLE = ("Magic Formula Rank", "Strength", "Analysts Raising", "Analysts Cutting", "Insider Buyers", "1-Month Return", "3-Month Return")  # whose typical value says nothing, or stands elsewhere
+# A rule as a test that a beginner understands: (a lowest value, a highest one)
+PLAIN_TESTS = {
+    "PEG": ("", "Price fits its growth"), "Revenue Growth": ("Sales up over {amount}", ""), "Profit Growth": ("Profit up over {amount}", ""),
+    "Return on Equity": ("Earns over {amount} on owners' money", ""), "ROCE": ("Earns over {amount} on all money in it", ""),
+    "Forward P/E": ("", "Under {money}{amount} for {money}1 of profit"), "Net Margin": ("Keeps over {amount} of sales", ""), "Dividend Yield": ("Pays over {amount} a year", ""),
+    "Market Cap": ("Worth over {amount}", "Worth under {amount}"), "Debt to Equity": ("", "Debt under {amount} the owners' money"), "Payout Ratio": ("", "Pays out under {amount} of profit"),
+}
+
+
+def shown_first(key, scan):
+    """The two figures for a list, also for one that is retired."""
+    return SHOWN_FIRST.get(key) or tuple(scan.columns[:2])
+
+
 SCANS = {
     "yearly-highs": Scan(
         "Fresh Yearly Highs", MOMENTUM, "Closed at a new 52-week high this week.",

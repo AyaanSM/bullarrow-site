@@ -497,7 +497,8 @@ def checkbox_call(label, value=False, **options):
 
 def number_input_call(label, min_value=None, max_value=None, value="min", step=None, format=None, *, key=None, placeholder=None, icon=None, help=None, on_change=None, args=None, kwargs=None, label_visibility="visible", disabled=False, **_):
     usual = (0.0 if min_value is None else min_value) if value == "min" else value
-    whole = all(isinstance(number, int) for number in (min_value, max_value, usual, step) if number is not None)
+    given = [number for number in (min_value, max_value, usual, step) if number is not None]
+    whole = bool(given) and all(isinstance(number, int) for number in given)  # with nothing given, 1.5 is a fine answer
 
     def read(number):
         if number is None:

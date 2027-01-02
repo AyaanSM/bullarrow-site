@@ -115,7 +115,20 @@ const CHECKS = {
         await story(page);
         await changes(page, page.locator(".st-key-view button").nth(1));
     },
-    "/screener": (page) => changes(page, page.locator(".st-key-sc_scope button").nth(1)),
+    "/screener": async (page) => {
+        await changes(page, page.locator('[data-id="choose_fast-growers"]').first());
+        const tab = async (name, its) => { await page.locator(".st-key-sc_tabs a", { hasText: name }).first().click(); await page.locator(its).first().waitFor(); };
+        await tab("On the Most", ".ml li");
+        await tab("Professional", ".pr-head");
+        const rules = await page.locator(".pr-head").count();
+        await page.locator('[data-id="pro_drop_0"]').first().click();
+        await page.waitForFunction((before) => document.querySelectorAll(".pr-head").length === before - 1, rules);
+        await page.locator('[data-id="pro_low_0"]').first().fill("12.5"); // a limit with a decimal
+        await page.keyboard.press("Enter");
+        await page.waitForURL(/12\.5/);
+        const odd = /undefined|NaN|Traceback|\bnan\b/.exec(await page.locator("#page").innerText());
+        if (odd) throw new Error(`Professional says ${odd[0]}`);
+    },
     "/watchlist": async (page) => {
         await page.locator(".st-key-watch_add input").click();
         await page.keyboard.type("NVDA", { delay: 30 });
