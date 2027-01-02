@@ -46,7 +46,7 @@ def test_the_tabs_are_those_of_the_usa():
         "US Stocks",  # India has Indian Stocks in its place
     }
     parts = lambda views: {part for one in views.values() for part in one.parts}  # noqa: E731
-    assert parts(markets_view.VIEWS) - parts(view.VIEWS) == without and parts(view.VIEWS) - parts(markets_view.VIEWS) == {view.STOCKS}
+    assert parts(markets_view.VIEWS) - parts(view.VIEWS) == without and parts(view.VIEWS) - parts(markets_view.VIEWS) == {view.STOCKS, "Market Health"}  # the USA has that on Risk Monitor
 
 
 @pytest.mark.parametrize("name, part", [(name, part) for name, one in view.VIEWS.items() for part in one.parts])
