@@ -83,6 +83,7 @@ import stories_view  # noqa: E402
 import story_picture  # noqa: E402
 import story_record  # noqa: E402
 import table_files  # noqa: E402
+import backtest_view  # noqa: E402
 import basket_view  # noqa: E402
 import option_strategies  # noqa: E402
 import options_view  # noqa: E402
@@ -183,6 +184,10 @@ growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_
 growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
 options_view.SAVE = lambda found: named_by_content("trades.json", page_writer.as_json(found))  # for the new Unusual Options, visitor_tools/trades.js
 options_view.NEXT = lambda: named_by_content("trades.js", options_view.script())
+basket_view.SAVE = lambda found: named_by_content("strategies.json", page_writer.as_json(found))  # for visitor_tools/strategies.js
+basket_view.NEXT = lambda: named_by_content("strategies.js", basket_view.script())
+basket_view.PLACE = lambda link: f"{Site.base}/{writing.place(*pages.split(pages.same(link)))}"
+backtest_view.IN_TOOL = True
 
 
 def save_new_shares():
@@ -388,6 +393,8 @@ def changing(name, shown, styles, start):
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers", "realistic-growth") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     if path == "options":  # its new page reads these itself. All else has a file, or is an older address
         waits = f"if (['new', 'tab', 'day', 'contract', 'of'].some((name) => params.has(name))) document.documentElement.removeAttribute('data-waiting'); else {waits}"
+    if path == "strategies":  # and so does the tool there
+        waits = f"if (params.has('of') || params.has('tab')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -627,7 +634,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic", "trades", "strategies")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)

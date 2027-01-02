@@ -154,7 +154,7 @@ def draw_backtest(colors):
                 "Some companies that failed or were bought are missing, which can flatter the results.</p>")
         visitor_tools.draw_growth_script()
     with blocks.block("experts", "For Professionals"):
-        st.html(_choices("experts", [("figures", "All Figures", None), ("charts", "Charts and Risk", None), ("held", "Past Holdings", None), ("limits", "Limits", None)], "For professionals"))
+        st.html('<span id="professionals" style="display: block; scroll-margin-top: 9rem;"></span>' + _choices("experts", [("figures", "All Figures", None), ("charts", "Charts and Risk", None), ("held", "Past Holdings", None), ("limits", "Limits", None)], "For professionals"))
         with st.container(key="experts_figures"):
             tests.draw_table(metrics)
             blocks.words([
