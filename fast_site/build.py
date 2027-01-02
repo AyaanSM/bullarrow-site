@@ -69,10 +69,12 @@ import forensic_view  # noqa: E402
 import fund_report_view  # noqa: E402
 import fund_reports_view  # noqa: E402
 import fundamentals  # noqa: E402
+import growth_view  # noqa: E402
 import landing_view  # noqa: E402
 import logos  # noqa: E402
 import market_files  # noqa: E402
 import look  # noqa: E402
+import macro_engine  # noqa: E402
 import market_today  # noqa: E402
 import markets_view  # noqa: E402
 import members  # noqa: E402
@@ -177,6 +179,8 @@ private_loans_view.NEXT = lambda: named_by_content("private.js", private_loans_v
 company_signs_view.SAVE = lambda found: named_by_content("industries.json", page_writer.as_json(found))  # for visitor_tools/industries.js
 company_signs_view.PROOF = lambda found: named_by_content("industry-proof.json", page_writer.as_json(found))  # for the new page, which also shows the reports
 company_signs_view.NEXT = lambda: named_by_content("sales.js", company_signs_view.script())
+growth_view.SAVE = lambda found: named_by_content("growth.json", page_writer.as_json(found))  # for the new page, visitor_tools/realistic.js
+growth_view.NEXT = lambda: named_by_content("realistic.js", growth_view.script())
 
 
 def save_new_shares():
@@ -380,6 +384,8 @@ def changing(name, shown, styles, start):
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
     waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    if path == "realistic-growth":  # only its new page reads the address itself
+        waits = f"if (params.has('new')) document.documentElement.removeAttribute('data-waiting'); else {waits}"
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
@@ -615,7 +621,7 @@ def build_assets(symbols):
         "light": chart_tool.palette(LIGHT, False), "dark": chart_tool.palette(DARK, True), "lightMany": chart_tool.palette(LIGHT, False, True), "darkMany": chart_tool.palette(DARK, True, True),
         "groups": fundamentals.GROUPS, "measures": {key: measure._asdict() for key, measure in fundamentals.MEASURES.items()},
     }
-    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years")}
+    code = {name: named_by_content(f"{name}.js", page_writer.COMPONENTS[f"offherd_{name}"]["js"]) for name in ("search", "chart", "market_rows", "ticker_picker", "worries", "dilution", "private_loans", "industries", "boss_years", "realistic")}
     code["tools"] = named_by_content("tools.js", visitor_tools.SCRIPT)
     code["watch"] = named_by_content("watch.js", visitor_tools.WATCH)
     code["look"] = named_by_content("look.js", visitor_tools.LOOK)
@@ -935,7 +941,9 @@ def build(asked, started):
         build_move()
         offers, closes = tool_data.load("takeovers"), tool_data.load("prices")
         if len(offers) and len(closes):
-            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1])))
+            newest = macro_engine.read_rates().iloc[-1]
+            rates = [(years, newest[name]) for name, (_, years) in macro_engine.MATURITIES.items() if years <= 3 and pd.notna(newest[name])]
+            save("takeovers.json", page_writer.as_json(takeovers.for_admins(takeovers.measured(offers, closes, tool_data.scan_table()["marketCap"]), closes.index[-1], rates, takeovers.over(offers, closes.index[-1]))))
     if Site.accounts and Site.country is countries.US:
         build_history()
         build_admin_frame()

@@ -135,8 +135,8 @@ def _lines(known, name, end, value):
     return []
 
 
-def _flow(name, value, known, then, end):
-    """(latest, first, state) of one figure of a quarter. then is what was known when its own report came out, or None."""
+def _flow(name, value, known, then, end, beside=()):
+    """(latest, first, state) of one figure of a quarter. then is what was known when its own report came out, or None. beside holds the quarters before."""
     if not np.isfinite(value):
         return np.nan, np.nan, database.NOT_FOUND
     lines = _lines(known, name, end, value)
@@ -147,7 +147,8 @@ def _flow(name, value, known, then, end):
     sign = (lambda v: abs(v)) if name in database.WITHOUT_SIGN else (lambda v: v)
     first = sign(sum(_value(found) for found in before)) if lines and all(before) else np.nan
     if any(_mixed(a, b) for a, b in zip(now, before)):
-        return first, first, FIRST_VERSION
+        fits = statements.fitting(first, value, beside) if name == "sales" else first
+        return fits, first, FIRST_VERSION if fits == first else database.WORKED_OUT if np.isfinite(fits) else database.STOPPED
     stated = bool(lines) and "pooled" not in lines and all(found and found[1] is None for found in now)
     return value, first, database.TAKEN if stated else database.WORKED_OUT
 
@@ -230,6 +231,7 @@ def from_facts(facts):
         by_end[id(rows)] = tag
     sales = history.revenue_series(whole, ends, measure)
     year_sales = dict(zip(years, history.revenue_series(whole, years)))
+    sales = statements.by_the_years_line(sales, whole, ends, years, list(year_sales.values()))
     year_shares = {year: statements._shares(whole, year, history.yearly, splits) for year in years}
     reads = [statements._flows(now, end, statements.quarter) | {"sales": total} for now, end, total in zip(known, ends, sales)]
     _by_one_line(reads, known, whole, ends, years, year_sales)
@@ -260,9 +262,13 @@ def from_facts(facts):
             elif name == "eps":
                 first = statements._per_share(then, pit.EPS, end, statements.quarter, ()) if then else np.nan
                 stated = any((hit := parts(now.get(tag, []), end)) and hit[1] is None for tag in pit.EPS)
+                if not stated:
+                    read[name], agree = statements.fourth_eps(now, end, read, read[name], splits)
+                    first = statements.fourth_eps(then, end, statements._flows(then, end, statements.quarter), first)[0] if then else np.nan
+                    read[name], first = (read[name], first) if agree else (np.nan, np.nan)
                 found[name] = read[name], first, database.NOT_FOUND if not np.isfinite(read[name]) else database.TAKEN if stated else database.WORKED_OUT
             else:
-                found[name] = _flow(name, read[name], now, then, end)
+                found[name] = _flow(name, read[name], now, then, end, [each["sales"] for each in reads[max(at - 3, 0):at]])
         checked = read | {name: values[0] for name, values in found.items()}
         wrong = database.problems(checked | {"debt": np.nan})
         if np.isfinite(checked["capitalSpending"]):

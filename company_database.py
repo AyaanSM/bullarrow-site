@@ -34,7 +34,7 @@ EXTRA = (
     "costOfSales", "research", "selling", "depreciation", "stockPay", "interest", "netInterestIncome", "pretax", "tax",
     "investingCash", "financingCash", "acquisitions", "dividends", "buybacks",
     "cash", "shortInvestments", "receivables", "inventory", "currentAssets", "property", "goodwill", "intangibles", "longInvestments",
-    "payables", "currentLiabilities", "deposits", "minority",
+    "payables", "currentLiabilities", "deposits", "minority", "liabilities",  # a new one goes at the end, see filed_history.complete()
 )
 WITHOUT_SIGN = ("capitalSpending", "interest", "dividends", "buybacks")  # some companies file these costs as negative numbers
 PER_SHARE = ("eps", "shares")
@@ -153,6 +153,8 @@ def _first_stated(own, name, latest):
 
     own has (line, days it covers, value) of every figure for the year in the report.
     """
+    if name == "eps":  # the diluted one first, as the two can be the same today and weren't then
+        own = sorted((line for line in own if line[0] in pit.EPS), key=lambda line: pit.EPS.index(line[0]))
     for tag, days, value in own:
         if tag in latest and tag in TAGS_OF.get(name, ()) and (name in ("assets", "equity", "cash", "receivables", "inventory") or 350 <= days <= 380):
             return value

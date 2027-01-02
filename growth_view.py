@@ -1,6 +1,8 @@
 """The page Is This Growth Realistic? Only drawing happens here: growth_price.py has the sums, growth_odds.py the counts and docs/growth-odds.md the rules."""
 
 import html
+import json
+from pathlib import Path
 from urllib.parse import quote
 
 import pandas as pd
@@ -24,7 +26,21 @@ START, SECOND = "AAPL", "NVDA"  # the companies of the first visit
 QUICK = ("AAPL", "NVDA", "TSLA", "COST", "AMZN")  # one press away
 FIRST = 3  # companies in view, the others open with a press
 BY_PRICE, BY_HAND = "From the Price", "My Own"
+TOOLS = Path(__file__).resolve().parent / "visitor_tools"
+SAVE, NEXT = None, None  # fast_site/build.py puts in what saves the figures and the code of the new page, and gives their addresses
+_part = st.components.v2.component("offherd_realistic", isolate_styles=False, js=(TOOLS / "realistic_start.js").read_text())
 SOURCE = "Yearly reports to the SEC, starts from 2009 on, results up to 2025"
+
+
+def script():
+    """The new page, which stands at ?new=1 until it takes the place of this one."""
+    return (TOOLS / "realistic.js").read_text().replace('"/* realistic.css */"', json.dumps((TOOLS / "realistic.css").read_text()))
+
+
+def draw_new():
+    """What starts the new page, on the finished file of the plain address only."""
+    if SAVE and not st.query_params:
+        _part(key="realistic", data={"next": NEXT(), "file": SAVE(price.for_tool()), "credit": CREDIT, "example": [lot["ticker"] for lot in portfolio_store.example()[0]]})
 
 
 def draw_style(c):
@@ -608,6 +624,7 @@ def draw_past(stocks):
 
 
 def draw_page(c):
+    draw_new()
     tool_look.draw_styles(c)
     draw_style(c)
     tool_look.head(TITLE, LEAD, grows="growth")

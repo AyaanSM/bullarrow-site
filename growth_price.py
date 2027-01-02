@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 
 import growth_odds as odds
+import home_stories
 import stock_case as case
 import statement_tables as tables
 import stock_facts as facts
@@ -27,6 +28,8 @@ STEADY = .15  # a year, for the sentence that says the price in years
 EARLIER = 6  # of its own years drawn before today
 LONG = 60  # years, beyond which a number says nothing
 WAS = {"<5": "had grown sales by less than 5% a year", "5-15": "had grown sales by 5% to 15% a year", "15-30": "had grown sales by 15% to 30% a year", "30+": "had grown sales by 30% or more a year"}
+MONTH = 21  # trading days, for what the count was a month ago
+LARGEST = 50  # companies that the new page shows by their logos
 HOLDS = .01  # a year. Growth nearer to zero than this only asks the profit to hold
 
 
@@ -71,8 +74,14 @@ def _start(ticker, row, final_pe, margin, today):
         ahead, last = [year.sales for year in coming if year.forecast and year.sales > 0], next((year.sales for year in coming if not year.forecast), np.nan)
         expected = (ahead[-1] / last) ** (1 / len(ahead)) - 1 if ahead and last > 0 else np.nan
     return {"measure": found.measure, "price": found.price, "base": found.base, "dividend": found.dividend, "margin": found.margin, "usual": found.usual, "past": past, "counted": counted, "expected": expected,
-            "adjusted": found.adjusted, "sales": sales, "profit": profit, "what": what, "thin": found.measure == "eps" and not by_profit,
+            "adjusted": found.adjusted, "sales": sales, "profit": profit, "reported": profit if found.adjusted else _reported(periods, profit), "what": what, "thin": found.measure == "eps" and not by_profit,
             "before": _before(periods, "netIncome" if by_profit else "revenue", profit if by_profit else sales)}
+
+
+def _reported(periods, now):
+    """The profit of the last twelve months as in the reports. The sums start from profit per share, which times today's shares comes a little off after buybacks."""
+    newest = tables.pick(periods, LATEST)["netIncome"].dropna() if len(periods) else ()
+    return float(newest.iloc[-1]) * 1e6 if len(newest) and now / 1.15 < newest.iloc[-1] * 1e6 < now * 1.15 else now
 
 
 @st.cache_data(show_spinner="Working out what each price needs")
@@ -195,3 +204,57 @@ def named(what, years, size, past, growth):
         did, fell = [row for row in did if row[5] >= growth], [row for row in fell if row[5] < growth]
     returned = paths()["shares"]
     return tuple([(*row, returned.get(f"{years}-{row[0]}-{row[1]}")) for row in rows] for rows in (did, fell))
+
+
+# ---------------------------------------------------------------- all of it for the new page, visitor_tools/realistic.js
+
+
+def _number(value, digits=4):
+    return None if value is None or value != value or abs(value) == math.inf else round(float(value), digits)
+
+
+def _millions(value):
+    return _number(value / 1e6, 2)
+
+
+def _rows(stocks, table, before):
+    """One row a company, the most valuable first, in the order of FIELDS in the script. Money is in millions."""
+    rows, pasts = [], {}  # past_of reads the whole file of counts, so each answer is kept
+    for ticker in stocks["marketCap"].reindex(table.index).sort_values(ascending=False).index:
+        one, stock = table.loc[ticker], stocks.loc[ticker]
+        growth = stock.get("revenueGrowth3y")
+        kind = one["what"], odds.size_of(one["sales"]), odds.past_of(growth) if pd.notna(growth) else None
+        if kind not in pasts:
+            pasts[kind] = [past_of(one["what"], years, kind[1], growth) or "" for years in odds.YEARS]
+        rows.append([
+            ticker, home_stories.short_name(stock["company"]), stock["industry"] if isinstance(stock.get("industry"), str) else stock["sector"], _millions(stock["marketCap"]), int(one["what"] == odds.PROFIT), int(one["measure"] == "eps"),
+            _millions(one["reported"] if one["what"] == odds.PROFIT else one["sales"]), _number(one["price"]), _number(one["base"], 5), _number(one["dividend"], 5), _number(one["usual"], 1), _number(one["past"]), int(one["counted"] or 0), _number(one["expected"]),
+            kind[1], pasts[kind], _number(stock.get("revenueGrowth3y")), _number(one["margin"], 3), [_millions(value) for value in one["before"]], _number(before.get(ticker, np.nan)) if len(rows) < LARGEST else None, int(one["adjusted"] and one["measure"] == "eps")])
+    return rows
+
+
+def _examples():
+    """Known companies for each group: [[did], [didn't]], each [ticker, from, amount, to, amount, growth a year], over five years. Money is in millions."""
+    short = lambda rows: [[row[0], row[1][:4], _millions(row[2]), row[3][:4], _millions(row[4]), row[5]] for row in rows]  # noqa: E731
+    found = {f"profit-{size}-": [short(side) for side in paths()["names"][f"{YEARS}-{size}"]] for size, *_ in odds.SIZES}
+    saved = odds.table()
+    return found | {f"sales-{key.split('-', 1)[1]}": [short(saved["did"][key]), short(saved["fell"][key])] for key in saved["did"] if key.startswith(f"{YEARS}-")}
+
+
+def for_tool():
+    """What the new page reads: every company, how many of 100 grew at least so fast in each group, examples, and what came of past prices."""
+    stocks, closes = data.scan_table(), data.load("prices")
+    final_pe, table = starts()
+    groups = {}
+    for what in (odds.PROFIT, odds.SALES):
+        for years in odds.YEARS:
+            for size, *_ in odds.SIZES:
+                for past in ("", *(odds.group(what, years, size)["past"] if what == odds.SALES else ())):
+                    counts = group(what, years, size, past or None)[0]
+                    groups[_key(what, years, size, past)] = {"of": [round(value, 3) for value in shares(what, years, size, past or None)], "n": counts["n"], "firms": counts["firms"], "gone": round(100 * counts["gone"] / counts["n"], 2), "who": counts.get("who"), "wide": int(bool(counts.get("wide") or past and size in odds.TOP))}
+    examples, saved = _examples(), paths()
+    named = {row[0] for sides in examples.values() for side in sides for row in side} | {one["ticker"] for one in saved["cases"]}
+    return {
+        "pe": final_pe, "day": f"{closes.index[-1]:%Y-%m-%d}", "before": f"{closes.index[-1 - MONTH]:%Y-%m-%d}", "low": -saved["low"], "rows": _rows(stocks, table, closes.iloc[-1 - MONTH]), "groups": groups, "examples": examples,
+        "names": {ticker: home_stories.short_name(stocks["company"][ticker]) for ticker in sorted(named) if ticker in stocks.index}, "cases": saved["cases"], "asked": saved["asked"][str(YEARS)], "cisco": saved["cisco"],
+    }

@@ -18,6 +18,7 @@ data/takeovers.csv has a line for every offer whose terms were read in the compa
     url, read           the filing with the terms, and the day somebody read it
 """
 
+import calendar
 import re
 from typing import NamedTuple
 
@@ -75,14 +76,54 @@ def over(offers, day):
     return offers[offers["status"].isin([FINISHED, ENDED]) & offers["statusDay"].fillna("").ge(since)].sort_values("statusDay", ascending=False, kind="stable")
 
 
-def for_admins(offers, day):
+MONTHS = {name: number for number, name in enumerate(calendar.month_name) if name}
+PARTS = (  # what companies call a part of a year, as its first and last month. The finer ones come first
+    (r"early in the first quarter", 1, 1), (r"late in the first quarter", 3, 3), (r"first quarter", 1, 3), (r"second quarter", 4, 6), (r"third quarter", 7, 9), (r"fourth quarter", 10, 12),
+    (r"first half", 1, 6), (r"second half", 7, 12), (r"(?:middle of|mid-?)", 6, 7), (r"spring", 3, 5), (r"summer", 6, 8), (r"(?:fall|autumn)", 9, 11), (r"early", 1, 3), (r"(?:towards the end|late|end)", 10, 12))
+FROM_ON = 3  # "from February" says no end, so three months are taken
+
+
+def closing(expected, day, vote=None):
+    """(first day, last day) on which the company expects to be done, read from its own words, or None where they name no time that is still ahead.
+
+    vote is the day of a vote that has to come first."""
+    words = re.sub(r"\(was[^)]*\)", "", str(expected)).strip().lower() if pd.notna(expected) else ""
+    day = pd.Timestamp(day)
+    spans, by = [], words.startswith("by ")
+    for name, date, year in re.findall(r"([a-z]+) (\d{1,2}), (\d{4})", words):
+        if name.title() in MONTHS:
+            exact = pd.Timestamp(int(year), MONTHS[name.title()], int(date))
+            spans.append((exact, exact))
+    if not spans:
+        for before, year in re.findall(r"(.*?)\b(20\d\d)\b", words):
+            month = next((number for name, number in MONTHS.items() if name.lower() in before), None)
+            first, last = (month, month) if month else next(((one, two) for part, one, two in PARTS if re.search(part, before)), (1, 12))
+            spans.append((pd.Timestamp(int(year), first, 1), pd.Timestamp(int(year), last, 1) + pd.offsets.MonthEnd(0)))
+    if not spans:
+        return None
+    start, end = spans[0][0], spans[-1][1]
+    if words.startswith("from "):
+        end = (start if "end of" not in words else end) + pd.DateOffset(months=FROM_ON) - pd.Timedelta(days=1)
+    ahead = max([day + pd.Timedelta(days=1), *([pd.Timestamp(vote)] if vote is not None and pd.notna(vote) else [])])
+    start = max(ahead if by else start, ahead)
+    return (f"{start:%Y-%m-%d}", f"{end:%Y-%m-%d}") if end >= start else None
+
+
+def for_admins(offers, day, rates=None, ended=None):
     """The open offers for the page Takeover Odds (fast_site/odds_page.js), the oldest first. Its file is open to all, so it holds only what
-    Companies Being Bought shows too: the odds are worked out in the page."""
-    rows = [{"ticker": one.ticker, "company": one.company, "buyer": one.buyer, "days": (pd.Timestamp(day) - pd.Timestamp(one.signed)).days,
-             "price": round(one.price, 2), "worth": round(one.worth, 2), "before": None if pd.isna(one.before) else round(one.before, 2), "shares": bool(pd.notna(one.ratio)), "step": one.step if pd.notna(one.step) else "", "stepDay": one.stepDay if pd.notna(one.stepDay) else "",
-             "note": one.note if pd.notna(one.note) else "", "expected": one.expected if pd.notna(one.expected) else ""}
+    Companies Being Bought shows too. Nothing about odds is in it.
+
+    rates are the Treasury's rates of that day as [(years, percent)]. ended are the offers that were over lately."""
+    def said(value):
+        return "" if pd.isna(value) else str(value)
+
+    rows = [{"ticker": one.ticker, "company": one.company, "buyer": one.buyer, "logo": said(one.buyerTicker) or said(one.pays), "signed": one.signed, "days": (pd.Timestamp(day) - pd.Timestamp(one.signed)).days,
+             "price": round(one.price, 2), "worth": round(one.worth, 2), "before": None if pd.isna(one.before) else round(one.before, 2), "beforeDay": said(one.beforeDay)[:10], "about": bool(one.about), "shares": bool(pd.notna(one.ratio)),
+             "cash": None if pd.isna(one.cash) else float(one.cash), "ratio": None if pd.isna(one.ratio) else float(one.ratio), "pays": said(one.pays), "extra": said(one.extra), "deal": None if pd.isna(one.size) else round(one.size * one.worth / one.price),
+             "step": said(one.step), "stepDay": said(one.stepDay), "stage": stage(one), "note": said(one.note), "expected": said(one.expected), "closing": closing(one.expected, day, one.stepDay if stage(one) == VOTE else None), "url": said(one.url), "read": said(one.read)}
             for one in offers.itertuples()]
-    return {"day": f"{pd.Timestamp(day):%Y-%m-%d}", "offers": sorted(rows, key=lambda row: -row["days"])}
+    over_now = [] if ended is None else [{"ticker": one.ticker, "company": one.company, "status": one.status, "day": one.statusDay} for one in ended.itertuples()]
+    return {"day": f"{pd.Timestamp(day):%Y-%m-%d}", "rates": [[round(years, 4), float(rate)] for years, rate in rates or []], "offers": sorted(rows, key=lambda row: -row["days"]), "over": over_now}
 
 
 VOTE, REGULATORS, CLOSING = "vote", "regulators", "closing"
