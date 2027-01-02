@@ -52,6 +52,7 @@ import charts_view  # noqa: E402
 import coming  # noqa: E402
 import countries  # noqa: E402
 import country_choice  # noqa: E402
+import deals_view  # noqa: E402
 import dilution_view  # noqa: E402
 import home_stories  # noqa: E402
 import investor_list  # noqa: E402
@@ -211,6 +212,8 @@ def save_boss_years(goals, read=None):
 
 boss_years_view.SAVE = save_boss_years
 boss_years_view.NEXT = lambda: named_by_content("pay.js", boss_years_view.script())
+deals_view.NEXT = lambda: named_by_content("deals.js", deals_view.script())
+deals_view.SAVE = lambda name, found: named_by_content(name, page_writer.as_json(found))
 
 
 def drawn_apart(draw):
@@ -374,7 +377,7 @@ def changing(name, shown, styles, start):
     old = page_writer.as_json(old_markets() if path == "markets" else OLD_LISTS if path == "top-investors" and Site.country is countries.US else {})
     # An address with a question mark, as from an old link, goes to its finished file. Without one, page.js draws what it asks for
     # These pages' scripts read the address themselves, so they have nothing to wait for
-    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
+    waits = "document.documentElement.removeAttribute('data-waiting')" if path in ("company-worries", "share-dilution-risk", "private-loans", "boss-pay", "takeovers") else f'document.documentElement.setAttribute("data-waiting", "{"chart" if path == "charts" else "page"}")'
     hidden = f"""<script>if (location.search) {{
 const params = new URLSearchParams(location.search), other = {page_writer.as_json(Site.countries)}[params.get("country")];
 params.delete("country");
