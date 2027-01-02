@@ -104,15 +104,12 @@ def _is_whole(stated, contracts):
     return bool((stated[both] >= contracts[both] * (1 - SAME_TOTAL)).all() and (stated[both] > contracts[both] * (1 + SAME_TOTAL)).any())
 
 
-<<<<<<< HEAD
 def _rounded_to(values):
     """How finely each figure is stated: to the million, to the hundred thousand or to the thousand. Sums are only off by rounding."""
     whole = np.nan_to_num(values)
     return np.select([whole % 1e6 == 0, whole % 1e5 == 0], [1e6, 1e5], 1e3)
 
 
-=======
->>>>>>> origin/claude/project-thread-7v592g
 def _proven(known, ends, measure, read):
     """{line: the periods in which the income statement's own lines add up to it}, looking only at periods with two different totals."""
     values = np.array(list(read.values()))
@@ -122,11 +119,7 @@ def _proven(known, ends, measure, read):
     for pair in SUMS if apart.any() else ():
         one, two = (np.array([measure(known.get(tag, []), end) if use else np.nan for end, use in zip(ends, apart)], dtype=float) for tag in pair)
         for tag, total in read.items():
-<<<<<<< HEAD
             fits[tag] |= np.abs(one + two - total) <= np.minimum(EXACT * np.abs(total), 2 * _rounded_to(total))
-=======
-            fits[tag] |= np.abs(one + two - total) <= EXACT * np.abs(total)
->>>>>>> origin/claude/project-thread-7v592g
     return fits
 
 
