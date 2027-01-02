@@ -115,6 +115,7 @@ SOURCES = {
     "universe": DATA_DIR.parent / "tickers.csv",
 }
 PRIVATE_LOANS_FILE = DATA_DIR / "private_loans.json"  # see fetch_private_loans.py
+PRIVATE_COMPANIES_FILE = DATA_DIR / "private_companies.json"  # companies whose loans can't be compared, from the same program
 PRIVATE_MARKET_FILE = DATA_DIR / "private_market.json"  # see fetch_private_market.py
 PRIVATE_PAST_FILE = DATA_DIR / "private_loan_history.json"  # see docs/private-loans.md
 COMMON = ("commodities",)  # the same for every country

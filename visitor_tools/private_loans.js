@@ -313,6 +313,7 @@ function reach(root) {
 export default function ({ data: sent, parentElement: root }) {
     if (root.dataset.drawn) return;
     root.dataset.drawn = "1";
+    if (sent.next && new URLSearchParams(location.search).has("new")) { import(sent.next).then(({ default: run }) => run({ data: sent, parentElement: root, tools: { safe, MONTHS, moneyCheck: fundCheck } })).catch(console.error); return; }
     const box = root.appendChild(document.createElement("div"));
     const asked = new URLSearchParams(location.search), one = asked.get("loan") || asked.get("fund"), tab = VIEWS.some(([key]) => key === asked.get("tab")) ? asked.get("tab") : "", market = sent.market;
     const draw = (data) => {
